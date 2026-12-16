@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0122-statement-flow" author="opentenancy">
+        <comment>
+            The utility statement as a flow of six steps (requirement 147, decision 387): the furthest step a run
+            reached. Existing runs start where their state is: finalized at step 6 (send), calculated at step 5
+            (letter and preview), others at step 2 (completeness).
+        </comment>
+        <addColumn tableName="utility_statement_run">
+            <column name="current_step" type="smallint" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE utility_statement_run ADD CONSTRAINT utility_statement_run_current_step_check
+    CHECK (current_step BETWEEN 1 AND 6);
+UPDATE utility_statement_run SET current_step = CASE
+    WHEN status = 'FINAL' THEN 6
+    WHEN calculated_at IS NOT NULL THEN 5
+    ELSE 2 END;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+ALTER TABLE utility_statement_run DROP CONSTRAINT utility_statement_run_current_step_check;
+ALTER TABLE utility_statement_run DROP COLUMN current_step;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,180 @@
+<ng-container *transloco="let t; read: 'help'">
+  <div class="help-layout">
+    <nav class="chapters" [attr.aria-label]="t('chapters')">
+      <button
+        matButton="tonal"
+        type="button"
+        class="start-tour"
+        data-testid="help-start-tour"
+        (click)="startTour()"
+      >
+        <mat-icon>explore</mat-icon>
+        {{ t('startTour') }}
+      </button>
+      <!-- Requirement 140: continue the start tour where it was ended. -->
+      @if (area() !== 'portal' && continueChapter(); as chapter) {
+        <button
+          matButton
+          type="button"
+          class="continue-tour"
+          data-testid="help-continue-tour"
+          (click)="continueTour()"
+        >
+          <mat-icon>play_arrow</mat-icon>
+          {{ t('continueTour', { chapter: chapter }) }}
+        </button>
+      }
+      <!-- Requirement 127: the tours of single main pages, for those who want one page only. -->
+      @if (area() !== 'portal') {
+        <button
+          matButton
+          type="button"
+          class="page-tours"
+          [matMenuTriggerFor]="pageTours"
+          data-testid="help-page-tours"
+        >
+          <mat-icon>tour</mat-icon>
+          {{ t('pageTours') }}
+        </button>
+        <mat-menu #pageTours="matMenu">
+          @for (name of pageTourNames; track name) {
+            <button
+              mat-menu-item
+              type="button"
+              [attr.data-testid]="'help-page-tour-' + name"
+              (click)="startPageTour(name)"
+            >
+              {{ t('pageTourNames.' + name) }}
+            </button>
+          }
+        </mat-menu>
+      }
+      <!-- The same shape as the search of the lists (requirement 108). -->
+      <label class="search ot-search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input
+          type="search"
+          data-testid="help-search"
+          [placeholder]="t('search')"
+          [attr.aria-label]="t('search')"
+          [value]="query()"
+          (input)="search($any($event.target).value)"
+        />
+      </label>
+
+      @if (query().trim().length > 1) {
+        <section class="hits" data-testid="help-hits" [attr.aria-label]="t('searchResults')">
+          @if (hits.isLoading()) {
+            <mat-progress-bar mode="indeterminate" />
+          } @else if (hits.hasValue() && hits.value().length === 0) {
+            <ot-empty-state [text]="t('noHits')" />
+          } @else if (hits.hasValue()) {
+            <mat-action-list>
+              @for (hit of hits.value(); track hit.chapter.id + '#' + hit.anchor) {
+                <button mat-list-item type="button" data-testid="help-hit" (click)="openHit(hit)">
+                  <span matListItemTitle>{{ hit.title }}</span>
+                  <span matListItemLine class="hit-chapter">{{
+                    t('chapter.' + hit.chapter.id)
+                  }}</span>
+                  <span matListItemLine>{{ hit.snippet }}</span>
+                </button>
+              }
+            </mat-action-list>
+          }
+        </section>
+      }
+
+      <mat-form-field class="chapter-select" subscriptSizing="dynamic">
+        <mat-label>{{ t('chapter.label') }}</mat-label>
+        <mat-select
+          data-testid="help-chapter-select"
+          [value]="chapterId()"
+          (selectionChange)="openChapter($event.value)"
+        >
+          @for (entry of groups(); track entry.group) {
+            <mat-optgroup [label]="t('group.' + entry.group)">
+              @for (chapter of entry.chapters; track chapter.id) {
+                <mat-option [value]="chapter.id">{{ t('chapter.' + chapter.id) }}</mat-option>
+              }
+            </mat-optgroup>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <div class="chapter-list">
+        @for (entry of groups(); track entry.group) {
+          <h2 class="group">{{ t('group.' + entry.group) }}</h2>
+          <mat-nav-list>
+            @for (chapter of entry.chapters; track chapter.id) {
+              <a
+                mat-list-item
+                [routerLink]="[basePath(), chapter.id]"
+                [activated]="chapter.id === chapterId()"
+                [attr.aria-current]="chapter.id === chapterId() ? 'page' : null"
+                [attr.data-testid]="'help-chapter-' + chapter.id"
+              >
+                <mat-icon matListItemIcon>{{ chapter.icon }}</mat-icon>
+                <span matListItemTitle>{{ t('chapter.' + chapter.id) }}</span>
+              </a>
+            }
+          </mat-nav-list>
+        }
+        <mat-nav-list class="footer">
+          <a mat-list-item [routerLink]="[basePath(), 'licenses']" data-testid="help-licenses">
+            <mat-icon matListItemIcon>gavel</mat-icon>
+            <span matListItemTitle>{{ t('licenses') }}</span>
+          </a>
+          @if (about.hasValue()) {
+            <a
+              mat-list-item
+              [href]="about.value().sourceUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="help-source"
+            >
+              <mat-icon matListItemIcon>code</mat-icon>
+              <span matListItemTitle>{{ t('source') }}</span>
+            </a>
+          }
+        </mat-nav-list>
+        @if (about.hasValue()) {
+          <p class="version" data-testid="help-version">
+            {{ t('version', { version: about.value().version }) }}
+          </p>
+        }
+      </div>
+    </nav>
+
+    <article class="chapter" #article data-testid="help-chapter">
+      @if (!current()) {
+        <h1>{{ t('notFound.title') }}</h1>
+        <p data-testid="help-not-found">{{ t('notFound.text') }}</p>
+        <a matButton [routerLink]="basePath()">{{ t('notFound.overview') }}</a>
+      } @else if (source.isLoading()) {
+        <mat-progress-bar mode="indeterminate" />
+      } @else if (source.error()) {
+        <ot-notice tone="error" role="alert" data-testid="help-load-failed">{{
+          t('loadFailed')
+        }}</ot-notice>
+        <button matButton type="button" (click)="reload()">{{ t('retry') }}</button>
+      } @else {
+        <markdown class="help-markdown" [data]="markdown()" (ready)="rendered()" />
+      }
+    </article>
+
+    @if (current() && toc().length > 0) {
+      <aside class="toc" [attr.aria-label]="t('contents')">
+        <h2 class="group">{{ t('contents') }}</h2>
+        <ul>
+          @for (entry of toc(); track entry.anchor) {
+            <li>
+              <a [routerLink]="[basePath(), chapterId()]" [fragment]="entry.anchor">{{
+                entry.title
+              }}</a>
+            </li>
+          }
+        </ul>
+      </aside>
+    }
+  </div>
+</ng-container>

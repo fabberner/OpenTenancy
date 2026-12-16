@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0112-audit-undo" author="opentenancy">
+        <comment>
+            Undo of a change in the history (requirement 124, ADR-044): the audit log knows the action UNDO, which the
+            trigger writes instead of UPDATE while the transaction sets ot.audit_action to UNDO.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE audit_entry DROP CONSTRAINT audit_entry_action_check;
+ALTER TABLE audit_entry ADD CONSTRAINT audit_entry_action_check
+    CHECK (action IN ('INSERT', 'UPDATE', 'DELETE', 'UNDO'));
+
+CREATE OR REPLACE FUNCTION audit_log_row() RETURNS trigger
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+DECLARE
+    old_row  jsonb;
+    new_row  jsonb;
+    row_data jsonb;
+    changes  jsonb := '{}';
+    col      text;
+    rule     text;
+    old_val  jsonb;
+    new_val  jsonb;
+    tenant   bigint;
+    p_column text;
+    p_table  text;
+    act      text := TG_OP;
+BEGIN
+    -- Requirement 124: the undo of a change in the history marks its UPDATE as UNDO (set for the transaction).
+    IF TG_OP = 'UPDATE' AND current_setting('ot.audit_action', true) = 'UNDO' THEN
+        act := 'UNDO';
+    END IF;
+    IF TG_OP <> 'INSERT' THEN
+        old_row := to_jsonb(OLD);
+    END IF;
+    IF TG_OP <> 'DELETE' THEN
+        new_row := to_jsonb(NEW);
+    END IF;
+    row_data := coalesce(new_row, old_row);
+    FOR col IN SELECT jsonb_object_keys(row_data) LOOP
+        CONTINUE WHEN col IN ('created_at', 'created_by', 'updated_at', 'updated_by', 'version', 'tenant_id');
+        old_val := old_row -> col;
+        new_val := new_row -> col;
+        CONTINUE WHEN TG_OP = 'UPDATE' AND old_val IS NOT DISTINCT FROM new_val;
+        CONTINUE WHEN TG_OP <> 'UPDATE' AND coalesce(old_val, new_val) = 'null'::jsonb;
+        SELECT r.rule INTO rule FROM audit_column_rule r WHERE r.table_name = TG_TABLE_NAME AND r.column_name = col;
+        CONTINUE WHEN rule = 'EXCLUDE';
+        IF rule IS NOT NULL THEN
+            old_val := audit_mask(old_val, rule);
+            new_val := audit_mask(new_val, rule);
+        END IF;
+        changes := changes || jsonb_build_object(col, jsonb_build_array(old_val, new_val));
+    END LOOP;
+    IF TG_OP = 'UPDATE' AND changes = '{}'::jsonb THEN
+        RETURN NULL;
+    END IF;
+    tenant := coalesce((row_data ->> 'tenant_id')::bigint,
+                       CASE WHEN TG_TABLE_NAME = 'organization' THEN (row_data ->> 'id')::bigint END);
+    SELECT p.parent_column, p.parent_table INTO p_column, p_table FROM audit_parent p
+    WHERE p.table_name = TG_TABLE_NAME;
+    INSERT INTO audit_entry (tenant_id, user_id, portal_account_id, action, table_name, record_id, parent_table,
+                             parent_id, changes)
+    VALUES (tenant, current_app_user_id(), current_portal_account_id(), act, TG_TABLE_NAME,
+            (row_data ->> 'id')::bigint, p_table,
+            CASE WHEN p_column IS NOT NULL THEN (row_data ->> p_column)::bigint END, changes);
+    RETURN NULL;
+END
+$$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+UPDATE audit_entry SET action = 'UPDATE' WHERE action = 'UNDO';
+ALTER TABLE audit_entry DROP CONSTRAINT audit_entry_action_check;
+ALTER TABLE audit_entry ADD CONSTRAINT audit_entry_action_check
+    CHECK (action IN ('INSERT', 'UPDATE', 'DELETE'));
+
+CREATE OR REPLACE FUNCTION audit_log_row() RETURNS trigger
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+DECLARE
+    old_row  jsonb;
+    new_row  jsonb;
+    row_data jsonb;
+    changes  jsonb := '{}';
+    col      text;
+    rule     text;
+    old_val  jsonb;
+    new_val  jsonb;
+    tenant   bigint;
+    p_column text;
+    p_table  text;
+BEGIN
+    IF TG_OP <> 'INSERT' THEN
+        old_row := to_jsonb(OLD);
+    END IF;
+    IF TG_OP <> 'DELETE' THEN
+        new_row := to_jsonb(NEW);
+    END IF;
+    row_data := coalesce(new_row, old_row);
+    FOR col IN SELECT jsonb_object_keys(row_data) LOOP
+        CONTINUE WHEN col IN ('created_at', 'created_by', 'updated_at', 'updated_by', 'version', 'tenant_id');
+        old_val := old_row -> col;
+        new_val := new_row -> col;
+        CONTINUE WHEN TG_OP = 'UPDATE' AND old_val IS NOT DISTINCT FROM new_val;
+        CONTINUE WHEN TG_OP <> 'UPDATE' AND coalesce(old_val, new_val) = 'null'::jsonb;
+        SELECT r.rule INTO rule FROM audit_column_rule r WHERE r.table_name = TG_TABLE_NAME AND r.column_name = col;
+        CONTINUE WHEN rule = 'EXCLUDE';
+        IF rule IS NOT NULL THEN
+            old_val := audit_mask(old_val, rule);
+            new_val := audit_mask(new_val, rule);
+        END IF;
+        changes := changes || jsonb_build_object(col, jsonb_build_array(old_val, new_val));
+    END LOOP;
+    IF TG_OP = 'UPDATE' AND changes = '{}'::jsonb THEN
+        RETURN NULL;
+    END IF;
+    tenant := coalesce((row_data ->> 'tenant_id')::bigint,
+                       CASE WHEN TG_TABLE_NAME = 'organization' THEN (row_data ->> 'id')::bigint END);
+    SELECT p.parent_column, p.parent_table INTO p_column, p_table FROM audit_parent p
+    WHERE p.table_name = TG_TABLE_NAME;
+    INSERT INTO audit_entry (tenant_id, user_id, portal_account_id, action, table_name, record_id, parent_table,
+                             parent_id, changes)
+    VALUES (tenant, current_app_user_id(), current_portal_account_id(), TG_OP, TG_TABLE_NAME,
+            (row_data ->> 'id')::bigint, p_table,
+            CASE WHEN p_column IS NOT NULL THEN (row_data ->> p_column)::bigint END, changes);
+    RETURN NULL;
+END
+$$;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

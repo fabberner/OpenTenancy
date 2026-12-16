@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0026-bills" author="opentenancy">
+        <comment>
+            Bills (operating cost receipts) of properties (requirement 012): cost type, service period, apportionable
+            amount, labour cost (§ 35a EStG), optional link to an outgoing payment and to the scanned document. With RLS
+            (ADR-002) and audit fields (ADR-013).
+        </comment>
+        <!-- Bills reference documents of the same organization. -->
+        <addUniqueConstraint tableName="document" columnNames="id, tenant_id" constraintName="document_id_tenant_key"/>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE bill (
+    id                    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id             bigint          NOT NULL DEFAULT current_tenant_id(),
+    property_id           bigint          NOT NULL,
+    -- Optional scope within the property: one building or one unit.
+    building_id           bigint,
+    unit_id               bigint,
+    vendor_contact_id     bigint,
+    cost_type_id          bigint          NOT NULL,
+    invoice_number        varchar(100),
+    invoice_date          date            NOT NULL,
+    received_date         date,
+    service_period_from   date,
+    service_period_to     date,
+    gross_amount          numeric(12, 2)  NOT NULL CHECK (gross_amount > 0),
+    apportionable_amount  numeric(12, 2)  NOT NULL,
+    labor_cost            numeric(12, 2),
+    status                varchar(10)     NOT NULL DEFAULT 'RECORDED' CHECK (status IN ('RECORDED', 'VOID')),
+    payment_id            bigint,
+    paid_date             date,
+    description           varchar(2000),
+    document_id           bigint,
+    created_at            timestamptz     NOT NULL,
+    created_by            bigint          REFERENCES app_user (id),
+    updated_at            timestamptz     NOT NULL,
+    updated_by            bigint          REFERENCES app_user (id),
+    version               integer         NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    -- Bills belong to their property; a property with units (and so with leases) cannot be deleted anyway.
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (building_id, tenant_id) REFERENCES building (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (vendor_contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (cost_type_id, tenant_id) REFERENCES cost_type (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (payment_id, tenant_id) REFERENCES payment (id, tenant_id) ON DELETE SET NULL (payment_id),
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id),
+    CONSTRAINT bill_one_scope CHECK (num_nonnulls(building_id, unit_id) <= 1),
+    CONSTRAINT bill_service_period CHECK (
+        (service_period_from IS NULL) = (service_period_to IS NULL)
+        AND (service_period_from IS NULL OR service_period_from <= service_period_to)),
+    CONSTRAINT bill_apportionable CHECK (apportionable_amount BETWEEN 0 AND gross_amount),
+    CONSTRAINT bill_labor_cost CHECK (labor_cost IS NULL OR labor_cost BETWEEN 0 AND apportionable_amount)
+);
+        ]]></sql>
+        <createIndex indexName="bill_property_idx" tableName="bill">
+            <column name="property_id"/>
+            <column name="invoice_date"/>
+        </createIndex>
+        <createIndex indexName="bill_cost_type_idx" tableName="bill">
+            <column name="cost_type_id"/>
+        </createIndex>
+        <createIndex indexName="bill_vendor_idx" tableName="bill">
+            <column name="vendor_contact_id"/>
+        </createIndex>
+        <createIndex indexName="bill_payment_idx" tableName="bill">
+            <column name="payment_id"/>
+        </createIndex>
+        <createIndex indexName="bill_document_idx" tableName="bill">
+            <column name="document_id"/>
+        </createIndex>
+        <createIndex indexName="bill_building_idx" tableName="bill">
+            <column name="building_id"/>
+        </createIndex>
+        <createIndex indexName="bill_unit_idx" tableName="bill">
+            <column name="unit_id"/>
+        </createIndex>
+        <createIndex indexName="bill_tenant_idx" tableName="bill">
+            <column name="tenant_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON bill
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE bill ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bill FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON bill
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE bill;
+ALTER TABLE document DROP CONSTRAINT document_id_tenant_key;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

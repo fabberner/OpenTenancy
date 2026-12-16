@@ -1,0 +1,17 @@
+Seite 1 von 1
+Terminankündigung für WE 01
+Sehr geehrte Frau Schulz, sehr geehrter Herr Schulz,
+für Ihre Wohnung in der Lindenstraße 12, 10969 Berlin (WE 01) ist folgender Termin geplant:
+Termin am Montag
+Datum und Uhrzeit: [Datum], [Uhrzeit]
+Bitte ermöglichen Sie den Zugang zur Wohnung. Falls Sie den Termin nicht wahrnehmen können,
+melden Sie sich bitte rechtzeitig bei uns, damit wir einen anderen Termin vereinbaren können.
+Mit freundlichen Grüßen
+{organization}
+{organization}
+{organization}
+Frau Mia Schulz
+Herr Jonas Schulz
+Lindenstraße 12
+10969 Berlin
+Datum {today}

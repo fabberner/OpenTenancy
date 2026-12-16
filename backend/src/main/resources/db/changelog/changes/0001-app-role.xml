@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0001-app-role" author="opentenancy">
+        <comment>
+            Group role for the application login (ADR-002). Tables created later by the migration role are granted to
+            app_rw automatically via default privileges.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app_rw') THEN
+        CREATE ROLE app_rw NOLOGIN;
+    END IF;
+END
+$$;
+GRANT USAGE ON SCHEMA public TO app_rw;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_rw;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_rw;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE USAGE, SELECT ON SEQUENCES FROM app_rw;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM app_rw;
+REVOKE USAGE ON SCHEMA public FROM app_rw;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,49 @@
+# Payments, bills, statements and deposits. Run auth.http first.
+
+### Payments (bank import and manual)
+GET {{host}}/api/v1/payments?page=0&size=20
+Authorization: Bearer {{token}}
+
+### Bills
+GET {{host}}/api/v1/bills?page=0&size=20
+Authorization: Bearer {{token}}
+
+### Cost types of the organization
+GET {{host}}/api/v1/cost-types
+Authorization: Bearer {{token}}
+
+### Statement positions (requirement 074)
+GET {{host}}/api/v1/statement-positions
+Authorization: Bearer {{token}}
+
+### Utility statement runs
+GET {{host}}/api/v1/statement-runs?page=0&size=20
+Authorization: Bearer {{token}}
+
+### Plausibility settings (requirement 076)
+GET {{host}}/api/v1/statement-check-settings
+Authorization: Bearer {{token}}
+
+### Deposits
+GET {{host}}/api/v1/deposits?page=0&size=20
+Authorization: Bearer {{token}}
+
+### Start a statement run for last year (needs STATEMENT_PREPARE; delete it again in the app or below)
+# @name run
+POST {{host}}/api/v1/statement-runs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"propertyId": 3, "periodFrom": "2025-01-01", "periodTo": "2025-12-31"}
+
+> {% client.global.set("runId", response.body.id); client.global.set("runVersion", response.body.version); %}
+
+### Calculate it
+POST {{host}}/api/v1/statement-runs/{{runId}}/calculation
+Authorization: Bearer {{token}}
+
+> {% client.global.set("runVersion", response.body.version); %}
+
+### Delete it (a draft only)
+DELETE {{host}}/api/v1/statement-runs/{{runId}}?version={{runVersion}}
+Authorization: Bearer {{token}}

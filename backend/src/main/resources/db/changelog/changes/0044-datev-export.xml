@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0044-datev-export" author="opentenancy">
+        <comment>
+            DATEV export (requirement 024, decisions 80-83): DATEV clients with their properties, account mapping,
+            personal accounts of leases and vendors, and the log of exports. With RLS (ADR-002) and audit fields.
+        </comment>
+        <createTable tableName="datev_client">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="datev_client_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="consultant_number" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="client_number" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="chart_of_accounts" type="varchar(5)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_length" type="integer" defaultValueNumeric="4">
+                <constraints nullable="false"/>
+            </column>
+            <column name="fiscal_year_start_month" type="integer" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="debtor_range_start" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="creditor_range_start" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE datev_client ADD CONSTRAINT datev_client_consultant_number_check
+    CHECK (consultant_number BETWEEN 1001 AND 9999999);
+ALTER TABLE datev_client ADD CONSTRAINT datev_client_client_number_check CHECK (client_number BETWEEN 1 AND 99999);
+ALTER TABLE datev_client ADD CONSTRAINT datev_client_chart_of_accounts_check
+    CHECK (chart_of_accounts IN ('SKR03', 'SKR04'));
+ALTER TABLE datev_client ADD CONSTRAINT datev_client_account_length_check CHECK (account_length BETWEEN 4 AND 8);
+ALTER TABLE datev_client ADD CONSTRAINT datev_client_fiscal_year_start_month_check
+    CHECK (fiscal_year_start_month BETWEEN 1 AND 12);
+        ]]></sql>
+        <addUniqueConstraint tableName="datev_client"
+                             columnNames="id, tenant_id"
+                             constraintName="datev_client_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="datev_client"
+                             columnNames="tenant_id, consultant_number, client_number"
+                             constraintName="datev_client_tenant_id_consultant_number_client_number_key"/>
+        <addForeignKeyConstraint baseTableName="datev_client"
+                                 baseColumnNames="created_by"
+                                 constraintName="datev_client_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="datev_client"
+                                 baseColumnNames="updated_by"
+                                 constraintName="datev_client_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <!-- Properties of a client; a client without properties covers all properties not assigned to another client. -->
+        <createTable tableName="datev_client_property">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="datev_client_property_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="client_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="datev_client_property"
+                             columnNames="property_id"
+                             constraintName="datev_client_property_property_id_key"/>
+        <addForeignKeyConstraint baseTableName="datev_client_property"
+                                 baseColumnNames="created_by"
+                                 constraintName="datev_client_property_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="datev_client_property"
+                                 baseColumnNames="updated_by"
+                                 constraintName="datev_client_property_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="datev_client_property"
+                                 baseColumnNames="client_id, tenant_id"
+                                 constraintName="datev_client_property_client_id_tenant_id_fkey"
+                                 referencedTableName="datev_client"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="datev_client_property"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="datev_client_property_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- Account per kind and key, e.g. RENT_COMPONENT/BASE_RENT, COST_TYPE/&lt;id&gt;, BANK_ACCOUNT/&lt;id&gt;, CLEARING_OTHER/''. -->
+        <createTable tableName="datev_account_mapping">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="datev_account_mapping_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="client_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="mapping_key" type="varchar(50)" defaultValue="">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_number" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE datev_account_mapping ADD CONSTRAINT datev_account_mapping_kind_check
+    CHECK (kind IN ('RENT_COMPONENT', 'CHARGE_TYPE', 'COST_TYPE', 'BANK_ACCOUNT',
+                       'CASH', 'CLEARING_UNASSIGNED', 'CLEARING_OWNER_PAYOUT', 'CLEARING_OTHER',
+                       'DEPOSIT_LIABILITY'));
+ALTER TABLE datev_account_mapping ADD CONSTRAINT datev_account_mapping_account_number_check
+    CHECK (account_number BETWEEN 1 AND 999999999);
+        ]]></sql>
+        <addUniqueConstraint tableName="datev_account_mapping"
+                             columnNames="client_id, kind, mapping_key"
+                             constraintName="datev_account_mapping_client_id_kind_mapping_key_key"/>
+        <addForeignKeyConstraint baseTableName="datev_account_mapping"
+                                 baseColumnNames="created_by"
+                                 constraintName="datev_account_mapping_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="datev_account_mapping"
+                                 baseColumnNames="updated_by"
+                                 constraintName="datev_account_mapping_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="datev_account_mapping"
+                                 baseColumnNames="client_id, tenant_id"
+                                 constraintName="datev_account_mapping_client_id_tenant_id_fkey"
+                                 referencedTableName="datev_client"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- Debtor per lease and creditor per vendor; assigned on the first export and kept (decision 82). -->
+        <createTable tableName="datev_personal_account">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="datev_personal_account_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="client_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint"/>
+            <column name="vendor_contact_id" type="bigint"/>
+            <column name="account_number" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE datev_personal_account ADD CONSTRAINT datev_personal_account_owner
+    CHECK (num_nonnulls(lease_id, vendor_contact_id) = 1);
+        ]]></sql>
+        <addUniqueConstraint tableName="datev_personal_account"
+                             columnNames="client_id, account_number"
+                             constraintName="datev_personal_account_client_id_account_number_key"/>
+        <addUniqueConstraint tableName="datev_personal_account"
+                             columnNames="client_id, lease_id"
+                             constraintName="datev_personal_account_client_id_lease_id_key"/>
+        <addUniqueConstraint tableName="datev_personal_account"
+                             columnNames="client_id, vendor_contact_id"
+                             constraintName="datev_personal_account_client_id_vendor_contact_id_key"/>
+        <addForeignKeyConstraint baseTableName="datev_personal_account"
+                                 baseColumnNames="created_by"
+                                 constraintName="datev_personal_account_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="datev_personal_account"
+                                 baseColumnNames="updated_by"
+                                 constraintName="datev_personal_account_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="datev_personal_account"
+                                 baseColumnNames="client_id, tenant_id"
+                                 constraintName="datev_personal_account_client_id_tenant_id_fkey"
+                                 referencedTableName="datev_client"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="datev_personal_account"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="datev_personal_account_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="datev_personal_account"
+                                 baseColumnNames="vendor_contact_id, tenant_id"
+                                 constraintName="datev_personal_account_vendor_contact_id_tenant_id_fkey"
+                                 referencedTableName="contact"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- Log of exports; created_at and created_by are the time and the user of the export. -->
+        <createTable tableName="datev_export">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="datev_export_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="client_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period_to" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="posting_count" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_amount" type="numeric(14, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="file_hash" type="char(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="datev_export"
+                                 baseColumnNames="created_by"
+                                 constraintName="datev_export_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="datev_export"
+                                 baseColumnNames="updated_by"
+                                 constraintName="datev_export_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="datev_export"
+                                 baseColumnNames="client_id, tenant_id"
+                                 constraintName="datev_export_client_id_tenant_id_fkey"
+                                 referencedTableName="datev_client"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="datev_client_property_client_idx" tableName="datev_client_property">
+            <column name="client_id"/>
+        </createIndex>
+        <createIndex indexName="datev_account_mapping_client_idx" tableName="datev_account_mapping">
+            <column name="client_id"/>
+        </createIndex>
+        <createIndex indexName="datev_personal_account_lease_idx" tableName="datev_personal_account">
+            <column name="lease_id"/>
+        </createIndex>
+        <createIndex indexName="datev_personal_account_vendor_idx" tableName="datev_personal_account">
+            <column name="vendor_contact_id"/>
+        </createIndex>
+        <createIndex indexName="datev_export_client_idx" tableName="datev_export">
+            <column name="client_id"/>
+            <column name="period_from"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['datev_client', 'datev_client_property', 'datev_account_mapping',
+                             'datev_personal_account', 'datev_export'] LOOP
+        EXECUTE format('CREATE INDEX %I ON %I (tenant_id)', t || '_tenant_idx', t);
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I '
+                       'FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id()) '
+                       'WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE datev_export, datev_personal_account, datev_account_mapping, datev_client_property, datev_client;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

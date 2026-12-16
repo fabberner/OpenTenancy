@@ -1,0 +1,82 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ot-space-4);
+  flex-wrap: wrap;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-5);
+  flex-wrap: wrap;
+  margin-bottom: var(--ot-space-4);
+}
+
+.search {
+  flex: 1 1 20rem;
+  max-width: 32rem;
+}
+
+.table {
+  width: 100%;
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--mat-sys-surface-container-high);
+}
+
+.number {
+  text-align: end;
+}
+
+.archived {
+  margin-inline-start: var(--ot-space-2);
+}
+
+.empty {
+  padding: var(--ot-space-4);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ot-space-2);
+}
+
+.cover {
+  width: 2.5rem;
+  height: 1.875rem;
+  flex: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-2);
+}
+
+// Requirement 125: the icon of pinned notes.
+.pinned-notes {
+  color: var(--mat-sys-primary);
+  margin-inline-start: var(--ot-space-1);
+}
+
+// Requirement 137: the grid of picture tiles.
+.property-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--ot-space-4);
+  margin-bottom: var(--ot-space-4);
+}
+
+.view-toggle {
+  margin-inline-start: auto;
+}

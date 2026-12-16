@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0088-loans" author="opentenancy">
+        <comment>
+            Loans (requirement 070, decision 235): a loan of an owner (or the organization) for one or more
+            properties with shares, its changes (special repayments, new interest rates, debt corrections) and the
+            bank payments assigned to its instalments. The repayment plan is calculated, not stored.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE loan (
+    id                    bigint          GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id             bigint          NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    lender_contact_id     bigint,
+    owner_contact_id      bigint,
+    loan_number           varchar(100),
+    purpose               varchar(20)     NOT NULL CHECK (purpose IN ('PURCHASE', 'MODERNIZATION', 'OTHER')),
+    type                  varchar(20)     NOT NULL CHECK (type IN ('ANNUITY', 'REPAYMENT', 'BULLET')),
+    principal             numeric(14, 2)  NOT NULL CHECK (principal > 0),
+    payout_date           date            NOT NULL,
+    interest_rate         numeric(6, 3)   NOT NULL CHECK (interest_rate >= 0 AND interest_rate < 100),
+    fixed_until           date,
+    instalment            numeric(12, 2)  CHECK (instalment IS NULL OR instalment > 0),
+    repayment             numeric(12, 2)  CHECK (repayment IS NULL OR repayment > 0),
+    first_instalment_date date            NOT NULL,
+    end_date              date,
+    notes                 varchar(2000),
+    created_at            timestamptz     NOT NULL,
+    created_by            bigint          REFERENCES app_user (id),
+    updated_at            timestamptz     NOT NULL,
+    updated_by            bigint          REFERENCES app_user (id),
+    version               integer         NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (lender_contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (owner_contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE RESTRICT,
+    CONSTRAINT loan_type_terms CHECK (
+        (type = 'ANNUITY' AND instalment IS NOT NULL)
+        OR (type = 'REPAYMENT' AND repayment IS NOT NULL)
+        OR (type = 'BULLET' AND end_date IS NOT NULL)),
+    CONSTRAINT loan_dates CHECK (first_instalment_date > payout_date AND (end_date IS NULL OR end_date > payout_date))
+);
+CREATE TABLE loan_property (
+    id            bigint         GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id     bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    loan_id       bigint         NOT NULL,
+    property_id   bigint         NOT NULL,
+    share_percent numeric(5, 2)  NOT NULL CHECK (share_percent > 0 AND share_percent <= 100),
+    created_at    timestamptz    NOT NULL,
+    created_by    bigint         REFERENCES app_user (id),
+    updated_at    timestamptz    NOT NULL,
+    updated_by    bigint         REFERENCES app_user (id),
+    version       integer        NOT NULL DEFAULT 0,
+    UNIQUE (loan_id, property_id),
+    FOREIGN KEY (loan_id, tenant_id) REFERENCES loan (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE RESTRICT
+);
+CREATE TABLE loan_event (
+    id            bigint         GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id     bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    loan_id       bigint         NOT NULL,
+    event_date    date           NOT NULL,
+    type          varchar(20)    NOT NULL CHECK (type IN ('SPECIAL_REPAYMENT', 'RATE_CHANGE', 'DEBT_CORRECTION')),
+    amount        numeric(14, 2) CHECK (amount IS NULL OR amount >= 0),
+    interest_rate numeric(6, 3)  CHECK (interest_rate IS NULL OR (interest_rate >= 0 AND interest_rate < 100)),
+    instalment    numeric(12, 2) CHECK (instalment IS NULL OR instalment > 0),
+    created_at    timestamptz    NOT NULL,
+    created_by    bigint         REFERENCES app_user (id),
+    updated_at    timestamptz    NOT NULL,
+    updated_by    bigint         REFERENCES app_user (id),
+    version       integer        NOT NULL DEFAULT 0,
+    FOREIGN KEY (loan_id, tenant_id) REFERENCES loan (id, tenant_id) ON DELETE CASCADE,
+    CONSTRAINT loan_event_values CHECK (
+        (type = 'SPECIAL_REPAYMENT' AND amount > 0)
+        OR (type = 'RATE_CHANGE' AND interest_rate IS NOT NULL)
+        OR (type = 'DEBT_CORRECTION' AND amount IS NOT NULL))
+);
+CREATE TABLE loan_payment (
+    id            bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id     bigint       NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    loan_id       bigint       NOT NULL,
+    due_date      date         NOT NULL,
+    payment_id    bigint       NOT NULL,
+    created_at    timestamptz  NOT NULL,
+    created_by    bigint       REFERENCES app_user (id),
+    updated_at    timestamptz  NOT NULL,
+    updated_by    bigint       REFERENCES app_user (id),
+    version       integer      NOT NULL DEFAULT 0,
+    UNIQUE (loan_id, due_date),
+    UNIQUE (payment_id),
+    FOREIGN KEY (loan_id, tenant_id) REFERENCES loan (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (payment_id, tenant_id) REFERENCES payment (id, tenant_id) ON DELETE CASCADE
+);
+CREATE INDEX loan_tenant_id_idx ON loan (tenant_id);
+CREATE INDEX loan_property_property_idx ON loan_property (property_id);
+CREATE INDEX loan_event_loan_idx ON loan_event (loan_id, event_date);
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['loan', 'loan_property', 'loan_event', 'loan_payment'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+                        FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I
+                        FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id())
+                        WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END
+$$;
+-- The task "fixed interest ends" (decision 235).
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END', 'PROCESS_STEP',
+    'LOAN_FIXED_INTEREST_END'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM task WHERE kind = 'LOAN_FIXED_INTEREST_END';
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END', 'PROCESS_STEP'));
+DROP TABLE loan_payment, loan_event, loan_property, loan;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

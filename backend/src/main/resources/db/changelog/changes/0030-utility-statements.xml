@@ -1,0 +1,399 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0030-utility-statements" author="opentenancy">
+        <comment>
+            Utility statement runs per property and billing period, amounts of the metering service, statements per
+            lease (and the owner's vacancy) with their lines (requirements 014, 015). With RLS (ADR-002) and audit
+            fields (ADR-013).
+        </comment>
+        <createTable tableName="utility_statement_run">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="utility_statement_run_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period_to" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(10)" defaultValue="DRAFT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="calculated_at" type="timestamptz"/>
+            <!-- Warnings of the last calculation (codes and IDs only, no personal data). -->
+            <column name="warnings" type="jsonb" defaultValue="[]">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE utility_statement_run ADD CONSTRAINT utility_statement_run_status_check CHECK (status IN ('DRAFT', 'FINAL'));
+-- At most twelve months (§ 556 (3) BGB, decision 42).
+ALTER TABLE utility_statement_run ADD CONSTRAINT utility_statement_run_period
+    CHECK (period_from <= period_to AND period_to < period_from + INTERVAL '1 year');
+        ]]></sql>
+        <addUniqueConstraint tableName="utility_statement_run"
+                             columnNames="id, tenant_id"
+                             constraintName="utility_statement_run_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="utility_statement_run"
+                             columnNames="property_id, period_from"
+                             constraintName="utility_statement_run_property_id_period_from_key"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_run"
+                                 baseColumnNames="created_by"
+                                 constraintName="utility_statement_run_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_run"
+                                 baseColumnNames="updated_by"
+                                 constraintName="utility_statement_run_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_run"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="utility_statement_run_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <!-- Total of the metering service statement per cost type, compared with the entered amounts (requirement 014). -->
+        <createTable tableName="utility_statement_external_total">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="utility_statement_external_total_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="run_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cost_type_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE utility_statement_external_total ADD CONSTRAINT utility_statement_external_total_amount_check
+    CHECK (amount >= 0);
+        ]]></sql>
+        <addUniqueConstraint tableName="utility_statement_external_total"
+                             columnNames="run_id, cost_type_id"
+                             constraintName="utility_statement_external_total_run_id_cost_type_id_key"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_external_total"
+                                 baseColumnNames="created_by"
+                                 constraintName="utility_statement_external_total_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_external_total"
+                                 baseColumnNames="updated_by"
+                                 constraintName="utility_statement_external_total_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_external_total"
+                                 baseColumnNames="run_id, tenant_id"
+                                 constraintName="utility_statement_external_total_run_id_tenant_id_fkey"
+                                 referencedTableName="utility_statement_run"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_external_total"
+                                 baseColumnNames="cost_type_id, tenant_id"
+                                 constraintName="utility_statement_external_total_cost_type_id_tenant_id_fkey"
+                                 referencedTableName="cost_type"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <!-- Amounts of the metering service per unit and occupant period (requirement 014); lease empty for vacancy. -->
+        <createTable tableName="external_cost_share">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="external_cost_share_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="run_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint"/>
+            <column name="period_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period_to" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cost_type_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="labor_cost" type="numeric(12, 2)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE external_cost_share ADD CONSTRAINT external_cost_share_amount_check CHECK (amount >= 0);
+ALTER TABLE external_cost_share ADD CONSTRAINT external_cost_share_check
+    CHECK (labor_cost IS NULL OR labor_cost BETWEEN 0 AND amount);
+ALTER TABLE external_cost_share ADD CONSTRAINT external_cost_share_period CHECK (period_from <= period_to);
+        ]]></sql>
+        <addUniqueConstraint tableName="external_cost_share"
+                             columnNames="run_id, unit_id, period_from, cost_type_id"
+                             constraintName="external_cost_share_run_id_unit_id_period_from_cost_type_id_key"/>
+        <addForeignKeyConstraint baseTableName="external_cost_share"
+                                 baseColumnNames="created_by"
+                                 constraintName="external_cost_share_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="external_cost_share"
+                                 baseColumnNames="updated_by"
+                                 constraintName="external_cost_share_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="external_cost_share"
+                                 baseColumnNames="run_id, tenant_id"
+                                 constraintName="external_cost_share_run_id_tenant_id_fkey"
+                                 referencedTableName="utility_statement_run"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="external_cost_share"
+                                 baseColumnNames="unit_id, tenant_id"
+                                 constraintName="external_cost_share_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="external_cost_share"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="external_cost_share_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="external_cost_share"
+                                 baseColumnNames="cost_type_id, tenant_id"
+                                 constraintName="external_cost_share_cost_type_id_tenant_id_fkey"
+                                 referencedTableName="cost_type"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <sql splitStatements="false"><![CDATA[
+-- A statement of a lease, or the owner's vacancy statement (lease empty). Sending and corrections: requirement 016.
+CREATE TABLE utility_statement (
+    id                   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id            bigint          NOT NULL DEFAULT current_tenant_id(),
+    run_id               bigint          NOT NULL,
+    lease_id             bigint,
+    period_from          date            NOT NULL,
+    period_to            date            NOT NULL,
+    total_costs          numeric(12, 2)  NOT NULL,
+    total_prepayments    numeric(12, 2)  NOT NULL,
+    -- Positive: additional payment, negative: credit.
+    balance              numeric(12, 2)  NOT NULL,
+    labor_cost           numeric(12, 2)  NOT NULL DEFAULT 0,
+    proposed_prepayment  numeric(12, 2),
+    accepted_prepayment  numeric(12, 2)  CHECK (accepted_prepayment IS NULL OR accepted_prepayment >= 0),
+    -- Leases without prepayments (flat rate) get no statement to send (decision 43).
+    billed               boolean         NOT NULL,
+    status               varchar(10)     NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'SENT', 'CORRECTED')),
+    -- Version of the statement of this lease: corrections get the next one (decision 47).
+    statement_version    integer         NOT NULL DEFAULT 1,
+    sent_date            date,
+    document_id          bigint,
+    balance_charge_id    bigint,
+    created_at           timestamptz     NOT NULL,
+    created_by           bigint          REFERENCES app_user (id),
+    updated_at           timestamptz     NOT NULL,
+    updated_by           bigint          REFERENCES app_user (id),
+    version              integer         NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (run_id, tenant_id) REFERENCES utility_statement_run (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id),
+    FOREIGN KEY (balance_charge_id, tenant_id) REFERENCES charge (id, tenant_id) ON DELETE SET NULL (balance_charge_id),
+    CONSTRAINT utility_statement_period CHECK (period_from <= period_to)
+);
+        ]]></sql>
+        <createTable tableName="utility_statement_line">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="utility_statement_line_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="statement_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cost_type_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="allocation_key" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Scope of the bills: one building or unit, or the whole property. -->
+            <column name="building_id" type="bigint"/>
+            <column name="unit_id" type="bigint"/>
+            <column name="total_amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_basis" type="numeric(18, 4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="basis" type="numeric(18, 4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="days" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="labor_cost" type="numeric(12, 2)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="utility_statement_line"
+                                 baseColumnNames="created_by"
+                                 constraintName="utility_statement_line_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_line"
+                                 baseColumnNames="updated_by"
+                                 constraintName="utility_statement_line_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_line"
+                                 baseColumnNames="statement_id, tenant_id"
+                                 constraintName="utility_statement_line_statement_id_tenant_id_fkey"
+                                 referencedTableName="utility_statement"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_line"
+                                 baseColumnNames="cost_type_id, tenant_id"
+                                 constraintName="utility_statement_line_cost_type_id_tenant_id_fkey"
+                                 referencedTableName="cost_type"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_line"
+                                 baseColumnNames="building_id, tenant_id"
+                                 constraintName="utility_statement_line_building_id_tenant_id_fkey"
+                                 referencedTableName="building"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="utility_statement_line"
+                                 baseColumnNames="unit_id, tenant_id"
+                                 constraintName="utility_statement_line_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="external_cost_share_unit_idx" tableName="external_cost_share">
+            <column name="unit_id"/>
+        </createIndex>
+        <createIndex indexName="external_cost_share_lease_idx" tableName="external_cost_share">
+            <column name="lease_id"/>
+        </createIndex>
+        <createIndex indexName="external_cost_share_cost_type_idx" tableName="external_cost_share">
+            <column name="cost_type_id"/>
+        </createIndex>
+        <createIndex indexName="utility_statement_external_total_cost_type_idx"
+                     tableName="utility_statement_external_total">
+            <column name="cost_type_id"/>
+        </createIndex>
+        <createIndex indexName="utility_statement_run_idx" tableName="utility_statement">
+            <column name="run_id"/>
+        </createIndex>
+        <createIndex indexName="utility_statement_lease_idx" tableName="utility_statement">
+            <column name="lease_id"/>
+        </createIndex>
+        <createIndex indexName="utility_statement_document_idx" tableName="utility_statement">
+            <column name="document_id"/>
+        </createIndex>
+        <createIndex indexName="utility_statement_charge_idx" tableName="utility_statement">
+            <column name="balance_charge_id"/>
+        </createIndex>
+        <createIndex indexName="utility_statement_line_statement_idx" tableName="utility_statement_line">
+            <column name="statement_id"/>
+        </createIndex>
+        <createIndex indexName="utility_statement_line_cost_type_idx" tableName="utility_statement_line">
+            <column name="cost_type_id"/>
+        </createIndex>
+        <createIndex indexName="utility_statement_line_building_idx" tableName="utility_statement_line">
+            <column name="building_id"/>
+        </createIndex>
+        <createIndex indexName="utility_statement_line_unit_idx" tableName="utility_statement_line">
+            <column name="unit_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['utility_statement_run', 'utility_statement_external_total', 'external_cost_share',
+                             'utility_statement', 'utility_statement_line'] LOOP
+        EXECUTE format('CREATE INDEX %I ON %I (tenant_id)', t || '_tenant_idx', t);
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I '
+                       'FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id()) '
+                       'WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE utility_statement_line, utility_statement, external_cost_share, utility_statement_external_total, utility_statement_run;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0114-colour-scheme" author="opentenancy">
+        <comment>
+            Colour scheme of the organization (requirement 126, decisions 354, 365): one of six tested schemes for
+            the staff area and the portal; blue by default.
+        </comment>
+        <addColumn tableName="organization">
+            <column name="colour_scheme" type="varchar(20)" defaultValue="BLUE"
+                    remarks="BLUE, GREEN, TEAL, VIOLET, BURGUNDY or GRAPHITE">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql splitStatements="false">
+ALTER TABLE organization ADD CONSTRAINT organization_colour_scheme_check
+    CHECK (colour_scheme IN ('BLUE', 'GREEN', 'TEAL', 'VIOLET', 'BURGUNDY', 'GRAPHITE'));
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+ALTER TABLE organization DROP CONSTRAINT organization_colour_scheme_check;
+ALTER TABLE organization DROP COLUMN colour_scheme;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

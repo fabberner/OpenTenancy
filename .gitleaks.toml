@@ -1,0 +1,19 @@
+# Accepted findings of gitleaks (requirement 089); each with its reason. Run: gitleaks git --config .gitleaks.toml .
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test values and the documented development password, no real secrets"
+paths = [
+  # The test "Wrong key" uses a deliberately wrong backup key.
+  '''infra/self-hosting/test/backup-test\.sh''',
+  # Removed in November 2026; documented the password of the Keycloak demo users of the development realm.
+  '''backend/README\.md''',
+]
+# The local SonarQube (requirement 107) starts with admin/admin, which the script replaces at once with a random
+# password kept outside Git; the second match is a variable holding the generated token (requirement 188).
+regexTarget = "line"
+regexes = [
+  '''curl -sf -u admin:admin''',
+  '''curl -sf -u "\$token:"''',
+]

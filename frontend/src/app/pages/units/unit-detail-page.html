@@ -1,0 +1,430 @@
+<ng-container *transloco="let t; currentLang as lang">
+  @if (detail.isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (detail.error()) {
+    <ot-page-header [crumbs]="[{ label: t('properties.title'), link: '/properties' }]" />
+    <ot-notice tone="error" role="alert" data-testid="load-error">{{
+      t('units.page.notFound')
+    }}</ot-notice>
+  } @else if (detail.hasValue()) {
+    @let d = detail.value();
+    @let u = d.unit;
+    <!-- Requirement 133: the common page header with the way back as breadcrumb. -->
+    <ot-page-header [crumbs]="crumbs()" [label]="t('common.breadcrumb')" testId="unit-breadcrumb">
+      @if (u.coverDocumentId) {
+        <ot-thumbnail
+          pageHeaderPicture
+          class="cover"
+          [documentId]="u.coverDocumentId"
+          [alt]="u.name"
+        />
+      }
+      <div class="ot-title">
+        <h1 data-testid="unit-title">{{ u.name }}</h1>
+        <ot-help-link chapter="units" anchor="unit-page" />
+      </div>
+      <span class="type">{{ t('units.types.' + u.type) }}</span>
+      @if (occupancy.hasValue()) {
+        @let o = occupancy.value();
+        @if (o.let) {
+          <ot-status tone="success" data-testid="unit-status">{{ t('units.page.let') }}</ot-status>
+        } @else {
+          <ot-status tone="neutral" data-testid="unit-status">
+            @if (o.vacantSince) {
+              {{ t('units.page.vacantSince', { date: formatDate(o.vacantSince, lang) }) }}
+            } @else {
+              {{ t('units.page.noLease') }}
+            }
+          </ot-status>
+          @if (o.letFrom) {
+            <ot-status tone="info" data-testid="unit-let-from">{{
+              t('units.page.letFrom', { date: formatDate(o.letFrom, lang) })
+            }}</ot-status>
+          }
+        }
+      }
+      <ot-jurisdiction [jurisdiction]="d.jurisdiction" mode="hint" />
+      @if (u.subsidyEndPending) {
+        <ot-status tone="warning">{{ t('units.subsidyEnd.pending') }}</ot-status>
+      } @else if (u.subsidizedHousing) {
+        <ot-status tone="info">{{ t('units.subsidized') }}</ot-status>
+      }
+      @if (archived()) {
+        <ot-status tone="neutral">{{ t('properties.archived') }}</ot-status>
+      }
+      <ng-container ngProjectAs="[pageHeaderActions]">
+        @if (canEdit()) {
+          <button matButton type="button" data-testid="unit-page-edit" (click)="edit()">
+            <mat-icon>edit</mat-icon>
+            {{ t('common.edit') }}
+          </button>
+          <button
+            matButton
+            type="button"
+            data-testid="unit-prepare-listing"
+            (click)="prepareListing()"
+          >
+            <mat-icon>real_estate_agent</mat-icon>
+            {{ t('reletting.prepare') }}
+          </button>
+        }
+        @if (canPlan()) {
+          <button
+            matIconButton
+            type="button"
+            data-testid="page-more"
+            [matMenuTriggerFor]="more"
+            [attr.aria-label]="t('common.more')"
+            [matTooltip]="t('common.more')"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #more="matMenu">
+            <button
+              mat-menu-item
+              type="button"
+              data-testid="unit-plan-appointment"
+              (click)="planAppointment(u)"
+            >
+              <mat-icon>event</mat-icon>
+              {{ t('appointments.plan') }}
+            </button>
+          </mat-menu>
+        }
+      </ng-container>
+      <ot-change-info pageHeaderInfo table="unit" [recordId]="u.id" />
+    </ot-page-header>
+
+    <ot-tab-groups [state]="tabs" [groups]="tabGroups" prefix="unit" testId="unit-tabs">
+      @switch (tabs.current()) {
+        @case ('overview') {
+          <!-- Requirement 133: the cards of the overview side by side, the notes among them. -->
+          <div class="tiles">
+            <mat-card appearance="outlined" class="card" data-testid="unit-facts">
+              <mat-card-header>
+                <mat-card-title>{{ t('units.page.masterData') }}</mat-card-title>
+              </mat-card-header>
+              <mat-card-content>
+                <dl class="facts">
+                  @if (building(); as b) {
+                    <dt>{{ t('units.fields.building') }}</dt>
+                    <dd>{{ b.name }}</dd>
+                  }
+                  <dt>{{ t('units.fields.floor') }}</dt>
+                  <dd>{{ u.floor || '–' }}</dd>
+                  <dt>{{ t('units.fields.areaSqm') }}</dt>
+                  <dd data-testid="unit-area">{{ area(u.areaSqm, lang) }}</dd>
+                  @if (u.heatedAreaSqm) {
+                    <dt>{{ t('units.fields.heatedAreaSqm') }}</dt>
+                    <dd>{{ area(u.heatedAreaSqm, lang) }}</dd>
+                  }
+                  <dt>{{ t('units.fields.numberOfRooms') }}</dt>
+                  <dd>{{ u.numberOfRooms ? formatDecimal(u.numberOfRooms, lang, 1) : '–' }}</dd>
+                  @if (u.numberOfBathrooms) {
+                    <dt>{{ t('units.fields.numberOfBathrooms') }}</dt>
+                    <dd>{{ u.numberOfBathrooms }}</dd>
+                  }
+                  @if (u.numberOfBalconies) {
+                    <dt>{{ t('units.fields.numberOfBalconies') }}</dt>
+                    <dd>{{ u.numberOfBalconies }}</dd>
+                  }
+                  @if (u.hasGarden || u.hasKitchenRoom || u.hasBuiltInKitchen) {
+                    <dt>{{ t('units.page.fittings') }}</dt>
+                    <dd>
+                      @if (u.hasGarden) {
+                        <span class="fitting">{{ t('units.fields.hasGarden') }}</span>
+                      }
+                      @if (u.hasKitchenRoom) {
+                        <span class="fitting">{{ t('units.fields.hasKitchenRoom') }}</span>
+                      }
+                      @if (u.hasBuiltInKitchen) {
+                        <span class="fitting">{{ t('units.fields.hasBuiltInKitchen') }}</span>
+                      }
+                    </dd>
+                  }
+                  @if (u.yearOfLastRenovation) {
+                    <dt>{{ t('units.fields.yearOfLastRenovation') }}</dt>
+                    <dd>{{ u.yearOfLastRenovation }}</dd>
+                  }
+                  @if (u.subsidizedHousing) {
+                    <dt>{{ t('units.fields.subsidyBindingUntil') }}</dt>
+                    <dd>{{ formatDate(u.subsidyBindingUntil, lang) || '–' }}</dd>
+                  }
+                  @if (u.subsidyEndedOn) {
+                    <dt>{{ t('units.page.subsidyEnded') }}</dt>
+                    <dd>{{ formatDate(u.subsidyEndedOn, lang) }}</dd>
+                  }
+                  @for (v of values(); track v.id) {
+                    <dt>{{ t('allocation.keys.' + v.allocationKey) }}</dt>
+                    <dd [attr.data-testid]="'unit-value-' + v.allocationKey">
+                      {{ formatDecimal(v.value, lang, 0) }}
+                    </dd>
+                  }
+                  @if (u.description) {
+                    <dt>{{ t('units.fields.description') }}</dt>
+                    <dd class="description">{{ u.description }}</dd>
+                  }
+                </dl>
+              </mat-card-content>
+            </mat-card>
+
+            <mat-card appearance="outlined" class="card" data-testid="unit-current-lease">
+              <mat-card-header>
+                <mat-card-title>{{ t('units.page.currentLease') }}</mat-card-title>
+              </mat-card-header>
+              <mat-card-content>
+                @if (currentLease.hasValue()) {
+                  @let l = currentLease.value();
+                  <dl class="facts">
+                    <dt>{{ t('leases.tenants') }}</dt>
+                    <dd data-testid="unit-tenants">
+                      @for (p of currentTenants(l); track p.id) {
+                        <a [routerLink]="['/contacts', p.contactId]">{{ p.contactName }}</a><br />
+                      }
+                    </dd>
+                    <dt>{{ t('leases.fields.period') }}</dt>
+                    <dd>
+                      <a [routerLink]="['/leases', l.id]" data-testid="unit-lease-link">
+                        {{ l.reference ?? t('leases.statuses.' + l.status) }}
+                      </a>
+                      · {{ formatPeriod(l.startDate, l.endDate, lang) }}
+                    </dd>
+                    @for (term of l.rentTerms; track term.id) {
+                      @if (term.current) {
+                        <dt>{{ t('leases.fields.rent') }}</dt>
+                        <dd data-testid="unit-rent">{{ formatMoney(term.total, lang) }}</dd>
+                      }
+                    }
+                    @if (l.baseRentPerSqm) {
+                      <dt>{{ t('units.page.baseRentPerSqm') }}</dt>
+                      <dd>{{ formatMoney(l.baseRentPerSqm, lang) }}</dd>
+                    }
+                    @if (l.deposit) {
+                      <dt>{{ t('units.page.deposit') }}</dt>
+                      <dd>{{ formatMoney(l.deposit.amount, lang) }}</dd>
+                    }
+                  </dl>
+                  @if (otherUnits().length > 0) {
+                    <p class="hint" data-testid="unit-lease-covers">
+                      {{ t('units.page.leaseCovers', { units: otherUnits().join(', ') }) }}
+                    </p>
+                  }
+                } @else if (occupancy.hasValue()) {
+                  <p class="hint" data-testid="unit-no-lease">
+                    @if (occupancy.value().vacantSince; as since) {
+                      {{ t('units.page.vacantSince', { date: formatDate(since, lang) }) }}
+                    } @else {
+                      {{ t('units.page.neverLet') }}
+                    }
+                  </p>
+                }
+              </mat-card-content>
+            </mat-card>
+
+            <mat-card appearance="outlined" class="card" data-testid="unit-owners">
+              <mat-card-header>
+                <mat-card-title>{{ t('ownerships.title') }}</mat-card-title>
+              </mat-card-header>
+              <mat-card-content>
+                @if (owners().list.length === 0) {
+                  <ot-notice tone="warning" data-testid="unit-no-owner">{{
+                    t('units.page.noOwner')
+                  }}</ot-notice>
+                } @else {
+                  <ul class="owners">
+                    @for (o of owners().list; track o.id) {
+                      <li>
+                        <a [routerLink]="['/contacts', o.ownerContactId]">{{ o.ownerName }}</a>
+                        · {{ o.shareNumerator }}/{{ o.shareDenominator }}
+                      </li>
+                    }
+                  </ul>
+                  @if (owners().viaProperty) {
+                    <p class="hint" data-testid="unit-owners-via-property">
+                      {{ t('units.page.viaProperty') }}
+                    </p>
+                  }
+                }
+                @if (unitAccount.hasValue() && unitAccount.value(); as account) {
+                  <p>
+                    {{ t('units.page.unitAccount') }}:
+                    <a
+                      [routerLink]="['/unit-accounts', account.id]"
+                      data-testid="unit-account-link"
+                    >
+                      {{ account.reference }}
+                    </a>
+                  </p>
+                }
+              </mat-card-content>
+            </mat-card>
+            <!-- Requirement 125: the notes of the record, pinned ones first. -->
+            @if (currentUser.canSeePersonalData()) {
+              <ot-notes-card
+                [scope]="{ unitId: u.id }"
+                [self]="{ link: { unitId: u.id }, label: u.name }"
+                [proposals]="[]"
+              />
+            }
+          </div>
+          <ot-sale-section
+            [propertyId]="d.propertyId"
+            [unitId]="u.id"
+            [archived]="archived()"
+            [jurisdiction]="d.jurisdiction"
+          />
+        }
+        @case ('leases') {
+          <section class="card" data-testid="unit-occupancy">
+            <ot-section-header>
+              <div class="ot-title">
+                <h2>{{ t('units.page.history') }}</h2>
+                <ot-help-link chapter="units" anchor="unit-leases" />
+              </div>
+            </ot-section-header>
+            @if (occupancy.error()) {
+              <ot-notice tone="error" role="alert">{{ t('common.errors.loadFailed') }}</ot-notice>
+            } @else {
+              <table
+                mat-table
+                class="table"
+                [dataSource]="occupancy.hasValue() ? occupancy.value().entries : []"
+              >
+                <ng-container matColumnDef="period">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.period') }}</th>
+                  <td mat-cell *matCellDef="let e">{{ formatPeriod(e.from, e.to, lang) }}</td>
+                </ng-container>
+                <ng-container matColumnDef="tenant">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('leases.tenants') }}</th>
+                  <td mat-cell *matCellDef="let e">
+                    @if (e.lease) {
+                      <a [routerLink]="['/leases', e.lease.id]">{{
+                        e.lease.tenantNames.join('; ') || '–'
+                      }}</a>
+                      @if (e.lease.unitNames.length > 1) {
+                        <div class="hint">{{ e.lease.unitNames.join(', ') }}</div>
+                      }
+                    } @else {
+                      <span class="vacancy">
+                        @if (e.to) {
+                          {{ t('units.page.vacancyDays', { days: e.days }) }}
+                        } @else if (e.days) {
+                          {{ t('units.page.vacantDaysSoFar', { days: e.days }) }}
+                        } @else {
+                          {{ t('units.page.vacant') }}
+                        }
+                      </span>
+                    }
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="status">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.status') }}</th>
+                  <td mat-cell *matCellDef="let e">
+                    @if (e.lease) {
+                      <ot-status
+                        [value]="e.lease.status"
+                        [hint]="t('leases.statusHints.' + e.lease.status)"
+                      >
+                        {{ t('leases.statuses.' + e.lease.status) }}
+                      </ot-status>
+                    }
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="rent">
+                  <th mat-header-cell *matHeaderCellDef class="number">
+                    {{ t('leases.fields.rent') }}
+                  </th>
+                  <td mat-cell *matCellDef="let e" class="number">
+                    {{ e.lease ? formatMoney(e.lease.currentRent, lang) : '' }}
+                  </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="leaseColumns"></tr>
+                <tr
+                  mat-row
+                  otRowLink
+                  *matRowDef="let e; columns: leaseColumns"
+                  [class.vacancy-row]="!e.lease"
+                  [attr.data-testid]="
+                    e.lease ? 'unit-entry-lease-' + e.lease.id : 'unit-entry-vacancy'
+                  "
+                ></tr>
+                <tr class="mat-row" *matNoDataRow>
+                  <td class="mat-cell empty" [attr.colspan]="leaseColumns.length">
+                    {{ t('units.page.noLeases') }}
+                  </td>
+                </tr>
+              </table>
+            }
+          </section>
+        }
+        @case ('meters') {
+          @if (building(); as b) {
+            <ot-meter-section
+              [propertyId]="d.propertyId"
+              [buildings]="[b]"
+              [units]="[u]"
+              [canEdit]="canEdit()"
+              [canRecord]="canRecord()"
+              [scoped]="true"
+            />
+            <ot-component-section
+              [propertyId]="d.propertyId"
+              [buildings]="[b]"
+              [units]="[u]"
+              [canEdit]="canEdit()"
+              [scoped]="true"
+            />
+            <ot-unit-consumption-section [unitId]="u.id" />
+          }
+        }
+        @case ('tickets') {
+          <ot-ticket-section [propertyId]="d.propertyId" [unitId]="u.id" [canCreate]="canEdit()" />
+          <ot-task-section [context]="{ propertyId: d.propertyId, unitId: u.id }" />
+        }
+        @case ('processes') {
+          <ot-process-section [object]="{ type: 'UNIT', id: u.id }" [archived]="archived()" />
+        }
+        @case ('pictures') {
+          <ot-picture-gallery
+            [propertyId]="d.propertyId"
+            [units]="[{ id: u.id, name: u.name }]"
+            [fixedUnitId]="u.id"
+            [canEdit]="canEdit()"
+            (changed)="detail.reload()"
+          />
+        }
+        @case ('documents') {
+          @if (documentOwner(); as owner) {
+            <ot-document-section [owner]="owner" [canEdit]="canEdit()" />
+          }
+          @for (e of leaseEntries(); track e.lease.id) {
+            <h3 class="lease-documents">
+              {{ t('units.page.leaseDocuments') }}
+              <a [routerLink]="['/leases', e.lease.id]">{{
+                e.lease.tenantNames.join('; ') || e.lease.reference
+              }}</a>
+              · {{ formatPeriod(e.from, e.to, lang) }}
+            </h3>
+            <ot-document-section
+              [owner]="{ kind: 'lease', leaseId: e.lease.id }"
+              [canEdit]="canEdit()"
+            />
+          }
+        }
+        @case ('communication') {
+          <ot-communication-timeline
+            [scope]="{ unitId: u.id }"
+            [self]="{ link: { unitId: u.id }, label: u.name }"
+            [proposals]="
+              property.hasValue()
+                ? [{ link: { propertyId: d.propertyId }, label: property.value().name }]
+                : []
+            "
+          />
+        }
+      }
+    </ot-tab-groups>
+  }
+</ng-container>

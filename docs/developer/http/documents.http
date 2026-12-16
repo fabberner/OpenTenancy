@@ -1,0 +1,17 @@
+# Documents, tickets and tasks. Run auth.http first.
+
+### Documents
+GET {{host}}/api/v1/documents?page=0&size=20
+Authorization: Bearer {{token}}
+
+### Documents of a property
+GET {{host}}/api/v1/properties/3/documents
+Authorization: Bearer {{token}}
+
+### Tickets
+GET {{host}}/api/v1/tickets?page=0&size=20
+Authorization: Bearer {{token}}
+
+### Tasks
+GET {{host}}/api/v1/tasks?page=0&size=20
+Authorization: Bearer {{token}}

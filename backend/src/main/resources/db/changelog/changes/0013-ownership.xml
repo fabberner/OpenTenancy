@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0013-ownership" author="opentenancy">
+        <comment>
+            Owners of a property or of a single unit with share and period (requirement 004), with RLS (ADR-002) and
+            audit fields (ADR-013).
+        </comment>
+        <createTable tableName="ownership">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="ownership_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Empty: the owner owns (a share of) the whole property; otherwise one unit of it. -->
+            <column name="unit_id" type="bigint"/>
+            <column name="owner_contact_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <!-- The share as entered (e.g. 50/100), never as a decimal. -->
+            <column name="share_numerator" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="share_denominator" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_from" type="date"/>
+            <column name="valid_to" type="date"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE ownership ADD CONSTRAINT ownership_share_numerator_check CHECK (share_numerator BETWEEN 1 AND 10000);
+ALTER TABLE ownership ADD CONSTRAINT ownership_share_denominator_check CHECK (share_denominator BETWEEN 1 AND 10000);
+ALTER TABLE ownership ADD CONSTRAINT ownership_share CHECK (share_numerator <= share_denominator);
+ALTER TABLE ownership ADD CONSTRAINT ownership_period
+    CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_from <= valid_to);
+        ]]></sql>
+        <addForeignKeyConstraint baseTableName="ownership"
+                                 baseColumnNames="created_by"
+                                 constraintName="ownership_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="ownership"
+                                 baseColumnNames="updated_by"
+                                 constraintName="ownership_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <!-- Same organization everywhere. Deleting a property (only possible without units) deletes its -->
+        <!-- ownerships; units and contacts with ownerships cannot be deleted (decision 11). -->
+        <addForeignKeyConstraint baseTableName="ownership"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="ownership_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="ownership"
+                                 baseColumnNames="unit_id, tenant_id"
+                                 constraintName="ownership_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="ownership"
+                                 baseColumnNames="owner_contact_id, tenant_id"
+                                 constraintName="ownership_owner_contact_id_tenant_id_fkey"
+                                 referencedTableName="contact"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="ownership_property_idx" tableName="ownership">
+            <column name="property_id"/>
+        </createIndex>
+        <createIndex indexName="ownership_unit_idx" tableName="ownership">
+            <column name="unit_id"/>
+        </createIndex>
+        <createIndex indexName="ownership_owner_idx" tableName="ownership">
+            <column name="owner_contact_id"/>
+        </createIndex>
+        <createIndex indexName="ownership_tenant_idx" tableName="ownership">
+            <column name="tenant_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON ownership
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE ownership ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ownership FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON ownership
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE ownership;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,27 @@
+# Contacts (demo: 2 = Hausmeisterservice Schmidt GmbH). Run auth.http first.
+
+### List contacts
+GET {{host}}/api/v1/contacts?page=0&size=20&q=Schmidt
+Authorization: Bearer {{token}}
+
+### One contact (personal details only with PERSONAL_DATA_READ, decision 71)
+GET {{host}}/api/v1/contacts/2
+Authorization: Bearer {{token}}
+
+### Leases of a contact
+GET {{host}}/api/v1/contacts/2/leases
+Authorization: Bearer {{token}}
+
+### Create a person
+# @name contact
+POST {{host}}/api/v1/contacts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"kind": "PERSON", "firstName": "Hanna", "lastName": "Beispiel"}
+
+> {% client.global.set("contactId", response.body.id); client.global.set("contactVersion", response.body.version); %}
+
+### Delete it again
+DELETE {{host}}/api/v1/contacts/{{contactId}}?version={{contactVersion}}
+Authorization: Bearer {{token}}

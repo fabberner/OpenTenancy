@@ -1,0 +1,124 @@
+# nginx in the frontend image. Environment variables in ${...} are replaced at container start
+# (only variables that are defined, so nginx variables like $uri stay untouched).
+# GDPR: log the path without query string (search terms can contain names) and without client
+# address or user agent.
+# Requirement 188 (decision 550): secret link tokens in the path (public pages of listings, applications, contractor
+# orders and confirmations, the calendar feed) are written as ***; whoever reads the log cannot open them.
+map $uri $log_uri {
+    ~^(?<head>/api/v1/public/[a-z-]+/)[^/]+(?<tail>.*)$ $head***$tail;
+    ~^(?<head>/api/v1/calendar/feed/)[^/]+$ $head***;
+    ~^(?<head>/(listing|application|order|confirm)/)[^/]+(?<tail>.*)$ $head***$tail;
+    default $uri;
+}
+log_format privacy '[$time_local] "$request_method $log_uri $server_protocol" $status $body_bytes_sent';
+
+server {
+    listen 8080;
+    access_log /var/log/nginx/access.log privacy;
+    server_name _;
+    root /usr/share/nginx/html;
+    server_tokens off;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # Requirement 089: scripts only from the own origin (no inline scripts; Angular needs inline styles), API and
+    # Keycloak (the OIDC authority) as the only connections, no framing. The camera is used for meter photos (060).
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ${OIDC_AUTHORITY}/; frame-src 'self' blob: ${OIDC_AUTHORITY}/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;
+
+    # Runtime configuration of the Angular app (src/app/core/runtime-config.ts).
+    location = /config.json {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 200 '{"oidcAuthority":"${OIDC_AUTHORITY}","version":"${APP_VERSION}"}';
+    }
+
+    # The import of a full export (requirement 155) may be large; streamed to the backend.
+    location = /api/v1/transfers/imports {
+        client_max_body_size 2g;
+        proxy_request_buffering off;
+        proxy_read_timeout 600s;
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # REST API of the backend container.
+    location /api/ {
+        # Document uploads up to 20 MB plus metadata (requirement 005).
+        client_max_body_size 21m;
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Help chapters and screenshots (requirement 033) keep their names when they change: always revalidate.
+    # ^~ takes precedence over the long-term caching of images below.
+    location ^~ /help-content/ {
+        add_header Cache-Control "no-cache" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        types {
+            text/markdown md;
+            image/png png;
+        }
+        charset utf-8;
+        try_files $uri =404;
+    }
+
+    # Service worker of the installable web app (requirement 117): its script and the list of program files keep
+    # their names, so the browser must ask every time; otherwise an installation would stay on an old version.
+    location ~ ^/(ngsw-worker\.js|ngsw\.json|safety-worker\.js|worker-basic\.min\.js)$ {
+        add_header Cache-Control "no-cache" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # Web manifests (requirement 117): nginx's list of types does not know them.
+    location ~ ^/manifest(\.[a-z]+)*\.webmanifest$ {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        types {
+            application/manifest+json webmanifest;
+        }
+        try_files $uri =404;
+    }
+
+    # File names of the build contain a hash and can be cached for a long time.
+    location ~* \.(?:js|css|woff2?|ttf|svg|png|ico)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # The self-contained site inspection page the iOS app keeps for use without network (requirement 223); fetched
+    # by the app with If-None-Match after every page load, like index.html never cached without asking.
+    location = /site-inspection-offline.html {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ${OIDC_AUTHORITY}/; frame-src 'self' blob: ${OIDC_AUTHORITY}/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;
+        try_files $uri =404;
+    }
+
+    # Client-side routes of the single-page application.
+    location / {
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ${OIDC_AUTHORITY}/; frame-src 'self' blob: ${OIDC_AUTHORITY}/; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;
+        try_files $uri $uri/ /index.html;
+    }
+}

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${subject}">Betreff</title>
+  <style>
+    @page { size: A4; margin: 25mm 20mm 25mm 25mm; }
+    body { font-family: 'Liberation Sans'; font-size: 10.5pt; color: #000; line-height: 1.4; }
+    h1 { font-size: 12pt; font-weight: bold; margin: 0 0 6mm; }
+    p { margin: 0 0 3.5mm; white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${subject}">Betreff</h1>
+  <p th:each="paragraph : ${paragraphs}"><th:block th:each="span : ${paragraph.spans}"><strong th:if="${span.bold}" th:text="${span.text}">fett</strong><span th:unless="${span.bold}" th:text="${span.text}">Text</span></th:block></p>
+</body>
+</html>

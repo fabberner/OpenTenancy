@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0002-tenant-context" author="opentenancy">
+        <comment>
+            Tenant of the current connection, set by the application per connection checkout
+            (set_config('app.tenant_id', ...)). NULL if not set, so RLS policies match no rows.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE FUNCTION current_tenant_id() RETURNS bigint
+    LANGUAGE sql
+    STABLE
+AS $$
+    SELECT nullif(current_setting('app.tenant_id', true), '')::bigint
+$$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP FUNCTION current_tenant_id();
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

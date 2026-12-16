@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0143-dev-seed-circulars" author="opentenancy" context="dev">
+        <comment>
+            A demo circular of organization A (requirement 178, local development only): heating maintenance in
+            Lindenhof, sent through the portal and shown from yesterday for two weeks; every tenant of a running
+            lease with a portal account gets it, so Jonas Schulz sees it on the portal start page.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO circular (tenant_id, property_id, subject, body, language, template_code, reference_date,
+                      visible_from, visible_to, channels)
+SELECT p.tenant_id, p.id, 'Arbeiten an der Heizung am ' || to_char(CURRENT_DATE + 3, 'DD.MM.YYYY'),
+       E'Liebe Bewohnerinnen und Bewohner,\n\nan der Heizungsanlage im Haus Lindenstraße 12, 10969 Berlin wird '
+       || E'gearbeitet. Heizung und Warmwasser können in dieser Zeit ausfallen:\n\n**Datum:** '
+       || to_char(CURRENT_DATE + 3, 'DD.MM.YYYY') || E'\n**Zeit:** 08:00 bis 12:00 Uhr\n\n'
+       || E'Wir bemühen uns, die Arbeiten so schnell wie möglich abzuschließen.\n\nVielen Dank für Ihr '
+       || E'Verständnis.\n\n' || coalesce(o.sender_name, o.name),
+       'de', 'CIRCULAR_HEATING', CURRENT_DATE - 1, CURRENT_DATE - 1, CURRENT_DATE + 13,
+       ARRAY['PORTAL']::varchar(10)[]
+FROM property p
+JOIN organization o ON o.id = p.tenant_id
+WHERE p.name = 'Wohnanlage Lindenhof';
+INSERT INTO circular_recipient (tenant_id, circular_id, lease_id, channel, language, portal_account_id)
+SELECT DISTINCT ON (pa.id) ci.tenant_id, ci.id, l.id, 'PORTAL', 'de', pa.id
+FROM circular ci
+JOIN lease l ON l.property_id = ci.property_id AND l.activated_at IS NOT NULL AND l.start_date <= CURRENT_DATE
+     AND (l.end_date IS NULL OR l.end_date >= CURRENT_DATE)
+JOIN lease_party lp ON lp.lease_id = l.id AND lp.role = 'TENANT'
+JOIN portal_account pa ON pa.contact_id = lp.contact_id AND pa.status = 'ACTIVE'
+WHERE ci.template_code = 'CIRCULAR_HEATING';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM circular WHERE template_code = 'CIRCULAR_HEATING';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

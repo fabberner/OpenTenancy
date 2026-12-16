@@ -1,0 +1,118 @@
+name: Security
+
+# Security scans (requirement 089, ADR-039): secrets in the history, vulnerable dependencies of backend, frontend,
+# apps and desktop app (the website has its own repository, ADR-065). Critical findings fail; high and medium findings are listed in the job log. Accepted
+# findings are in .gitleaks.toml and .trivyignore, each with its reason. The images are scanned in ci.yml ("Docker · images").
+# Runs on pull requests, on main and weekly, so new advisories for unchanged dependencies are found too. On pull
+# requests the dependency scan runs only when dependency files changed (requirement 106); the secret scan always.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: "25"
+  TRIVY_VERSION: "0.76.2"
+  GITLEAKS_VERSION: "8.30.1"
+
+jobs:
+  secrets:
+    name: Security · secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+      - name: Secrets in the whole history
+        run: gitleaks git --no-banner --redact --config .gitleaks.toml .
+
+  # Whether a pull request changes dependencies (lock files, the Gradle build, Dockerfiles, the accepted findings).
+  dependency-changes:
+    name: Security · dependency changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.files.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: files
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE...$HEAD" \
+              | grep -Eq '(package(-lock)?\.json|libs\.versions\.toml|\.gradle\.kts|gradle-wrapper\.properties|Dockerfile|^\.trivyignore|^\.github/workflows/security\.yml)$'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  dependencies:
+    name: Security · dependencies
+    needs: dependency-changes
+    if: ${{ needs.dependency-changes.outputs.changed == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - name: Install Trivy
+        run: |
+          curl -sSfL "https://raw.githubusercontent.com/aquasecurity/trivy/v${TRIVY_VERSION}/contrib/install.sh" \
+            | sh -s -- -b /usr/local/bin "v${TRIVY_VERSION}"
+      # Gradle has no lock file, so the libraries are read from the built jar.
+      - name: Build backend jar
+        working-directory: backend
+        run: ./gradlew bootJar
+      - name: Backend libraries
+        run: |
+          mkdir -p scan && cp backend/build/libs/app.jar scan/
+          trivy rootfs --quiet --scanners vuln --ignorefile .trivyignore --severity MEDIUM,HIGH,CRITICAL scan
+          trivy rootfs --quiet --scanners vuln --ignorefile .trivyignore --severity CRITICAL --exit-code 1 scan
+      # The apps ship their dependencies (@capacitor/*, jsqr); @capacitor/cli and the build tools are dev dependencies
+      # (requirement 223).
+      - name: Frontend and app packages
+        run: |
+          for lock in frontend/package-lock.json mobile/package-lock.json; do
+            trivy fs --quiet --scanners vuln --ignorefile .trivyignore --severity MEDIUM,HIGH,CRITICAL "$lock"
+            trivy fs --quiet --scanners vuln --ignorefile .trivyignore --severity CRITICAL --exit-code 1 "$lock"
+          done
+      # The desktop app ships Electron, which is a devDependency (requirement 099), so dev dependencies are scanned.
+      - name: Desktop packages
+        run: |
+          lock=desktop/package-lock.json
+          trivy fs --quiet --scanners vuln --include-dev-deps --ignorefile .trivyignore \
+            --severity MEDIUM,HIGH,CRITICAL "$lock"
+          trivy fs --quiet --scanners vuln --include-dev-deps --ignorefile .trivyignore \
+            --severity CRITICAL --exit-code 1 "$lock"

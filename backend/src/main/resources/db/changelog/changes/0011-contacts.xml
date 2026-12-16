@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0011-contacts" author="opentenancy">
+        <comment>
+            Contacts (persons and companies) with addresses and bank accounts (ADR-008, requirement 003), with RLS
+            (ADR-002) and audit fields (ADR-013). Contains personal data (GDPR).
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE contact (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id       bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    kind            varchar(10)   NOT NULL CHECK (kind IN ('PERSON', 'COMPANY')),
+    salutation      varchar(10)   CHECK (salutation IN ('MR', 'MS', 'NONE')),
+    academic_title  varchar(50),
+    first_name      varchar(100),
+    last_name       varchar(100),
+    company_name    varchar(200),
+    email           varchar(200),
+    phone_landline  varchar(30),
+    phone_mobile    varchar(30),
+    -- Sensitive personal data (domain model, decision 10): persons only, never logged.
+    date_of_birth   date,
+    place_of_birth  varchar(100),
+    nationality     char(2)       CHECK (nationality ~ '^[A-Z]{2}$'),
+    id_card_number  varchar(30),
+    description     varchar(2000),
+    -- For sorting and searching: "Last name, first name" or the company name.
+    display_name    varchar(300)  GENERATED ALWAYS AS (
+        CASE WHEN kind = 'PERSON'
+             THEN last_name || coalesce(', ' || first_name, '')
+             ELSE company_name END) STORED,
+    created_at      timestamptz   NOT NULL,
+    created_by      bigint        REFERENCES app_user (id),
+    updated_at      timestamptz   NOT NULL,
+    updated_by      bigint        REFERENCES app_user (id),
+    version         integer       NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT contact_kind_fields CHECK (
+        (kind = 'PERSON' AND last_name IS NOT NULL AND company_name IS NULL)
+        OR (kind = 'COMPANY' AND company_name IS NOT NULL AND salutation IS NULL AND academic_title IS NULL
+            AND first_name IS NULL AND last_name IS NULL AND date_of_birth IS NULL AND place_of_birth IS NULL
+            AND nationality IS NULL AND id_card_number IS NULL))
+);
+        ]]></sql>
+        <createTable tableName="contact_address">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="contact_address_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="contact_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="street" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="house_number" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="address_supplement" type="varchar(200)"/>
+            <column name="zip_code" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="city" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="country_code" type="char(2)" defaultValue="DE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_from" type="date"/>
+            <column name="valid_to" type="date"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE contact_address ADD CONSTRAINT contact_address_type_check
+    CHECK (type IN ('CURRENT', 'PREVIOUS', 'FORWARDING'));
+ALTER TABLE contact_address ADD CONSTRAINT contact_address_country_code_check CHECK (country_code ~ '^[A-Z]{2}$');
+ALTER TABLE contact_address ADD CONSTRAINT contact_address_period
+    CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_from <= valid_to);
+        ]]></sql>
+        <addForeignKeyConstraint baseTableName="contact_address"
+                                 baseColumnNames="created_by"
+                                 constraintName="contact_address_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="contact_address"
+                                 baseColumnNames="updated_by"
+                                 constraintName="contact_address_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="contact_address"
+                                 baseColumnNames="contact_id, tenant_id"
+                                 constraintName="contact_address_contact_id_tenant_id_fkey"
+                                 referencedTableName="contact"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <sql splitStatements="false"><![CDATA[
+-- At most one current address per contact.
+CREATE UNIQUE INDEX contact_address_one_current ON contact_address (contact_id) WHERE type = 'CURRENT';
+        ]]></sql>
+        <createTable tableName="bank_account">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="bank_account_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="contact_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Stored without spaces, upper case; checksum checked by the application. -->
+            <column name="iban" type="varchar(34)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bic" type="varchar(11)"/>
+            <column name="account_holder" type="varchar(200)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE bank_account ADD CONSTRAINT bank_account_iban_check CHECK (iban ~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$');
+ALTER TABLE bank_account ADD CONSTRAINT bank_account_bic_check CHECK (bic ~ '^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$');
+        ]]></sql>
+        <addUniqueConstraint tableName="bank_account"
+                             columnNames="contact_id, iban"
+                             constraintName="bank_account_iban_unique"/>
+        <addForeignKeyConstraint baseTableName="bank_account"
+                                 baseColumnNames="created_by"
+                                 constraintName="bank_account_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="bank_account"
+                                 baseColumnNames="updated_by"
+                                 constraintName="bank_account_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="bank_account"
+                                 baseColumnNames="contact_id, tenant_id"
+                                 constraintName="bank_account_contact_id_tenant_id_fkey"
+                                 referencedTableName="contact"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="contact_tenant_idx" tableName="contact">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createIndex indexName="contact_address_contact_idx" tableName="contact_address">
+            <column name="contact_id"/>
+        </createIndex>
+        <createIndex indexName="contact_address_tenant_idx" tableName="contact_address">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createIndex indexName="bank_account_tenant_idx" tableName="bank_account">
+            <column name="tenant_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON contact
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON contact_address
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON bank_account
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE contact ENABLE ROW LEVEL SECURITY;
+ALTER TABLE contact FORCE ROW LEVEL SECURITY;
+ALTER TABLE contact_address ENABLE ROW LEVEL SECURITY;
+ALTER TABLE contact_address FORCE ROW LEVEL SECURITY;
+ALTER TABLE bank_account ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bank_account FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON contact
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation ON contact_address
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation ON bank_account
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE bank_account;
+DROP TABLE contact_address;
+DROP TABLE contact;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

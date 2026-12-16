@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0123-organization-setup" author="opentenancy">
+        <comment>
+            The setup assistant of a new organization (requirement 154, decision 406): the steps done and when the
+            setup was finished. Its own table, so marking a step does not change the version of the organization that
+            a settings form may hold. Organizations that exist already count as set up; a new one has no row until its
+            administrator finishes a step.
+        </comment>
+        <createTable tableName="organization_setup">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" unique="true" uniqueConstraintName="organization_setup_tenant_id_key"
+                             foreignKeyName="organization_setup_tenant_id_fkey" references="organization(id)"/>
+            </column>
+            <column name="steps" type="text[]" defaultValueComputed="'{}'::text[]">
+                <constraints nullable="false"/>
+            </column>
+            <column name="completed_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO organization_setup (tenant_id, completed_at, created_at, updated_at)
+    SELECT id, now(), now(), now() FROM organization;
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON organization_setup
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE organization_setup ENABLE ROW LEVEL SECURITY;
+ALTER TABLE organization_setup FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON organization_setup
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE organization_setup;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

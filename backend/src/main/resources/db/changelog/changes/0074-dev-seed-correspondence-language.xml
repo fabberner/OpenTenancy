@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0074-dev-seed-correspondence-language" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 057 (local development only): the tenant Tim Hoffmann and the owner Erika
+            Musterfrau of "Demo Property Management A" get English as correspondence language.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+UPDATE contact SET correspondence_language = 'en'
+WHERE display_name IN ('Hoffmann, Tim', 'Musterfrau, Erika')
+  AND tenant_id = (SELECT id FROM organization WHERE name = 'Demo Property Management A');
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+UPDATE contact SET correspondence_language = NULL WHERE display_name IN ('Hoffmann, Tim', 'Musterfrau, Erika');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

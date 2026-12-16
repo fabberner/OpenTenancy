@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0117-tour-progress" author="opentenancy">
+        <comment>
+            One tour through all main pages (requirement 140): the step where the user ended the tour, so it can be
+            continued there.
+        </comment>
+        <addColumn tableName="app_user">
+            <column name="tour_progress" type="varchar(80)"
+                    remarks="Id of the tour step where the tour was ended; empty when finished or never started"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

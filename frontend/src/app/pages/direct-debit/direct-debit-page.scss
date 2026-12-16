@@ -1,0 +1,111 @@
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-3);
+  align-items: baseline;
+  padding-top: var(--ot-space-4);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+.tab-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--ot-space-4) 0;
+}
+
+.tab-actions.start {
+  justify-content: flex-start;
+}
+
+.create {
+  margin: var(--ot-space-4) 0;
+}
+
+.creditor {
+  min-width: min(24rem, 100%);
+}
+
+.settings-title {
+  padding-top: var(--ot-space-4);
+}
+
+.wrap {
+  flex-wrap: wrap;
+}
+
+/* A run as one clickable row: month and account, below status, date and sum. */
+.run {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--ot-space-2);
+  width: 100%;
+  padding: var(--ot-space-3) var(--ot-space-2);
+  border: 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.run:hover {
+  background: var(--mat-sys-surface-container-high);
+}
+
+.run:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: -2px;
+}
+
+.run-title {
+  font: var(--mat-sys-title-small);
+}
+
+.run .hint {
+  grid-column: 1;
+}
+
+.run mat-icon {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th {
+  text-align: start;
+  font: var(--mat-sys-label-large);
+  padding: var(--ot-space-1) var(--ot-space-3) var(--ot-space-1) 0;
+}
+
+td {
+  padding: var(--ot-space-1) var(--ot-space-3) var(--ot-space-1) 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  vertical-align: top;
+}
+
+.amount {
+  text-align: end;
+  white-space: nowrap;
+}
+
+tr.excluded td {
+  color: var(--mat-sys-on-surface-variant);
+  text-decoration: line-through;
+}
+
+tr.excluded td:first-child {
+  text-decoration: none;
+}

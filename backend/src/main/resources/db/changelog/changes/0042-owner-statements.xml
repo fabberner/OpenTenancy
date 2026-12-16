@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0042-owner-statements" author="opentenancy">
+        <comment>
+            Owner statements on cash basis (requirement 023, decisions 75-79): management fees, payouts to owners,
+            statements per property and period with one share per owner, lines and the items already reported (for
+            corrections of finalized periods). With RLS (ADR-002) and audit fields (ADR-013).
+        </comment>
+        <!-- Net monthly fee per unit type of a property (decision 78); VAT is added in the statement. -->
+        <createTable tableName="management_fee">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="management_fee_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="monthly_net_amount" type="numeric(10, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE management_fee ADD CONSTRAINT management_fee_unit_type_check
+    CHECK (unit_type IN ('APARTMENT', 'COMMERCIAL', 'PARKING_SPACE',
+                           'GARAGE', 'CELLAR', 'OTHER'));
+ALTER TABLE management_fee ADD CONSTRAINT management_fee_monthly_net_amount_check CHECK (monthly_net_amount >= 0);
+        ]]></sql>
+        <addUniqueConstraint tableName="management_fee"
+                             columnNames="property_id, unit_type, valid_from"
+                             constraintName="management_fee_property_id_unit_type_valid_from_key"/>
+        <addForeignKeyConstraint baseTableName="management_fee"
+                                 baseColumnNames="created_by"
+                                 constraintName="management_fee_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="management_fee"
+                                 baseColumnNames="updated_by"
+                                 constraintName="management_fee_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="management_fee"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="management_fee_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- An outgoing payment paid out to an owner for a property (decision 77); the amount is the payment's. -->
+        <createTable tableName="owner_payout">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="owner_payout_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="payment_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="owner_contact_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="owner_payout"
+                             columnNames="payment_id"
+                             constraintName="owner_payout_payment_id_key"/>
+        <addForeignKeyConstraint baseTableName="owner_payout"
+                                 baseColumnNames="created_by"
+                                 constraintName="owner_payout_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="owner_payout"
+                                 baseColumnNames="updated_by"
+                                 constraintName="owner_payout_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="owner_payout"
+                                 baseColumnNames="payment_id, tenant_id"
+                                 constraintName="owner_payout_payment_id_tenant_id_fkey"
+                                 referencedTableName="payment"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="owner_payout"
+                                 baseColumnNames="owner_contact_id, tenant_id"
+                                 constraintName="owner_payout_owner_contact_id_tenant_id_fkey"
+                                 referencedTableName="contact"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="owner_payout"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="owner_payout_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createTable tableName="owner_statement">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="owner_statement_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period_to" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(10)" defaultValue="DRAFT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Findings of the last calculation (codes with parameters, no personal data). -->
+            <column name="warnings" type="jsonb" defaultValue="[]">
+                <constraints nullable="false"/>
+            </column>
+            <column name="calculated_at" type="timestamptz"/>
+            <column name="finalized_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE owner_statement ADD CONSTRAINT owner_statement_status_check CHECK (status IN ('DRAFT', 'FINAL'));
+ALTER TABLE owner_statement ADD CONSTRAINT owner_statement_period CHECK (period_from <= period_to);
+        ]]></sql>
+        <addUniqueConstraint tableName="owner_statement"
+                             columnNames="id, tenant_id"
+                             constraintName="owner_statement_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="owner_statement"
+                                 baseColumnNames="created_by"
+                                 constraintName="owner_statement_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="owner_statement"
+                                 baseColumnNames="updated_by"
+                                 constraintName="owner_statement_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="owner_statement"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="owner_statement_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <sql splitStatements="false"><![CDATA[
+-- One per owner; amounts are positive except balances and corrections.
+CREATE TABLE owner_statement_share (
+    id                 bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id          bigint         NOT NULL DEFAULT current_tenant_id(),
+    statement_id       bigint         NOT NULL,
+    owner_contact_id   bigint         NOT NULL,
+    opening_balance    numeric(12, 2) NOT NULL,
+    income             numeric(12, 2) NOT NULL,
+    expenses           numeric(12, 2) NOT NULL,
+    management_fee     numeric(12, 2) NOT NULL,
+    management_fee_vat numeric(12, 2) NOT NULL,
+    corrections        numeric(12, 2) NOT NULL,
+    payouts            numeric(12, 2) NOT NULL,
+    closing_balance    numeric(12, 2) NOT NULL,
+    document_id        bigint,
+    sent_date          date,
+    created_at         timestamptz    NOT NULL,
+    created_by         bigint         REFERENCES app_user (id),
+    updated_at         timestamptz    NOT NULL,
+    updated_by         bigint         REFERENCES app_user (id),
+    version            integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    UNIQUE (statement_id, owner_contact_id),
+    FOREIGN KEY (statement_id, tenant_id) REFERENCES owner_statement (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (owner_contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id)
+);
+        ]]></sql>
+        <!-- A line of a share: the total of the line and the owner's share of it. -->
+        <createTable tableName="owner_statement_line">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="owner_statement_line_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="share_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="position" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="varchar(12)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- INCOME: charge category; FEE: unit type; CORRECTION: the kind of the corrected item. -->
+            <column name="category" type="varchar(30)"/>
+            <column name="lease_id" type="bigint"/>
+            <column name="bill_id" type="bigint"/>
+            <column name="payment_id" type="bigint"/>
+            <column name="cost_type_id" type="bigint"/>
+            <column name="unit_count" type="integer"/>
+            <column name="item_date" type="date"/>
+            <column name="share_numerator" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="share_denominator" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="share_amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE owner_statement_line ADD CONSTRAINT owner_statement_line_kind_check
+    CHECK (kind IN ('INCOME', 'EXPENSE', 'FEE', 'FEE_VAT',
+                            'CORRECTION', 'PAYOUT'));
+        ]]></sql>
+        <addForeignKeyConstraint baseTableName="owner_statement_line"
+                                 baseColumnNames="created_by"
+                                 constraintName="owner_statement_line_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="owner_statement_line"
+                                 baseColumnNames="updated_by"
+                                 constraintName="owner_statement_line_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="owner_statement_line"
+                                 baseColumnNames="share_id, tenant_id"
+                                 constraintName="owner_statement_line_share_id_tenant_id_fkey"
+                                 referencedTableName="owner_statement_share"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- Every payment, bill and payout reported, with the effect on each owner's balance: later changes of these items in -->
+        <!-- finalized periods become corrections of the next statement (decision 75). -->
+        <createTable tableName="owner_statement_item">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="owner_statement_item_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="statement_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source_type" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="owner_contact_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE owner_statement_item ADD CONSTRAINT owner_statement_item_source_type_check
+    CHECK (source_type IN ('PAYMENT', 'BILL', 'PAYOUT'));
+        ]]></sql>
+        <addForeignKeyConstraint baseTableName="owner_statement_item"
+                                 baseColumnNames="created_by"
+                                 constraintName="owner_statement_item_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="owner_statement_item"
+                                 baseColumnNames="updated_by"
+                                 constraintName="owner_statement_item_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="owner_statement_item"
+                                 baseColumnNames="statement_id, tenant_id"
+                                 constraintName="owner_statement_item_statement_id_tenant_id_fkey"
+                                 referencedTableName="owner_statement"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="management_fee_property_idx" tableName="management_fee">
+            <column name="property_id"/>
+        </createIndex>
+        <createIndex indexName="owner_payout_owner_idx" tableName="owner_payout">
+            <column name="owner_contact_id"/>
+        </createIndex>
+        <createIndex indexName="owner_payout_property_idx" tableName="owner_payout">
+            <column name="property_id"/>
+        </createIndex>
+        <createIndex indexName="owner_statement_property_idx" tableName="owner_statement">
+            <column name="property_id"/>
+            <column name="period_from"/>
+        </createIndex>
+        <createIndex indexName="owner_statement_share_statement_idx" tableName="owner_statement_share">
+            <column name="statement_id"/>
+        </createIndex>
+        <createIndex indexName="owner_statement_share_owner_idx" tableName="owner_statement_share">
+            <column name="owner_contact_id"/>
+        </createIndex>
+        <createIndex indexName="owner_statement_share_document_idx" tableName="owner_statement_share">
+            <column name="document_id"/>
+        </createIndex>
+        <createIndex indexName="owner_statement_line_share_idx" tableName="owner_statement_line">
+            <column name="share_id"/>
+        </createIndex>
+        <createIndex indexName="owner_statement_item_statement_idx" tableName="owner_statement_item">
+            <column name="statement_id"/>
+        </createIndex>
+        <createIndex indexName="owner_statement_item_source_idx" tableName="owner_statement_item">
+            <column name="source_type"/>
+            <column name="source_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+-- Owner statements are emailed to the owners (ADR-014).
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT'));
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['management_fee', 'owner_payout', 'owner_statement', 'owner_statement_share',
+                             'owner_statement_line', 'owner_statement_item'] LOOP
+        EXECUTE format('CREATE INDEX %I ON %I (tenant_id)', t || '_tenant_idx', t);
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I '
+                       'FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id()) '
+                       'WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION'));
+DROP TABLE owner_statement_item, owner_statement_line, owner_statement_share, owner_statement, owner_payout, management_fee;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

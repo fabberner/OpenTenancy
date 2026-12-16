@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0017-dev-seed-leases" author="opentenancy" context="dev">
+        <comment>
+            Fictitious demo leases for local development only (Liquibase context "dev"): two tenants with flat and
+            parking space, a commercial lease, a terminated and an ended lease with successor, a draft, vacant units.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO contact (tenant_id, kind, salutation, first_name, last_name, company_name, email)
+SELECT o.id, c.kind, c.salutation, c.first_name, c.last_name, c.company, c.email
+FROM (VALUES
+        ('Demo Property Management A', 'PERSON', 'MR', 'Jonas', 'Schulz', NULL, 'jonas.schulz@example.com'),
+        ('Demo Property Management A', 'PERSON', 'MS', 'Mia', 'Schulz', NULL, NULL),
+        ('Demo Property Management A', 'PERSON', 'MS', 'Lena', 'Neumann', NULL, 'lena.neumann@example.com'),
+        ('Demo Property Management A', 'PERSON', 'MR', 'Paul', 'Wagner', NULL, NULL),
+        ('Demo Property Management A', 'COMPANY', NULL, NULL, NULL, 'Café Linde GmbH', 'info@cafe-linde.example'),
+        ('Demo Property Management A', 'PERSON', 'MS', 'Anna', 'Becker', NULL, NULL),
+        ('Demo Property Management A', 'PERSON', 'MR', 'Tim', 'Hoffmann', NULL, 'tim.hoffmann@example.com'),
+        ('Demo Property Management A', 'PERSON', 'NONE', 'Deniz', 'Yilmaz', NULL, NULL),
+        ('Demo Landlord B', 'PERSON', 'MR', 'Sven', 'Krüger', NULL, 'sven.krueger@example.com'))
+     AS c (organization, kind, salutation, first_name, last_name, company, email)
+JOIN organization o ON o.name = c.organization;
+CREATE TEMPORARY TABLE seed_lease (property, start_date, end_date, usage, notice, activated) ON COMMIT DROP AS
+VALUES
+    ('Wohnanlage Lindenhof', DATE '2019-04-01', NULL::date, 'RESIDENTIAL', 3, true),
+    ('Wohnanlage Lindenhof', DATE '2021-09-01', NULL, 'RESIDENTIAL', 3, true),
+    ('Wohnanlage Lindenhof', DATE '2016-01-01', DATE '2026-12-31', 'RESIDENTIAL', 3, true),
+    ('Wohnanlage Lindenhof', DATE '2020-05-01', NULL, 'COMMERCIAL', 6, true),
+    ('Altbau Gartenstraße', DATE '2018-02-01', DATE '2024-06-30', 'RESIDENTIAL', 3, true),
+    ('Altbau Gartenstraße', DATE '2024-08-01', NULL, 'RESIDENTIAL', 3, true),
+    ('Altbau Gartenstraße', DATE '2027-01-01', NULL, 'RESIDENTIAL', 3, false),
+    ('Einfamilienhaus Birkenweg', DATE '2012-03-01', NULL, 'RESIDENTIAL', 3, true);
+INSERT INTO lease (tenant_id, property_id, usage, contract_date, start_date, end_date, notice_period_months,
+                   handover_of_keys_date, move_in_date, rent_type, activated_at)
+SELECT p.tenant_id, p.id, s.usage, s.start_date - 30, s.start_date, s.end_date, s.notice,
+       CASE WHEN s.activated THEN s.start_date END, CASE WHEN s.activated THEN s.start_date END, 'STANDARD',
+       CASE WHEN s.activated THEN s.start_date - 30 END
+FROM seed_lease s
+JOIN property p ON p.name = s.property;
+UPDATE lease SET reference = 'M-' || lpad(id::text, 6, '0') WHERE activated_at IS NOT NULL AND reference IS NULL;
+CREATE TEMPORARY VIEW seeded_lease AS
+SELECT l.id, l.tenant_id, l.property_id, p.name AS property, l.start_date
+FROM lease l JOIN property p ON p.id = l.property_id;
+INSERT INTO lease_unit (tenant_id, lease_id, unit_id)
+SELECT l.tenant_id, l.id, u.id
+FROM (VALUES
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', 'WE 01'),
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', 'TG 01'),
+        ('Wohnanlage Lindenhof', DATE '2021-09-01', 'WE 02'),
+        ('Wohnanlage Lindenhof', DATE '2016-01-01', 'WE 11'),
+        ('Wohnanlage Lindenhof', DATE '2020-05-01', 'Laden 1'),
+        ('Altbau Gartenstraße', DATE '2018-02-01', 'Wohnung 1'),
+        ('Altbau Gartenstraße', DATE '2024-08-01', 'Wohnung 1'),
+        ('Altbau Gartenstraße', DATE '2027-01-01', 'Wohnung 2'),
+        ('Einfamilienhaus Birkenweg', DATE '2012-03-01', 'Haus'),
+        ('Einfamilienhaus Birkenweg', DATE '2012-03-01', 'Garage'))
+     AS s (property, start_date, unit)
+JOIN seeded_lease l ON l.property = s.property AND l.start_date = s.start_date
+JOIN building b ON b.property_id = l.property_id
+JOIN unit u ON u.building_id = b.id AND u.name = s.unit;
+INSERT INTO lease_party (tenant_id, lease_id, contact_id, role, valid_from)
+SELECT l.tenant_id, l.id, c.id, s.role, NULL
+FROM (VALUES
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', 'Schulz, Jonas', 'TENANT'),
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', 'Schulz, Mia', 'TENANT'),
+        ('Wohnanlage Lindenhof', DATE '2021-09-01', 'Neumann, Lena', 'TENANT'),
+        ('Wohnanlage Lindenhof', DATE '2021-09-01', 'Beispiel, Kim', 'GUARANTOR'),
+        ('Wohnanlage Lindenhof', DATE '2016-01-01', 'Wagner, Paul', 'TENANT'),
+        ('Wohnanlage Lindenhof', DATE '2020-05-01', 'Café Linde GmbH', 'TENANT'),
+        ('Altbau Gartenstraße', DATE '2018-02-01', 'Becker, Anna', 'TENANT'),
+        ('Altbau Gartenstraße', DATE '2024-08-01', 'Hoffmann, Tim', 'TENANT'),
+        ('Altbau Gartenstraße', DATE '2027-01-01', 'Yilmaz, Deniz', 'TENANT'),
+        ('Einfamilienhaus Birkenweg', DATE '2012-03-01', 'Krüger, Sven', 'TENANT'))
+     AS s (property, start_date, contact, role)
+JOIN seeded_lease l ON l.property = s.property AND l.start_date = s.start_date
+JOIN contact c ON c.display_name = s.contact AND c.tenant_id = l.tenant_id;
+INSERT INTO rent_term (tenant_id, lease_id, valid_from, reason, justification)
+SELECT l.tenant_id, l.id, s.valid_from, s.reason, s.justification
+FROM (VALUES
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', DATE '2019-04-01', 'INITIAL', NULL),
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', DATE '2023-04-01', 'AGREEMENT', 'Agreed increase'),
+        ('Wohnanlage Lindenhof', DATE '2021-09-01', DATE '2021-09-01', 'INITIAL', NULL),
+        ('Wohnanlage Lindenhof', DATE '2016-01-01', DATE '2016-01-01', 'INITIAL', NULL),
+        ('Wohnanlage Lindenhof', DATE '2020-05-01', DATE '2020-05-01', 'INITIAL', NULL),
+        ('Altbau Gartenstraße', DATE '2018-02-01', DATE '2018-02-01', 'INITIAL', NULL),
+        ('Altbau Gartenstraße', DATE '2024-08-01', DATE '2024-08-01', 'INITIAL', NULL),
+        ('Altbau Gartenstraße', DATE '2027-01-01', DATE '2027-01-01', 'INITIAL', NULL),
+        ('Einfamilienhaus Birkenweg', DATE '2012-03-01', DATE '2012-03-01', 'INITIAL', NULL))
+     AS s (property, start_date, valid_from, reason, justification)
+JOIN seeded_lease l ON l.property = s.property AND l.start_date = s.start_date;
+INSERT INTO rent_component (tenant_id, rent_term_id, type, amount)
+SELECT t.tenant_id, t.id, s.type, s.amount
+FROM (VALUES
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', 'BASE_RENT', 780.00),
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', 'UTILITY_PREPAYMENT', 180.00),
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', 'HEATING_PREPAYMENT', 95.00),
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', 'PARKING', 60.00),
+        ('Wohnanlage Lindenhof', DATE '2023-04-01', 'BASE_RENT', 820.00),
+        ('Wohnanlage Lindenhof', DATE '2023-04-01', 'UTILITY_PREPAYMENT', 180.00),
+        ('Wohnanlage Lindenhof', DATE '2023-04-01', 'HEATING_PREPAYMENT', 95.00),
+        ('Wohnanlage Lindenhof', DATE '2023-04-01', 'PARKING', 60.00),
+        ('Wohnanlage Lindenhof', DATE '2021-09-01', 'BASE_RENT', 610.00),
+        ('Wohnanlage Lindenhof', DATE '2021-09-01', 'UTILITY_PREPAYMENT', 150.00),
+        ('Wohnanlage Lindenhof', DATE '2021-09-01', 'HEATING_PREPAYMENT', 80.00),
+        ('Wohnanlage Lindenhof', DATE '2016-01-01', 'BASE_RENT', 905.00),
+        ('Wohnanlage Lindenhof', DATE '2016-01-01', 'UTILITY_PREPAYMENT', 210.00),
+        ('Wohnanlage Lindenhof', DATE '2016-01-01', 'HEATING_PREPAYMENT', 110.00),
+        ('Wohnanlage Lindenhof', DATE '2020-05-01', 'BASE_RENT', 1450.00),
+        ('Wohnanlage Lindenhof', DATE '2020-05-01', 'UTILITY_PREPAYMENT', 300.00),
+        ('Altbau Gartenstraße', DATE '2018-02-01', 'BASE_RENT', 1050.00),
+        ('Altbau Gartenstraße', DATE '2018-02-01', 'UTILITY_PREPAYMENT', 240.00),
+        ('Altbau Gartenstraße', DATE '2024-08-01', 'BASE_RENT', 1150.00),
+        ('Altbau Gartenstraße', DATE '2024-08-01', 'UTILITY_PREPAYMENT', 260.00),
+        ('Altbau Gartenstraße', DATE '2024-08-01', 'HEATING_PREPAYMENT', 140.00),
+        ('Altbau Gartenstraße', DATE '2027-01-01', 'BASE_RENT', 1180.00),
+        ('Altbau Gartenstraße', DATE '2027-01-01', 'UTILITY_PREPAYMENT', 260.00),
+        ('Einfamilienhaus Birkenweg', DATE '2012-03-01', 'BASE_RENT', 1290.00),
+        ('Einfamilienhaus Birkenweg', DATE '2012-03-01', 'UTILITY_PREPAYMENT', 240.00),
+        ('Einfamilienhaus Birkenweg', DATE '2012-03-01', 'HEATING_PREPAYMENT', 160.00),
+        ('Einfamilienhaus Birkenweg', DATE '2012-03-01', 'PARKING', 70.00))
+     AS s (property, valid_from, type, amount)
+JOIN seeded_lease l ON l.property = s.property
+JOIN rent_term t ON t.lease_id = l.id AND t.valid_from = s.valid_from;
+INSERT INTO deposit (tenant_id, lease_id, type, amount, institute, received_date, returned_date, returned_amount)
+SELECT l.tenant_id, l.id, s.type, s.amount, s.institute, s.received, s.returned, s.returned_amount
+FROM (VALUES
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', 'CASH', 2340.00, NULL, DATE '2019-03-15', NULL::date,
+         NULL::numeric),
+        ('Wohnanlage Lindenhof', DATE '2021-09-01', 'SAVINGS_ACCOUNT', 1830.00, 'Musterbank', DATE '2021-08-20', NULL,
+         NULL),
+        ('Wohnanlage Lindenhof', DATE '2016-01-01', 'BANK_GUARANTEE', 2715.00, 'Musterbank', DATE '2015-12-10', NULL,
+         NULL),
+        ('Wohnanlage Lindenhof', DATE '2020-05-01', 'SURETY', 4350.00, 'Beispiel-Versicherung', DATE '2020-04-15',
+         NULL, NULL),
+        ('Altbau Gartenstraße', DATE '2018-02-01', 'CASH', 3150.00, NULL, DATE '2018-01-20', DATE '2024-09-15',
+         3150.00),
+        ('Altbau Gartenstraße', DATE '2024-08-01', 'CASH', 3450.00, NULL, DATE '2024-07-25', NULL, NULL),
+        ('Einfamilienhaus Birkenweg', DATE '2012-03-01', 'CASH', 3870.00, NULL, DATE '2012-02-20', NULL, NULL))
+     AS s (property, start_date, type, amount, institute, received, returned, returned_amount)
+JOIN seeded_lease l ON l.property = s.property AND l.start_date = s.start_date;
+INSERT INTO occupancy_period (tenant_id, lease_id, valid_from, number_of_persons)
+SELECT l.tenant_id, l.id, s.valid_from, s.persons
+FROM (VALUES
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', DATE '2019-04-01', 2),
+        ('Wohnanlage Lindenhof', DATE '2019-04-01', DATE '2022-08-01', 3),
+        ('Wohnanlage Lindenhof', DATE '2021-09-01', DATE '2021-09-01', 1),
+        ('Wohnanlage Lindenhof', DATE '2016-01-01', DATE '2016-01-01', 2),
+        ('Wohnanlage Lindenhof', DATE '2020-05-01', DATE '2020-05-01', 0),
+        ('Altbau Gartenstraße', DATE '2018-02-01', DATE '2018-02-01', 1),
+        ('Altbau Gartenstraße', DATE '2024-08-01', DATE '2024-08-01', 4),
+        ('Altbau Gartenstraße', DATE '2027-01-01', DATE '2027-01-01', 2),
+        ('Einfamilienhaus Birkenweg', DATE '2012-03-01', DATE '2012-03-01', 4))
+     AS s (property, start_date, valid_from, persons)
+JOIN seeded_lease l ON l.property = s.property AND l.start_date = s.start_date;
+DROP VIEW seeded_lease;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM lease WHERE property_id IN (SELECT id FROM property WHERE name IN ('Wohnanlage Lindenhof', 'Altbau Gartenstraße', 'Einfamilienhaus Birkenweg'));
+DELETE FROM contact WHERE display_name IN ('Schulz, Jonas', 'Schulz, Mia', 'Neumann, Lena', 'Wagner, Paul', 'Café Linde GmbH', 'Becker, Anna', 'Hoffmann, Tim', 'Yilmaz, Deniz', 'Krüger, Sven');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

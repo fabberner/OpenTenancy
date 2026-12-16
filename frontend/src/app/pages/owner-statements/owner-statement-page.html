@@ -1,0 +1,237 @@
+<ng-container *transloco="let t; currentLang as lang">
+  @if (statement.isLoading() || busy()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (statement.hasValue()) {
+    @let s = statement.value();
+    <!-- Requirement 133: the common page header. -->
+    <ot-page-header
+      [crumbs]="[{ label: t('ownerStatements.title'), link: '/accounting/owner-statements' }]"
+    >
+      <h1 data-testid="owner-statement-title">
+        {{ s.propertyName }} – {{ formatPeriod(s.periodFrom, s.periodTo, lang) }}
+      </h1>
+      <mat-chip data-testid="owner-statement-status">{{
+        t('ownerStatements.statuses.' + s.status)
+      }}</mat-chip>
+      <ng-container ngProjectAs="[pageHeaderActions]">
+        @if (draft() && currentUser.canPrepareStatements()) {
+          <button
+            matIconButton
+            type="button"
+            data-testid="page-more"
+            [matMenuTriggerFor]="more"
+            [attr.aria-label]="t('common.more')"
+            [matTooltip]="t('common.more')"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #more="matMenu">
+            <button
+              mat-menu-item
+              type="button"
+              data-testid="owner-statement-delete"
+              [disabled]="busy()"
+              (click)="remove(s)"
+            >
+              <mat-icon>delete</mat-icon>
+              {{ t('common.delete') }}
+            </button>
+          </mat-menu>
+          <button
+            matButton
+            type="button"
+            data-testid="owner-statement-calculate"
+            [disabled]="busy()"
+            (click)="calculate()"
+          >
+            <mat-icon>calculate</mat-icon>
+            {{ t('ownerStatements.calculate') }}
+          </button>
+        }
+        @if (draft() && currentUser.canApproveAccounting()) {
+          <button
+            matButton="filled"
+            type="button"
+            data-testid="owner-statement-finalize"
+            [disabled]="busy()"
+            (click)="finalize(s)"
+          >
+            <mat-icon>lock</mat-icon>
+            {{ t('ownerStatements.finalize.action') }}
+          </button>
+        }
+        @if (!draft()) {
+          <button
+            matButton="filled"
+            type="button"
+            data-testid="owner-statement-letters"
+            [disabled]="busy()"
+            (click)="letters()"
+          >
+            <mat-icon>print</mat-icon>
+            {{ t('ownerStatements.letters') }}
+          </button>
+        }
+      </ng-container>
+    </ot-page-header>
+
+    @if (s.warnings.length) {
+      <mat-card appearance="outlined" class="warnings" data-testid="owner-statement-warnings">
+        <mat-card-content>
+          <ul>
+            @for (w of s.warnings; track $index) {
+              <li [attr.data-testid]="'owner-statement-warning-' + w.code">
+                {{ t(warningKey(w), warningParams(w, lang)) }}
+                @if (warningLink(w, s); as link) {
+                  <a [routerLink]="link.path" [queryParams]="link.params">{{ t(link.label) }}</a>
+                }
+              </li>
+            }
+          </ul>
+        </mat-card-content>
+      </mat-card>
+    }
+
+    @if (shares.hasValue()) {
+      @if (shares.value().length === 0) {
+        <ot-empty-state [text]="t('ownerStatements.noOwners')" />
+      }
+      <mat-tab-group
+        [selectedIndex]="selected()"
+        (selectedIndexChange)="selected.set($event)"
+        data-testid="owner-tabs"
+      >
+        @for (share of shares.value(); track share.id) {
+          <mat-tab>
+            <ng-template mat-tab-label
+              ><mat-icon class="ot-tab-icon">person</mat-icon>{{ share.ownerName }}</ng-template
+            >
+            <div class="share">
+              <table class="summary" [attr.data-testid]="'share-summary-' + $index">
+                <thead class="ot-visually-hidden">
+                  <tr>
+                    <th scope="col">{{ t('ownerStatements.summary.columns.item') }}</th>
+                    <th scope="col">{{ t('ownerStatements.summary.columns.amount') }}</th>
+                  </tr>
+                </thead>
+                <tr>
+                  <td>{{ t('ownerStatements.summary.opening') }}</td>
+                  <td class="amount">{{ formatMoney(share.openingBalance, lang) }}</td>
+                </tr>
+                <tr>
+                  <td>{{ t('ownerStatements.summary.income') }}</td>
+                  <td class="amount"><ot-money [amount]="share.income" direction="in" /></td>
+                </tr>
+                <tr>
+                  <td>{{ t('ownerStatements.summary.expenses') }}</td>
+                  <td class="amount"><ot-money [amount]="share.expenses" direction="out" /></td>
+                </tr>
+                <tr>
+                  <td>{{ t('ownerStatements.summary.fee') }}</td>
+                  <td class="amount">
+                    <ot-money [amount]="share.managementFee" direction="out" />
+                  </td>
+                </tr>
+                <tr>
+                  <td>{{ t('ownerStatements.summary.feeVat') }}</td>
+                  <td class="amount">
+                    <ot-money [amount]="share.managementFeeVat" direction="out" />
+                  </td>
+                </tr>
+                @if (share.corrections !== 0) {
+                  <tr>
+                    <td>{{ t('ownerStatements.summary.corrections') }}</td>
+                    <td class="amount">
+                      <ot-money [amount]="share.corrections" direction="signed" />
+                    </td>
+                  </tr>
+                }
+                <tr>
+                  <td>{{ t('ownerStatements.summary.payouts') }}</td>
+                  <td class="amount"><ot-money [amount]="share.payouts" direction="out" /></td>
+                </tr>
+                <tr class="total">
+                  <td>
+                    {{
+                      t(
+                        share.closingBalance < 0
+                          ? 'ownerStatements.summary.owed'
+                          : 'ownerStatements.summary.credit'
+                      )
+                    }}
+                  </td>
+                  <td class="amount" [attr.data-testid]="'share-closing-' + $index">
+                    {{ formatMoney(share.closingBalance, lang) }}
+                  </td>
+                </tr>
+              </table>
+
+              @if (!draft()) {
+                <div class="actions">
+                  <button
+                    matButton
+                    type="button"
+                    [attr.data-testid]="'share-letter-' + $index"
+                    [disabled]="busy()"
+                    (click)="letter(share)"
+                  >
+                    <mat-icon>picture_as_pdf</mat-icon>
+                    {{ t('ownerStatements.letter') }}
+                  </button>
+                  @if (currentUser.canApproveAccounting()) {
+                    <button
+                      matButton
+                      type="button"
+                      [attr.data-testid]="'share-email-' + $index"
+                      [disabled]="busy()"
+                      (click)="email(share)"
+                    >
+                      <mat-icon>mail</mat-icon>
+                      {{ t('ownerStatements.email') }}
+                    </button>
+                  }
+                  @if (share.sentDate) {
+                    <span class="hint">{{
+                      t('ownerStatements.sentOn', { date: formatDate(share.sentDate, lang) })
+                    }}</span>
+                  }
+                </div>
+              }
+
+              @for (group of groups(); track group.kind) {
+                <h3>{{ t('ownerStatements.kinds.' + group.kind) }}</h3>
+                <table class="lines" [attr.data-testid]="'lines-' + group.kind">
+                  <thead class="ot-visually-hidden">
+                    <tr>
+                      <th scope="col">{{ t('ownerStatements.lineColumns.date') }}</th>
+                      <th scope="col">{{ t('ownerStatements.lineColumns.description') }}</th>
+                      <th scope="col">{{ t('ownerStatements.lineColumns.total') }}</th>
+                      <th scope="col">{{ t('ownerStatements.lineColumns.fraction') }}</th>
+                      <th scope="col">{{ t('ownerStatements.lineColumns.share') }}</th>
+                    </tr>
+                  </thead>
+                  @for (line of group.lines; track line.id) {
+                    <tr>
+                      <td class="date">{{ formatDate(line.itemDate, lang) }}</td>
+                      <td>{{ describe(line, t) }}</td>
+                      <td class="amount">
+                        <ot-money [amount]="line.total" [direction]="lineDirection(line.kind)" />
+                      </td>
+                      <td class="fraction">
+                        {{ line.shareNumerator }}/{{ line.shareDenominator }}
+                      </td>
+                      <td class="amount">
+                        <ot-money [amount]="line.share" [direction]="lineDirection(line.kind)" />
+                      </td>
+                    </tr>
+                  }
+                </table>
+              }
+            </div>
+          </mat-tab>
+        }
+      </mat-tab-group>
+    }
+  }
+</ng-container>

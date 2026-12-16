@@ -1,0 +1,512 @@
+#!/bin/sh
+# Backup jobs of a self-hosted installation (requirement 082), run by the schedule of the backup service, by
+# setup.sh and by restore.sh:
+#   ot-backup init                       repository (stanza) on the first start and the first full backup
+#   ot-backup full|diff                  database backup (pgBackRest)
+#   ot-backup documents                  encrypted copy of the documents; deletions go to deleted/<time>
+#   ot-backup cleanup                    removes deleted/<time> folders older than the retention
+#   ot-backup check                      repository and WAL archiving (pgbackrest check)
+#   ot-backup restore-test               restores the latest backup into a temporary cluster and checks it
+#   ot-backup status                     writes /backup-status/status.json
+#   ot-backup oldest                     the oldest point in time a restore can reach (UTC, ISO 8601)
+#   ot-backup validate-time TIME|latest  refuses a time before the oldest backup or in the future
+#   ot-backup restore-point NAME         differential backup and a named restore point; prints its time (UTC)
+#   ot-backup restore-db PATH TIME|latest           restore into the empty data directory PATH (restore.sh)
+#   ot-backup restore-documents TIME|latest         copy the documents of TIME back into the storage (restore.sh)
+# TIME is "YYYY-MM-DD HH:MM[:SS]" in OT_TIMEZONE. Logs are JSON lines without file names or row contents.
+set -eu
+
+# shellcheck source=images/postgres/bin/ot-backup-env.sh
+. /usr/local/lib/ot-backup/ot-backup-env.sh
+
+if [ "$(id -u)" = 0 ]; then
+    write_pgbackrest_conf
+    prepare_state
+    exec gosu postgres "$0" "$@"
+fi
+
+PARTS=$OT_BACKUP_STATE/parts
+LIVE_USER=${POSTGRES_USER:-pm}
+LIVE_DB=${POSTGRES_DB:-opentenancy}
+
+now_iso() {
+    date -u +%Y-%m-%dT%H:%M:%SZ
+}
+
+log() {
+    # log JOB RESULT MESSAGE [extra JSON members]
+    printf '{"time":"%s","job":"%s","result":"%s","message":%s%s}\n' "$(now_iso)" "$1" "$2" \
+        "$(json_string "$3")" "${4:+,$4}"
+}
+
+# write_part NAME JSON: the result of the last run of a job, read by "status".
+write_part() {
+    printf '%s\n' "$2" > "$PARTS/$1.json.new"
+    mv "$PARTS/$1.json.new" "$PARTS/$1.json"
+}
+
+# The last error line of a tool's output (pgBackRest names WAL segments and paths, never row contents).
+last_error() {
+    printf '%s\n' "$1" | grep -E 'ERROR|error|Failed|failed' | tail -1 | cut -c1-300
+}
+
+live_sql() {
+    psql -X -q -t -A -h "$OT_SOCKET" -U "$LIVE_USER" -d "${2:-$LIVE_DB}" -c "$1"
+}
+
+require_target() {
+    if [ "$BACKUP_TARGET" = none ]; then
+        log "$1" skipped "No backup target (BACKUP_TARGET=none)."
+        exit 0
+    fi
+    # A share on the disk of the data would be lost with it (requirement 082).
+    if [ "$BACKUP_TARGET" = share ] && same_device /backup-share "$OT_PGDATA"; then
+        message="The share is on the same disk as the database; choose another target."
+        write_part repository "{\"at\":\"$(now_iso)\",\"result\":\"failed\",\"message\":$(json_string "$message")}"
+        log "$1" failed "$message"
+        exit 1
+    fi
+}
+
+wait_for_db() {
+    tries=0
+    until pg_isready -q -h "$OT_SOCKET" -U "$LIVE_USER" -d "$LIVE_DB"; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 120 ] || return 1
+        sleep 2
+    done
+}
+
+# The stanza "ot" exists on the target (status code 0) or is created (code 1: missing stanza path).
+ensure_stanza() {
+    code=$(pgbackrest --stanza=ot --output=json info 2>/dev/null | jq -r '.[0].status.code' 2>/dev/null || echo 99)
+    case "$code" in
+        0 | 2)
+            upgrade_stanza
+            return
+            ;;
+    esac
+    output=$(pgbackrest --stanza=ot stanza-create 2>&1) || {
+        message=$(last_error "$output")
+        result=failed
+        if key_problem "$output"; then
+            result="key-wrong"
+        fi
+        write_part repository "{\"at\":\"$(now_iso)\",\"result\":\"$result\",\"message\":$(json_string "$message")}"
+        log stanza-create "$result" "$message"
+        return 1
+    }
+    log stanza-create ok "Created the backup repository."
+}
+
+# After a major upgrade of the database (requirement 102) the stanza follows the new version; otherwise nothing.
+upgrade_stanza() {
+    stanza=$(pgbackrest --stanza=ot --output=json info | jq -r '[.[0].db[]?.version] | last // empty')
+    current=$(live_sql "show server_version_num" 2>/dev/null | cut -c1-2 || true)
+    # Only a newer server than the stanza is an upgrade; no answer of the database is none.
+    case "$stanza$current" in
+        [0-9][0-9][0-9][0-9]) ;;
+        *) return 0 ;;
+    esac
+    if [ "$current" -le "$stanza" ]; then
+        return 0
+    fi
+    if output=$(pgbackrest --stanza=ot stanza-upgrade 2>&1); then
+        log stanza-upgrade ok "The backup repository follows PostgreSQL $current."
+    else
+        message=$(last_error "$output")
+        write_part repository "{\"at\":\"$(now_iso)\",\"result\":\"failed\",\"message\":$(json_string "$message")}"
+        log stanza-upgrade failed "$message"
+        return 1
+    fi
+}
+
+# Whether the latest backup belongs to the current database (none yet, or only backups of an older major version).
+needs_full_backup() {
+    pgbackrest --stanza=ot --output=json info | jq -e \
+        '.[0] | ([.db[]?.id] | max) as $current | ([.backup[]?.database.id] | last) != $current' > /dev/null
+}
+
+job_init() {
+    require_target init
+    wait_for_db || { log init failed "The database does not answer."; return 1; }
+    ensure_stanza
+    if needs_full_backup; then
+        job_backup full
+        job_check
+    fi
+    job_status
+}
+
+job_backup() {
+    require_target "$1"
+    wait_for_db || { log "$1" failed "The database does not answer."; return 1; }
+    ensure_stanza || return 1
+    start=$(date +%s)
+    if output=$(pgbackrest --stanza=ot --type="$1" backup 2>&1); then
+        result=ok
+        message="Backup finished."
+    else
+        result=failed
+        message=$(last_error "$output")
+    fi
+    duration=$(($(date +%s) - start))
+    write_part "backup-$1" "{\"at\":\"$(now_iso)\",\"result\":\"$result\",\"durationSeconds\":$duration,\"message\":$(json_string "$message")}"
+    log "backup-$1" "$result" "$message" "\"durationSeconds\":$duration"
+    job_status
+    [ "$result" = ok ]
+}
+
+job_documents() {
+    require_target documents
+    rclone_env
+    folder=$(deleted_folder_name "$(date +%s)")
+    start=$(date +%s)
+    if output=$(rclone sync storage:ot-documents target:current --backup-dir "target:deleted/$folder" \
+        --log-level ERROR --use-json-log 2>&1); then
+        result=ok
+        message="Documents copied."
+    else
+        result=failed
+        message="rclone sync failed ($(printf '%s\n' "$output" | jq -r '.msg? // empty' 2>/dev/null | tail -1 \
+            | sed 's/:.*//' | cut -c1-100))"
+    fi
+    files=$(rclone size --json storage:ot-documents 2>/dev/null | jq -r '.count // 0' 2>/dev/null || true)
+    # Without an answer of the storage (e.g. while it restarts) jq prints nothing; the part must stay valid JSON.
+    case "$files" in
+        '' | *[!0-9]*) files=0 ;;
+    esac
+    duration=$(($(date +%s) - start))
+    # The last successful copy stays known while copies fail (the application warns after an hour).
+    last_success=$(now_iso)
+    if [ "$result" != ok ]; then
+        last_success=$(jq -r '.lastSuccessAt // empty' "$PARTS/documents.json" 2>/dev/null || true)
+    fi
+    write_part documents "{\"at\":\"$(now_iso)\",\"result\":\"$result\",\"lastSuccessAt\":$(if [ -n "$last_success" ]; then json_string "$last_success"; else echo null; fi),\"files\":$files,\"durationSeconds\":$duration,\"message\":$(json_string "$message")}"
+    log documents "$result" "$message" "\"files\":$files"
+    [ "$result" = ok ]
+}
+
+job_cleanup() {
+    require_target cleanup
+    rclone_env
+    days=$(deleted_retention_days "$BACKUP_RETENTION_FULL")
+    cutoff=$(deleted_folder_name $(($(date +%s) - days * 86400)))
+    removed=0
+    for folder in $(rclone lsf --dirs-only target:deleted 2>/dev/null | deleted_folders_before "$cutoff"); do
+        rclone purge "target:deleted/$folder" --log-level ERROR
+        removed=$((removed + 1))
+    done
+    # Object stores like SeaweedFS keep empty folder entries.
+    rclone rmdirs target:deleted --leave-root --log-level ERROR 2>/dev/null || true
+    log cleanup ok "Removed $removed folders of deleted documents older than $days days." "\"folders\":$removed"
+}
+
+job_check() {
+    require_target check
+    if output=$(pgbackrest --stanza=ot check 2>&1); then
+        result=ok
+        message="Repository and WAL archiving work."
+    else
+        result=failed
+        if key_problem "$output"; then
+            result="key-wrong"
+        fi
+        message=$(last_error "$output")
+    fi
+    write_part repository "{\"at\":\"$(now_iso)\",\"result\":\"$result\",\"message\":$(json_string "$message")}"
+    log check "$result" "$message"
+    job_status
+    [ "$result" = ok ]
+}
+
+# The main tables whose row counts the restore test compares.
+RESTORE_TEST_TABLES="organization app_user property unit contact lease document"
+
+job_restore_test() {
+    require_target restore-test
+    rclone_env
+    dir=$OT_BACKUP_STATE/restore-test
+    socket=$OT_BACKUP_STATE/restore-test-socket
+    rm -rf "$dir" "$socket"
+    checks=""
+    result=ok
+    message="The latest backup was restored and checked."
+    add_check() {
+        checks="$checks${checks:+,}{\"name\":\"$1\",\"result\":\"$2\",\"detail\":$(json_string "$3")}"
+        if [ "$2" != ok ]; then
+            result=failed
+            message="Check $1 failed."
+        fi
+    }
+    finish() {
+        if [ -f "$dir/postmaster.pid" ]; then
+            pg_ctl -D "$dir" -m immediate stop > /dev/null 2>&1 || true
+        fi
+        rm -rf "$dir" "$socket"
+        write_part restore-test "{\"at\":\"$(now_iso)\",\"result\":\"$result\",\"checks\":[$checks],\"message\":$(json_string "$message")}"
+        log restore-test "$result" "$message"
+        job_status
+    }
+
+    need=$(live_sql "select coalesce(sum(pg_database_size(datname)), 0) from pg_database")
+    free=$(df -P -B1 "$OT_BACKUP_STATE" | awk 'NR == 2 { print $4 }')
+    if [ "$free" -lt $((need + need / 5)) ]; then
+        result=failed
+        message="Not enough space for the restore test."
+        finish
+        return 1
+    fi
+    mkdir -p "$dir" "$socket"
+    chmod 700 "$dir"
+    if ! output=$(pgbackrest --stanza=ot restore --pg1-path="$dir" --archive-mode=off --type=default 2>&1); then
+        add_check restore failed "$(last_error "$output")"
+        finish
+        return 1
+    fi
+    add_check restore ok "pgBackRest restored the latest backup."
+    if ! pg_ctl -D "$dir" -w -t 600 -l "$OT_BACKUP_STATE/restore-test.log" -o "-c port=55432 -c listen_addresses='' \
+        -c unix_socket_directories=$socket -c archive_mode=off -c shared_buffers=64MB" \
+        start > /dev/null 2>&1; then
+        add_check start failed "The restored database did not start."
+        finish
+        return 1
+    fi
+    tries=0
+    while [ "$(psql -X -t -A -h "$socket" -p 55432 -U "$LIVE_USER" -d "$LIVE_DB" -c 'select pg_is_in_recovery()' \
+        2>/dev/null || echo t)" != f ]; do
+        tries=$((tries + 1))
+        if [ "$tries" -gt 300 ]; then
+            add_check start failed "The restored database did not finish the recovery."
+            finish
+            return 1
+        fi
+        sleep 2
+    done
+    add_check start ok "The restored database runs."
+    restored_sql() {
+        psql -X -q -t -A -h "$socket" -p 55432 -U "$LIVE_USER" -d "${2:-$LIVE_DB}" -c "$1"
+    }
+
+    live_changes=$(live_sql "select count(*) from databasechangelog")
+    restored_changes=$(restored_sql "select count(*) from databasechangelog")
+    if [ "$live_changes" = "$restored_changes" ]; then
+        add_check changelog ok "$restored_changes changesets."
+    else
+        add_check changelog failed "$restored_changes changesets instead of $live_changes."
+    fi
+    keycloak=$(restored_sql "select count(*) from information_schema.tables" keycloak 2>/dev/null || echo 0)
+    if [ "${keycloak:-0}" -gt 0 ]; then
+        add_check keycloak ok "The Keycloak database is restored."
+    else
+        add_check keycloak failed "The Keycloak database is missing."
+    fi
+    for table in $RESTORE_TEST_TABLES; do
+        live=$(live_sql "select count(*) from $table")
+        restored=$(restored_sql "select count(*) from $table")
+        if within_range "$restored" "$live"; then
+            add_check "rows-$table" ok "$restored rows, live $live."
+        else
+            add_check "rows-$table" failed "$restored rows, live $live."
+        fi
+    done
+    missing=0
+    sampled=0
+    for key in $(restored_sql "select storage_key from document order by random() limit 20"); do
+        sampled=$((sampled + 1))
+        if [ -z "$(rclone lsf "target:current/$key" 2>/dev/null)" ] \
+            && [ -z "$(rclone lsf -R --files-only --include "/*/$key" target:deleted 2>/dev/null)" ]; then
+            missing=$((missing + 1))
+        fi
+    done
+    if [ "$missing" = 0 ]; then
+        add_check documents ok "$sampled of $sampled sampled documents are in the copy."
+    else
+        add_check documents failed "$missing of $sampled sampled documents are missing in the copy."
+    fi
+    finish
+    [ "$result" = ok ]
+}
+
+# Backups from "pgbackrest info": the newest of a type with time, size and duration.
+backup_json() {
+    printf '%s' "$1" | jq -c --arg type "$2" '[.[0].backup[]? | select(.type == $type)] | last
+        | if . == null then null else {
+            at: (.timestamp.stop | todate), sizeBytes: .info.size, repositoryBytes: .info.repository.delta,
+            durationSeconds: (.timestamp.stop - .timestamp.start), result: "ok" } end'
+}
+
+job_status() {
+    info='[]'
+    if [ "$BACKUP_TARGET" != none ]; then
+        info=$(pgbackrest --stanza=ot --output=json info 2>/dev/null || echo '[]')
+    fi
+    # A wrong key or an unreachable target can give no or broken JSON; the status is written in any case.
+    if ! printf '%s' "$info" | jq -e 'type == "array"' > /dev/null 2>&1; then
+        info='[]'
+    fi
+    full=$(backup_json "$info" full || echo null)
+    diff=$(backup_json "$info" diff || echo null)
+    oldest=$(printf '%s' "$info" | jq -c '[.[0].backup[]?.timestamp.stop] | min | if . == null then null else todate end' \
+        || echo null)
+    archiver=$(live_sql "select coalesce(to_char(last_archived_time at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), '')
+        || '|' || coalesce(to_char(last_failed_time at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), '')
+        || '|' || failed_count from pg_stat_archiver" 2>/dev/null || echo '||0')
+    archived=${archiver%%|*}
+    rest=${archiver#*|}
+    failed_at=${rest%%|*}
+    data_bytes=$(live_sql "select coalesce(sum(pg_database_size(datname)), 0) from pg_database" 2>/dev/null || echo 0)
+    disk=$(df -P -B1 "$OT_PGDATA" 2>/dev/null | awk 'NR == 2 { printf "{\"totalBytes\":%s,\"freeBytes\":%s}", $2, $4 }')
+    part() {
+        if [ -f "$PARTS/$1.json" ]; then cat "$PARTS/$1.json"; else echo null; fi
+    }
+    # The last attempt counts when it failed after the newest successful backup.
+    attempt() {
+        printf '%s' "$1" | jq -c --argjson attempt "$2" '
+            if $attempt != null and $attempt.result != "ok" and (. == null or $attempt.at > .at)
+            then (. // {}) + {lastAttemptAt: $attempt.at, result: "failed", message: $attempt.message} else . end'
+    }
+    jq -n \
+        --arg updatedAt "$(now_iso)" --arg target "$BACKUP_TARGET" --argjson retention "$BACKUP_RETENTION_FULL" \
+        --argjson full "$(attempt "$full" "$(part backup-full)")" \
+        --argjson diff "$(attempt "$diff" "$(part backup-diff)")" \
+        --argjson oldest "$oldest" \
+        --arg archived "$archived" --arg failedAt "$failed_at" \
+        --argjson repository "$(part repository)" --argjson restoreTest "$(part restore-test)" \
+        --argjson documents "$(part documents)" --argjson dataBytes "${data_bytes:-0}" \
+        --argjson disk "${disk:-null}" '{
+            format: 1, updatedAt: $updatedAt, target: $target, retentionFull: $retention,
+            fullBackup: $full, diffBackup: $diff, oldestRestorePoint: $oldest,
+            walArchive: { lastArchivedAt: (if $archived == "" then null else $archived end),
+                          lastFailedAt: (if $failedAt == "" then null else $failedAt end) },
+            repository: $repository, restoreTest: $restoreTest, documents: $documents,
+            disk: ((($disk // {}) + { dataBytes: $dataBytes })) }' > "$OT_BACKUP_STATUS/status.json.new"
+    chmod 644 "$OT_BACKUP_STATUS/status.json.new"
+    mv "$OT_BACKUP_STATUS/status.json.new" "$OT_BACKUP_STATUS/status.json"
+}
+
+job_oldest() {
+    pgbackrest --stanza=ot --output=json info | jq -r '[.[0].backup[]?.timestamp.stop] | min // empty | todate'
+}
+
+# TIME in OT_TIMEZONE -> "YYYY-MM-DD HH:MM:SS+00" for PostgreSQL, or "latest".
+target_time() {
+    if [ "$1" = latest ]; then
+        echo latest
+    else
+        date -u -d "$(TZ="${OT_TIMEZONE:-Europe/Berlin}" date -d "$1" +%Y-%m-%dT%H:%M:%S%z)" '+%Y-%m-%d %H:%M:%S+00'
+    fi
+}
+
+job_restore_db() {
+    dir=$1
+    label=$2
+    target=$(target_time "$2")
+    [ -d "$dir" ] || { log restore-db failed "No data directory $dir."; return 1; }
+    if [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
+        log restore-db failed "The data directory is not empty."
+        return 1
+    fi
+    if [ "$target" = latest ]; then
+        set -- --type=default
+    else
+        set -- --type=time "--target=$target" --target-action=promote
+    fi
+    if output=$(pgbackrest --stanza=ot restore --pg1-path="$dir" "$@" 2>&1); then
+        # The restore command must use the path of the database service, where the volume is mounted next.
+        sed -i "s# --pg1-path=$dir##" "$dir/postgresql.auto.conf"
+        log restore-db ok "Restored the database ($label)."
+    else
+        log restore-db failed "$(last_error "$output")"
+        return 1
+    fi
+}
+
+job_restore_documents() {
+    rclone_env
+    if [ "$1" = latest ]; then
+        stamp=$(deleted_folder_name "$(date +%s)")
+    else
+        stamp=$(deleted_folder_name "$(date -d "$(target_time "$1" | sed 's/+00$/ UTC/')" +%s)")
+    fi
+    rclone copy target:current storage:ot-documents --ignore-existing --log-level ERROR
+    folders=0
+    for folder in $(rclone lsf --dirs-only target:deleted 2>/dev/null | deleted_folders_since "$stamp"); do
+        rclone copy "target:deleted/$folder" storage:ot-documents --ignore-existing --log-level ERROR
+        folders=$((folders + 1))
+    done
+    files=$(rclone size --json storage:ot-documents | jq -r '.count // 0')
+    log restore-documents ok "Documents restored from the copy and $folders folders of deleted documents." \
+        "\"files\":$files"
+}
+
+# Refuses a restore time before the oldest backup or in the future (requirement 082).
+job_validate_time() {
+    if ! oldest=$(job_oldest 2>/dev/null); then
+        echo "The backup target does not answer or the backup key is wrong (pgbackrest info failed)." >&2
+        return 1
+    fi
+    [ -n "$oldest" ] || { echo "There is no backup on the target yet." >&2; return 1; }
+    zone=${OT_TIMEZONE:-Europe/Berlin}
+    oldest_local=$(TZ="$zone" date -d "$oldest" '+%Y-%m-%d %H:%M:%S')
+    if [ "$1" = latest ]; then
+        echo "ok: latest (oldest possible: $oldest_local)"
+        return 0
+    fi
+    if ! target=$(target_time "$1" 2>/dev/null); then
+        echo "The time \"$1\" is not valid; use \"YYYY-MM-DD HH:MM\"." >&2
+        return 1
+    fi
+    epoch=$(date -d "$(printf '%s' "$target" | sed 's/+00$/ UTC/')" +%s)
+    if [ "$epoch" -gt "$(date +%s)" ]; then
+        echo "The time $1 lies in the future." >&2
+        return 1
+    fi
+    if [ "$epoch" -lt "$(date -d "$oldest" +%s)" ]; then
+        echo "The time $1 is before the oldest backup; the oldest possible time is $oldest_local ($zone)." >&2
+        return 1
+    fi
+    echo "ok: $1 (oldest possible: $oldest_local)"
+}
+
+# A named restore point (requirement 084): a differential backup, pg_create_restore_point and a WAL switch, then
+# waits until the WAL with the point is on the target. Prints the time of the point (UTC) for update.sh.
+job_restore_point() {
+    require_target restore-point
+    name=$1
+    job_backup diff > /dev/null || { log restore-point failed "The differential backup failed."; return 1; }
+    at=$(live_sql "select to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS') from (select pg_create_restore_point('$(printf '%s' "$name" | tr -cd 'A-Za-z0-9._-')')) p")
+    wal=$(live_sql "select pg_walfile_name(pg_switch_wal())")
+    tries=0
+    until [ "$(live_sql "select coalesce(last_archived_wal, '') >= '$wal' from pg_stat_archiver")" = t ]; do
+        tries=$((tries + 1))
+        if [ "$tries" -gt 90 ]; then
+            log restore-point failed "The WAL with the restore point did not reach the target."
+            return 1
+        fi
+        sleep 2
+    done
+    log restore-point ok "Restore point $name at $at UTC." >&2
+    printf '%s UTC\n' "$at"
+}
+
+command=${1:-}
+[ $# -gt 0 ] && shift
+case "$command" in
+    init) job_init ;;
+    full | diff) job_backup "$command" ;;
+    documents) job_documents ;;
+    cleanup) job_cleanup ;;
+    check) job_check ;;
+    restore-test) job_restore_test ;;
+    status) job_status ;;
+    oldest) job_oldest ;;
+    validate-time) job_validate_time "$1" ;;
+    restore-point) job_restore_point "$1" ;;
+    restore-db) job_restore_db "$1" "$2" ;;
+    restore-documents) job_restore_documents "$1" ;;
+    *)
+        sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' >&2
+        exit 2
+        ;;
+esac

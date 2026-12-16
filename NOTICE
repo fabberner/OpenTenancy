@@ -1,0 +1,16 @@
+OpenTenancy
+Copyright 2026 Fabian Berner
+
+This product includes software developed by third parties under their own licenses.
+The list of components, versions and licenses is in THIRD-PARTY-NOTICES.md and, in the
+application, under Help > Licenses. The container images and the desktop app contain the
+license texts of the bundled runtimes (PostgreSQL, Eclipse Temurin, Electron and Chromium).
+
+Demo photos (development data only, backend/src/main/resources/demo/pictures): public domain dedication CC0 1.0,
+taken from Wikimedia Commons, cropped and scaled:
+- lindenhof.jpg: "Oppenheim - Mehrfamilienhaus von Am Daubhaus.jpg" by ManuelB701 (CC0), https://commons.wikimedia.org/wiki/File:Oppenheim_-_Mehrfamilienhaus_von_Am_Daubhaus.jpg
+- gartenstrasse.jpg: "Seelingstraße 3 (Berlin-Charlottenburg).JPG" by Bodo Kubrak (CC0), https://commons.wikimedia.org/wiki/File:Seelingstra%C3%9Fe_3_(Berlin-Charlottenburg).JPG
+- mariahilf.jpg: "Mehrfamilienhaus Seelingstraße 24-26, Berlin-Charlottenburg.jpg" by Nicolas Vigier (CC0), https://commons.wikimedia.org/wiki/File:Mehrfamilienhaus_Seelingstra%C3%9Fe_24-26,_Berlin-Charlottenburg.jpg
+- markt.jpg: "2012.12.31 - Seitenstetten - Wohn- und Geschäftshaus - 01.jpg" by Grubernst (CC0), https://commons.wikimedia.org/wiki/File:2012.12.31_-_Seitenstetten_-_Wohn-_und_Gesch%C3%A4ftshaus_-_01.jpg
+- ahornweg.jpg: "Waldmeisterstraße 9 Berlin-Grunewald.jpg" by Bodo Kubrak (CC0), https://commons.wikimedia.org/wiki/File:Waldmeisterstra%C3%9Fe_9_Berlin-Grunewald.jpg
+- meter.jpg: drawing of a water meter made for this project with Java2D (own work, CC0 1.0)

@@ -1,0 +1,246 @@
+<ng-container *transloco="let t; read: 'users'; currentLang as lang">
+  <ot-page-header>
+    <div class="ot-title">
+      <h1>{{ t('title') }}</h1>
+      <ot-help-link chapter="users-and-roles" anchor="list" />
+    </div>
+    <ng-container ngProjectAs="[pageHeaderActions]">
+      <button matButton="filled" type="button" data-testid="user-invite" (click)="invite()">
+        <mat-icon>person_add</mat-icon>
+        {{ desktop ? t('local.action') : t('invite.action') }}
+      </button>
+    </ng-container>
+  </ot-page-header>
+
+  @if (users.isLoading() || busy()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <ot-list-toolbar [list]="list" [searchLabel]="t('search')" searchTestId="user-search">
+    <ot-filter-chip
+      [list]="list"
+      name="role"
+      [label]="t('fields.roles')"
+      [options]="roleOptions()"
+      [multiple]="true"
+      testId="user-role-filter"
+    />
+    <ot-filter-chip
+      [list]="list"
+      name="status"
+      [label]="t('fields.status')"
+      [options]="statusOptions()"
+      testId="user-status-filter"
+    />
+  </ot-list-toolbar>
+  <table
+    mat-table
+    matSort
+    [matSortActive]="list.sortActive()"
+    [matSortDirection]="list.sortDirection()"
+    (matSortChange)="list.onSort($event)"
+    class="table"
+    [dataSource]="list.items()"
+    data-testid="user-table"
+  >
+    <ng-container matColumnDef="name">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('fields.name') }}</th>
+      <td mat-cell *matCellDef="let u">
+        <span class="person">
+          <ot-avatar [userId]="u.id" [name]="u.displayName" [size]="28" />
+          {{ u.displayName ?? t('noName') }}
+        </span>
+      </td>
+    </ng-container>
+    <ng-container matColumnDef="email">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('fields.email') }}</th>
+      <td mat-cell *matCellDef="let u">{{ u.email }}</td>
+    </ng-container>
+    <ng-container matColumnDef="roles">
+      <th mat-header-cell *matHeaderCellDef>{{ t('fields.roles') }}</th>
+      <td mat-cell *matCellDef="let u">
+        <mat-chip-set>
+          @for (role of chips(u.roles); track role) {
+            <mat-chip>{{ t('roleNames.' + role) }}</mat-chip>
+          }
+        </mat-chip-set>
+      </td>
+    </ng-container>
+    <ng-container matColumnDef="status">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('fields.status') }}</th>
+      <td mat-cell *matCellDef="let u">
+        <ot-status
+          [value]="u.status"
+          [hint]="t('statusHints.' + u.status)"
+          [attr.data-testid]="'user-status-' + u.id"
+          >{{ t('statuses.' + u.status) }}</ot-status
+        >
+      </td>
+    </ng-container>
+    <ng-container matColumnDef="language">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('fields.language') }}</th>
+      <td mat-cell *matCellDef="let u" [attr.data-testid]="'user-language-' + u.id">
+        @if (u.language) {
+          <ot-flag [language]="u.language" />
+        }
+        {{ t('languages.' + (u.language ?? 'organization')) }}
+      </td>
+    </ng-container>
+    <ng-container matColumnDef="lastLogin">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('fields.lastLogin') }}</th>
+      <td mat-cell *matCellDef="let u">
+        {{ formatDateTime(u.lastLoginAt, lang) }}
+      </td>
+    </ng-container>
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef></th>
+      <td mat-cell *matCellDef="let u" class="row-actions">
+        <button
+          matIconButton
+          type="button"
+          [attr.data-testid]="'user-roles-' + u.id"
+          [attr.aria-label]="t('roles.action')"
+          [matTooltip]="t('roles.action')"
+          [disabled]="busy()"
+          (click)="editRoles(u)"
+        >
+          <mat-icon>manage_accounts</mat-icon>
+        </button>
+        <button
+          matIconButton
+          type="button"
+          [matMenuTriggerFor]="rowMenu0"
+          [attr.aria-label]="t('common.more')"
+          [matTooltip]="t('common.more')"
+        >
+          <mat-icon>more_vert</mat-icon>
+        </button>
+        <mat-menu #rowMenu0="matMenu">
+          @if (desktop) {
+            <button
+              mat-menu-item
+              type="button"
+              [attr.data-testid]="'user-password-' + u.id"
+              [disabled]="busy()"
+              (click)="setPassword(u)"
+            >
+              <mat-icon>password</mat-icon>{{ t('local.setPassword') }}
+            </button>
+          }
+          @if (
+            u.id !== currentUser.userId() && avatars.version({ kind: 'user', id: u.id }) !== null
+          ) {
+            <!-- Requirement 112, decision 333: an administrator removes an unsuitable picture. -->
+            <button
+              mat-menu-item
+              type="button"
+              [attr.data-testid]="'user-picture-remove-' + u.id"
+              [disabled]="busy()"
+              (click)="removePicture(u)"
+            >
+              <mat-icon>no_photography</mat-icon>{{ t('profilePicture.remove') }}
+            </button>
+          }
+          @if (u.id !== currentUser.userId()) {
+            @if (u.status === 'ACTIVE') {
+              <button
+                mat-menu-item
+                type="button"
+                [attr.data-testid]="'user-deactivate-' + u.id"
+                [disabled]="busy()"
+                (click)="deactivate(u)"
+              >
+                <mat-icon>person_off</mat-icon>{{ t('deactivate.action') }}
+              </button>
+            } @else {
+              <button
+                mat-menu-item
+                type="button"
+                [attr.data-testid]="'user-reactivate-' + u.id"
+                [disabled]="busy()"
+                (click)="reactivate(u)"
+              >
+                <mat-icon>person_check</mat-icon>{{ t('reactivate') }}
+              </button>
+            }
+          }
+        </mat-menu>
+      </td>
+    </ng-container>
+    <tr mat-header-row *matHeaderRowDef="userColumns"></tr>
+    <tr
+      mat-row
+      *matRowDef="let row; columns: userColumns"
+      [class.inactive]="row.status !== 'ACTIVE'"
+    ></tr>
+  </table>
+
+  @if (desktop) {
+    <!-- The desktop app has no invitations (requirement 100). -->
+  } @else {
+    <h2>{{ t('invitations') }}</h2>
+    @if (invitations.hasValue() && invitations.value().length === 0) {
+      <ot-empty-state [text]="t('noInvitations')" data-testid="no-invitations" />
+    } @else {
+      <table
+        mat-table
+        class="table"
+        [dataSource]="invitations.hasValue() ? invitations.value() : []"
+        data-testid="invitation-table"
+      >
+        <ng-container matColumnDef="email">
+          <th mat-header-cell *matHeaderCellDef>{{ t('fields.email') }}</th>
+          <td mat-cell *matCellDef="let i">{{ i.email }}</td>
+        </ng-container>
+        <ng-container matColumnDef="roles">
+          <th mat-header-cell *matHeaderCellDef>{{ t('fields.roles') }}</th>
+          <td mat-cell *matCellDef="let i">
+            @for (role of chips(i.roles); track role; let last = $last) {
+              {{ t('roleNames.' + role) }}{{ last ? '' : ', ' }}
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="expires">
+          <th mat-header-cell *matHeaderCellDef>{{ t('fields.expires') }}</th>
+          <td mat-cell *matCellDef="let i">
+            @if (expired(i)) {
+              <span class="expired">{{ t('expired') }}</span>
+            } @else {
+              {{ formatDateTime(i.expiresAt, lang) }}
+            }
+            @if (i.undelivered) {
+              <div class="expired" [attr.data-testid]="'invitation-undelivered-' + i.id">
+                {{ t('undelivered') }}
+              </div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let i" class="row-actions">
+            <button
+              matButton
+              type="button"
+              [attr.data-testid]="'invitation-resend-' + i.id"
+              [disabled]="busy()"
+              (click)="resend(i)"
+            >
+              {{ t('resend') }}
+            </button>
+            <button
+              matButton
+              type="button"
+              [attr.data-testid]="'invitation-withdraw-' + i.id"
+              [disabled]="busy()"
+              (click)="withdraw(i)"
+            >
+              {{ t('withdraw.action') }}
+            </button>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="invitationColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: invitationColumns"></tr>
+      </table>
+    }
+  }
+</ng-container>

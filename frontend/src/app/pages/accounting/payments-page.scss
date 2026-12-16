@@ -1,0 +1,55 @@
+// Requirement 115: the property first, the import next to it.
+.property-row {
+  display: flex;
+  gap: var(--ot-space-4);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: var(--ot-space-4);
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.result {
+  font: var(--mat-sys-body-medium);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+.tabs {
+  max-width: 75rem;
+}
+
+.tab-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: var(--ot-space-2) 0;
+}
+
+.purpose {
+  max-width: 24rem;
+  overflow-wrap: anywhere;
+}
+
+.number {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.row-actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.empty {
+  padding: var(--ot-space-4);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.spacer {
+  flex: 1;
+}

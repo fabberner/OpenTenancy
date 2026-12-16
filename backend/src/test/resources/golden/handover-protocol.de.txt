@@ -1,0 +1,81 @@
+Seite 1 von 3
+Übergabeprotokoll – Einzug
+Datum 01.01.2025
+Mietverhältnis {reference}
+Objekt Lindenhof, Lindenstraße 12, 10969 Berlin
+Mietobjekte WE 01
+Vermieter {organization}
+Beteiligte
+Mieter Mia Schulz
+Vermieter Vermieter
+Räume
+Flur
+Bereich Zustand Bemerkung
+Wände nicht geprüft
+Boden nicht geprüft
+Decke nicht geprüft
+Fenster nicht geprüft
+Türen nicht geprüft
+Einbauten nicht geprüft
+Küche
+Bereich Zustand Bemerkung
+Wände nicht geprüft
+Boden Mangel Kratzer am Boden
+Decke nicht geprüft
+Fenster nicht geprüft
+Türen nicht geprüft
+Einbauten nicht geprüft
+Bad
+Bereich Zustand Bemerkung
+{organization}
+{organization}
+Seite 2 von 3
+Wände nicht geprüft
+Boden nicht geprüft
+Decke nicht geprüft
+Fenster nicht geprüft
+Türen nicht geprüft
+Einbauten nicht geprüft
+Wohnzimmer
+Bereich Zustand Bemerkung
+Wände nicht geprüft
+Boden nicht geprüft
+Decke nicht geprüft
+Fenster nicht geprüft
+Türen nicht geprüft
+Einbauten nicht geprüft
+Schlafzimmer
+Bereich Zustand Bemerkung
+Wände nicht geprüft
+Boden nicht geprüft
+Decke nicht geprüft
+Fenster nicht geprüft
+Türen nicht geprüft
+Einbauten nicht geprüft
+Balkon
+Bereich Zustand Bemerkung
+Wände nicht geprüft
+Boden nicht geprüft
+Decke nicht geprüft
+Fenster nicht geprüft
+Türen nicht geprüft
+Einbauten nicht geprüft
+Keller
+Bereich Zustand Bemerkung
+Wände nicht geprüft
+Boden nicht geprüft
+{organization}
+Seite 3 von 3
+Decke nicht geprüft
+Fenster nicht geprüft
+Türen nicht geprüft
+Einbauten nicht geprüft
+Zählerstände
+Zähler Art Ort Stand
+KW-1 Kaltwasser WE 01 12,5 m³
+Schlüssel
+Art Anzahl Bemerkung
+Wohnung 2
+Unterschriften
+Mia Schulz ( )Mieter
+Vermieter ( )Vermieter

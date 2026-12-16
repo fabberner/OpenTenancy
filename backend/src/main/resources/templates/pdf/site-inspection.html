@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Objektbegehung</title>
+  <style>
+    @page { size: A4; margin: 18mm 18mm 20mm 18mm; }
+    body { font-family: 'Liberation Sans'; font-size: 9.5pt; color: #000; line-height: 1.35; }
+    h1 { font-size: 15pt; margin: 0 0 1mm; }
+    h2 { font-size: 11pt; margin: 5mm 0 1.5mm; }
+    .meta { color: #444; margin: 0 0 4mm; }
+    table { width: 100%; border-collapse: collapse; }
+    .facts td { padding: 0.8mm 2mm 0.8mm 0; vertical-align: top; }
+    .facts td.label { width: 35mm; color: #444; }
+    .points td { text-align: left; vertical-align: top; padding: 1.2mm 2mm 1.2mm 0; border-bottom: 0.3pt solid #999; }
+    .points td.result { width: 28mm; }
+    .defect td.result { font-weight: bold; }
+    .detail { color: #333; font-size: 8.5pt; margin-top: 0.8mm; }
+    .photos { margin-top: 1.5mm; }
+    .photos img { width: 38mm; margin: 0 2mm 2mm 0; }
+  </style>
+</head>
+<body>
+  <!-- Protocol of a site inspection (requirement 179, decision 497); not a customizable document template. -->
+  <h1 th:text="${title}">Objektbegehung Wohnanlage Lindenhof 07.12.2026</h1>
+  <p class="meta" th:text="${organization}">Organisation</p>
+  <table class="facts">
+    <tr th:each="fact : ${facts}">
+      <td class="label" th:text="${fact.label}">Datum</td>
+      <td th:text="${fact.value}">07.12.2026</td>
+    </tr>
+  </table>
+  <div th:each="section : ${sections}">
+    <h2 th:text="${section.title}">Treppenhaus</h2>
+    <table class="points">
+      <tr th:each="item : ${section.items}" th:classappend="${item.defect} ? 'defect'">
+        <td>
+          <div th:text="${item.text}">Treppen und Handläufe</div>
+          <div class="detail" th:if="${item.detail != ''}" th:text="${item.detail}">Ort: Haus A · Priorität: hoch</div>
+          <div class="detail" th:if="${item.note != null}" th:text="${item.note}">Handlauf lose</div>
+          <div class="photos" th:if="${!#lists.isEmpty(item.photos)}">
+            <img th:each="photo : ${item.photos}" th:src="${photo}" alt="" />
+          </div>
+        </td>
+        <td class="result" th:text="${item.result}">Mangel</td>
+      </tr>
+    </table>
+  </div>
+</body>
+</html>

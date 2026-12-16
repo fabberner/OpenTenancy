@@ -1,0 +1,15 @@
+// Priorities of tickets, shared by list, section and ticket page; the status is ot-status (requirement 191).
+
+.priority {
+  white-space: nowrap;
+}
+
+.priority mat-icon {
+  vertical-align: middle;
+}
+
+.priority-URGENT,
+.priority-HIGH {
+  color: var(--mat-sys-error);
+  font-weight: 500;
+}

@@ -1,0 +1,149 @@
+// Requirement 179: a touch-friendly page – one section at a time, buttons at least 48 px high.
+:host {
+  display: block;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: var(--ot-space-4) var(--ot-space-4) 0;
+  box-sizing: border-box;
+}
+
+.notice {
+  text-align: center;
+  padding: 48px var(--ot-space-4);
+
+  mat-icon {
+    font-size: 48px;
+    width: 48px;
+    height: 48px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .actions {
+    display: flex;
+    justify-content: center;
+    gap: var(--ot-space-2);
+    flex-wrap: wrap;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-1);
+
+  .title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  h1 {
+    margin: 0;
+    font: var(--mat-sys-headline-small);
+    overflow-wrap: anywhere;
+  }
+
+  .sub {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-medium);
+  }
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-3);
+  margin: var(--ot-space-3) 0;
+
+  .bar {
+    flex: 1;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--mat-sys-surface-container-highest);
+    overflow: hidden;
+  }
+
+  .fill {
+    height: 100%;
+    background: var(--mat-sys-primary);
+    transition: width 200ms;
+  }
+
+  span {
+    font: var(--mat-sys-label-large);
+    white-space: nowrap;
+  }
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ot-space-2);
+  padding: var(--ot-space-2) var(--ot-space-3);
+  margin-bottom: var(--ot-space-3);
+  border-radius: 12px;
+  font: var(--mat-sys-body-medium);
+
+  span {
+    flex: 1;
+    min-width: 10rem;
+  }
+
+  &.offline {
+    background: var(--mat-sys-tertiary-container);
+    color: var(--mat-sys-on-tertiary-container);
+  }
+
+  &.pending {
+    background: var(--mat-sys-surface-container-high);
+  }
+
+  &.ok {
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+
+  &.error {
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+  }
+}
+
+.section-select {
+  width: 100%;
+}
+
+.section-title {
+  font: var(--mat-sys-title-large);
+  margin: var(--ot-space-4) 0 var(--ot-space-2);
+}
+
+.add-defect {
+  margin-top: var(--ot-space-4);
+  width: 100%;
+  min-height: 48px;
+}
+
+.bottom {
+  // Sticky in the scrolling content of the shell, so it never covers the navigation.
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: var(--ot-space-4) -16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ot-space-2);
+  padding: var(--ot-space-2) var(--ot-space-4) calc(var(--ot-space-2) + env(safe-area-inset-bottom));
+  background: var(--mat-sys-surface-container);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+
+  button {
+    min-height: 48px;
+  }
+
+  .position {
+    font: var(--mat-sys-label-large);
+    color: var(--mat-sys-on-surface-variant);
+  }
+}

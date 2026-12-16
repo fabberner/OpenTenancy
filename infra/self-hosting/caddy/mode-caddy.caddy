@@ -1,0 +1,6 @@
+# TLS mode "caddy": certificate from Let's Encrypt for OT_HOST, HTTP redirects to HTTPS.
+{$OT_HOST} {
+	import no-device-setup
+	import app
+	header Strict-Transport-Security "max-age=31536000"
+}

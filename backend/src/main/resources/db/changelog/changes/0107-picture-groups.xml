@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0107-picture-groups" author="opentenancy">
+        <comment>
+            Picture groups (requirement 095, decisions 270 and 281): a group of a property or one of its units with
+            title, date or period and description, optionally linked to a ticket and bills and shown to the owners in
+            the portal. A picture belongs to at most one group and can be marked before, during or after.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE picture_group (
+    id             bigint        GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id      bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    property_id    bigint        NOT NULL,
+    unit_id        bigint,
+    title          varchar(120)  NOT NULL,
+    date_from      date          NOT NULL,
+    date_to        date,
+    description    varchar(2000),
+    ticket_id      bigint,
+    portal_visible boolean       NOT NULL DEFAULT false,
+    created_at     timestamptz   NOT NULL,
+    created_by     bigint        REFERENCES app_user (id),
+    updated_at     timestamptz   NOT NULL,
+    updated_by     bigint        REFERENCES app_user (id),
+    version        integer       NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (ticket_id, tenant_id) REFERENCES ticket (id, tenant_id) ON DELETE SET NULL (ticket_id),
+    CONSTRAINT picture_group_period_check CHECK (date_to IS NULL OR date_to >= date_from)
+);
+CREATE INDEX picture_group_tenant_id_idx ON picture_group (tenant_id);
+CREATE INDEX picture_group_property_id_idx ON picture_group (property_id);
+CREATE INDEX picture_group_unit_id_idx ON picture_group (unit_id);
+CREATE INDEX picture_group_ticket_id_idx ON picture_group (ticket_id);
+
+CREATE TABLE picture_group_bill (
+    id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id  bigint      NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    group_id   bigint      NOT NULL,
+    bill_id    bigint      NOT NULL,
+    created_at timestamptz NOT NULL,
+    created_by bigint      REFERENCES app_user (id),
+    updated_at timestamptz NOT NULL,
+    updated_by bigint      REFERENCES app_user (id),
+    version    integer     NOT NULL DEFAULT 0,
+    UNIQUE (group_id, bill_id),
+    FOREIGN KEY (group_id, tenant_id) REFERENCES picture_group (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (bill_id, tenant_id) REFERENCES bill (id, tenant_id) ON DELETE CASCADE
+);
+CREATE INDEX picture_group_bill_tenant_id_idx ON picture_group_bill (tenant_id);
+CREATE INDEX picture_group_bill_bill_id_idx ON picture_group_bill (bill_id);
+
+ALTER TABLE document ADD COLUMN picture_group_id bigint;
+ALTER TABLE document ADD COLUMN picture_phase varchar(10) CHECK (picture_phase IN ('BEFORE', 'DURING', 'AFTER'));
+ALTER TABLE document ADD CONSTRAINT document_picture_group_id_tenant_id_fkey
+    FOREIGN KEY (picture_group_id, tenant_id) REFERENCES picture_group (id, tenant_id)
+    ON DELETE SET NULL (picture_group_id);
+CREATE INDEX document_picture_group_id_idx ON document (picture_group_id);
+
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON picture_group
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON picture_group
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON picture_group_bill
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON picture_group_bill
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('picture_group_bill', 'group_id', 'picture_group');
+
+ALTER TABLE picture_group ENABLE ROW LEVEL SECURITY;
+ALTER TABLE picture_group FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON picture_group
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+ALTER TABLE picture_group_bill ENABLE ROW LEVEL SECURITY;
+ALTER TABLE picture_group_bill FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON picture_group_bill
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM audit_parent WHERE table_name = 'picture_group_bill';
+ALTER TABLE document DROP CONSTRAINT document_picture_group_id_tenant_id_fkey;
+DROP INDEX document_picture_group_id_idx;
+ALTER TABLE document DROP COLUMN picture_phase;
+ALTER TABLE document DROP COLUMN picture_group_id;
+DROP TABLE picture_group_bill;
+DROP TABLE picture_group;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

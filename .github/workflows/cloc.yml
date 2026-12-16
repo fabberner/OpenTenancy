@@ -1,0 +1,94 @@
+# Lines of code per language for every pull request (cloc), posted as one comment on the pull request that is
+# updated on every push: the totals of the branch and the change against the base branch.
+name: Lines of code
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloc-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Pinned release of the single-file Perl script, verified by its checksum.
+  CLOC_VERSION: "2.10"
+  CLOC_SHA256: bf59272455172108072a0a106379f7509fd4349bdcfd85203bac038ccd286d83
+  # Generated or vendored files that would distort the figures.
+  CLOC_EXCLUDE: '(package-lock\.json|openapi\.yaml)$'
+
+jobs:
+  cloc:
+    name: Count lines of code
+    # Dependabot pull requests get a read-only token, so the comment cannot be posted; line counts do not matter for
+    # version updates anyway.
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base commit is needed for the diff.
+          fetch-depth: 0
+
+      - name: Install cloc
+        run: |
+          curl -fsSL --retry 3 -o cloc \
+            "https://github.com/AlDanial/cloc/releases/download/v${CLOC_VERSION}/cloc-${CLOC_VERSION}.pl"
+          echo "${CLOC_SHA256}  cloc" | sha256sum --check --strict
+          chmod +x cloc
+
+      - name: Count lines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          options=(--quiet --hide-rate --csv --not-match-f="$CLOC_EXCLUDE")
+          ./cloc "${options[@]}" --git --diff "$BASE_SHA" "$HEAD_SHA" > diff.csv
+          ./cloc "${options[@]}" --vcs=git > totals.csv
+          echo "::group::cloc output"; cat diff.csv totals.csv; echo "::endgroup::"
+          awk -v mode=project -f .github/scripts/cloc-tables.awk diff.csv totals.csv > project.md
+          awk -v mode=diff -f .github/scripts/cloc-tables.awk diff.csv > diff.md
+          {
+            echo '<!-- cloc-report -->'
+            echo '### Lines of code'
+            echo
+            echo "Whole project at \`${HEAD_SHA:0:7}\`; _Change_ is the net change of code lines against \`${BASE_REF}\`."
+            echo
+            cat project.md
+            echo
+            if [ "$(wc -l < diff.md)" -gt 2 ]; then
+              echo "<details><summary>Details of the change</summary>"
+              echo
+              cat diff.md
+              echo
+              echo "</details>"
+            else
+              echo '_No code changes._'
+            fi
+            echo
+            echo "<sub>cloc ${CLOC_VERSION}; code lines without blank lines and comments; tracked files without package-lock.json and openapi.yaml</sub>"
+          } > cloc-report.md
+          cat cloc-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Updates the existing report instead of adding a new comment per push.
+          existing=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq '[.[] | select(.body | startswith("<!-- cloc-report -->"))][0].id // empty' | head -n 1)
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$existing" -F body=@cloc-report.md > /dev/null
+          else
+            gh pr comment "$PR" --repo "$REPO" --body-file cloc-report.md
+          fi

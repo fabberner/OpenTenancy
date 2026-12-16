@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0118-search" author="opentenancy">
+        <comment>
+            Global search (requirement 141, ADR-046): trigram indexes for "contains" searches that ignore case and
+            accents ("strasse" finds "Straße"). ot_unaccent is the immutable form of unaccent that indexes need.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS unaccent;
+
+CREATE OR REPLACE FUNCTION ot_unaccent(value text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+    SET search_path = public, pg_temp
+AS $$ SELECT lower(public.unaccent('public.unaccent'::regdictionary, value)) $$;
+
+CREATE INDEX property_search_idx ON property
+    USING gin ((ot_unaccent(name || ' ' || street || ' ' || zip_code || ' ' || city)) gin_trgm_ops);
+CREATE INDEX unit_search_idx ON unit USING gin ((ot_unaccent(name)) gin_trgm_ops);
+CREATE INDEX contact_search_idx ON contact
+    USING gin ((ot_unaccent(coalesce(display_name, '') || ' ' || coalesce(company_name, ''))) gin_trgm_ops);
+CREATE INDEX lease_search_idx ON lease USING gin ((ot_unaccent(coalesce(reference, ''))) gin_trgm_ops);
+CREATE INDEX ticket_search_idx ON ticket USING gin ((ot_unaccent(title)) gin_trgm_ops);
+CREATE INDEX document_search_idx ON document
+    USING gin ((ot_unaccent(file_name || ' ' || coalesce(description, ''))) gin_trgm_ops);
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP INDEX document_search_idx;
+DROP INDEX ticket_search_idx;
+DROP INDEX lease_search_idx;
+DROP INDEX contact_search_idx;
+DROP INDEX unit_search_idx;
+DROP INDEX property_search_idx;
+DROP FUNCTION ot_unaccent(text);
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

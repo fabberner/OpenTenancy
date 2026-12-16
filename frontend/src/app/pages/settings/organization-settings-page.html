@@ -1,0 +1,215 @@
+<ng-container *transloco="let t">
+  <ot-page-header
+    ><div class="ot-title">
+      <h1>{{ t('settings.organization.title') }}</h1>
+      <ot-help-link chapter="organization-settings" anchor="settings" /></div
+  ></ot-page-header>
+  <!-- Requirement 154: the setup assistant can be opened again at any time. -->
+  @if (currentUser.isAdmin()) {
+    <a matButton routerLink="/setup" class="setup-link" data-testid="open-setup">
+      <mat-icon>rocket_launch</mat-icon>{{ t('setup.openAssistant') }}
+    </a>
+  }
+
+  @if (organization.isLoading() || saving()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (organization.error()) {
+    <ot-notice tone="error" role="alert" data-testid="load-error">
+      {{ t('settings.organization.loadFailed') }}
+    </ot-notice>
+  } @else if (organization.hasValue()) {
+    <form data-unsaved class="form" [formGroup]="form" (ngSubmit)="save()">
+      <mat-form-field>
+        <mat-label>{{ t('settings.organization.name') }}</mat-label>
+        <input
+          matInput
+          data-testid="organization-name"
+          [formControl]="name"
+          [maxlength]="maxLength"
+          required
+        />
+        @if (validationMessage(name.errors); as message) {
+          <mat-error data-testid="name-error">{{ t(message.key, message.params) }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field otMonthField>
+        <mat-label>{{ t('settings.organization.accountingStart') }}</mat-label>
+        <input
+          [matDatepicker]="pickerAccountingStart"
+          matInput
+          data-testid="accounting-start"
+          [formControl]="accountingStart"
+        />
+        <mat-datepicker-toggle matIconSuffix [for]="pickerAccountingStart" />
+        <mat-datepicker #pickerAccountingStart otMonthPicker />
+        <mat-hint>{{ t('settings.organization.accountingStartHint') }}</mat-hint>
+        <ot-field-info
+          matSuffix
+          [text]="t('settings.organization.accountingStartInfo')"
+          [label]="t('fieldInfo.label', { field: t('settings.organization.accountingStart') })"
+        />
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>{{ t('settings.organization.sessionTimeout') }}</mat-label>
+        <input
+          matInput
+          type="number"
+          min="5"
+          max="480"
+          step="1"
+          data-testid="session-timeout"
+          [formControl]="sessionTimeout"
+        />
+        <span matTextSuffix>{{ t('settings.organization.minutes') }}</span>
+        <mat-hint>{{ t('settings.organization.sessionTimeoutHint') }}</mat-hint>
+        @if (validationMessage(sessionTimeout.errors); as message) {
+          <mat-error data-testid="session-timeout-error">{{
+            t(message.key, message.params)
+          }}</mat-error>
+        }
+      </mat-form-field>
+
+      <h2>{{ t('settings.organization.letters') }}</h2>
+      <mat-form-field>
+        <mat-label>{{ t('settings.organization.senderName') }}</mat-label>
+        <input matInput data-testid="sender-name" [formControl]="senderName" />
+        <mat-hint>{{ t('settings.organization.senderNameHint') }}</mat-hint>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ t('settings.organization.replyToEmail') }}</mat-label>
+        <input matInput type="email" data-testid="reply-to-email" [formControl]="replyToEmail" />
+        @if (validationMessage(replyToEmail.errors); as message) {
+          <mat-error>{{ t(message.key, message.params) }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>{{ t('settings.organization.language') }}</mat-label>
+        <mat-select [formControl]="language" data-testid="organization-language">
+          <mat-select-trigger>
+            @if (language.value; as code) {
+              <span class="ot-flag-value"
+                ><ot-flag [language]="code" /><span class="ot-flag-name" otTruncated>{{
+                  t('languages.' + code)
+                }}</span></span
+              >
+            }
+          </mat-select-trigger>
+          <mat-option value="de"
+            ><ot-flag language="de" /><span class="ot-flag-name" otTruncated>{{
+              t('languages.de')
+            }}</span></mat-option
+          >
+          <mat-option value="en"
+            ><ot-flag language="en" /><span class="ot-flag-name" otTruncated>{{
+              t('languages.en')
+            }}</span></mat-option
+          >
+        </mat-select>
+        <mat-hint>{{ t('settings.organization.languageHint') }}</mat-hint>
+        <ot-field-info
+          matSuffix
+          [text]="t('settings.organization.languageInfo')"
+          [label]="t('fieldInfo.label', { field: t('settings.organization.language') })"
+        />
+      </mat-form-field>
+
+      <div class="checkbox">
+        <mat-checkbox [formControl]="ownerPortalCharts" data-testid="organization-owner-charts">
+          {{ t('settings.organization.ownerPortalCharts') }}
+        </mat-checkbox>
+        <p class="hint">{{ t('settings.organization.ownerPortalChartsHint') }}</p>
+      </div>
+      <!-- Requirement 136: letters in the portal of their recipients. -->
+      <div class="checkbox">
+        <mat-checkbox
+          [formControl]="showLettersInPortal"
+          data-testid="organization-letters-in-portal"
+        >
+          {{ t('settings.organization.showLettersInPortal') }}
+        </mat-checkbox>
+        <p class="hint">{{ t('settings.organization.showLettersInPortalHint') }}</p>
+      </div>
+
+      <!-- Requirement 146: the email configuration of the installation and a test email. -->
+      @if (currentUser.isAdmin() && showEmail() !== false) {
+        <ot-email-settings-section />
+      }
+
+      <!-- Requirement 158: the shared mailboxes of the organization. -->
+      @if (currentUser.isAdmin() && showEmail() !== false) {
+        <ot-mailbox-settings-section />
+      }
+
+      <!-- Requirement 163: the optional Paperless-ngx connection. -->
+      @if (currentUser.isAdmin() && showEmail() !== false) {
+        <ot-paperless-settings-section />
+        <!-- Requirement 167: how far the texts of the documents are read. -->
+        <ot-document-text-settings-section />
+      }
+
+      <!-- Requirement 155: all data out as ZIP, or an export into an empty organization. -->
+      @if (currentUser.isAdmin() && showTransfer() !== false) {
+        <ot-transfer-section />
+      }
+
+      <!-- Requirement 143: the defaults of the notification emails for users who did not choose. -->
+      <h2>{{ t('settings.organization.notifications') }}</h2>
+      <p class="hint">{{ t('settings.organization.notificationsHint') }}</p>
+      @if (currentUser.isAdmin()) {
+        <div>
+          <button
+            matButton="outlined"
+            type="button"
+            data-testid="notification-defaults"
+            (click)="notificationDefaults()"
+          >
+            <mat-icon>notifications</mat-icon>{{ t('settings.organization.notificationDefaults') }}
+          </button>
+        </div>
+      }
+
+      <!-- Requirement 126: the colour scheme of the organization, for the staff area and the portal. -->
+      <h2>{{ t('settings.organization.appearance') }}</h2>
+      <p class="hint">{{ t('settings.organization.appearanceHint') }}</p>
+      <mat-radio-group
+        class="schemes"
+        [formControl]="colourScheme"
+        [attr.aria-label]="t('settings.organization.appearance')"
+        data-testid="colour-scheme"
+      >
+        @for (s of schemes; track s.name) {
+          <mat-radio-button [value]="s.name" [attr.data-testid]="'colour-scheme-' + s.name">
+            <span class="scheme">
+              <span class="swatches" aria-hidden="true">
+                <span class="swatch" [style.background]="s.light"></span>
+                <span class="swatch" [style.background]="s.container"></span>
+                <span class="swatch dark" [style.background]="s.dark"></span>
+              </span>
+              {{ t('settings.organization.schemes.' + s.name) }}
+            </span>
+          </mat-radio-button>
+        }
+      </mat-radio-group>
+
+      @if (currentUser.isAdmin()) {
+        <div class="actions">
+          <button
+            matButton="filled"
+            type="submit"
+            data-testid="save"
+            [disabled]="form.invalid || form.pristine || saving()"
+          >
+            {{ t('settings.organization.save') }}
+          </button>
+        </div>
+      } @else {
+        <p class="hint" data-testid="read-only-hint">{{ t('settings.organization.readOnly') }}</p>
+      }
+    </form>
+  }
+</ng-container>

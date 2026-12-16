@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0124-data-transfer" author="opentenancy">
+        <comment>
+            Full export and import of an organization (requirement 155, ADR-048): queued by an administrator, run by a
+            job; the ZIP file is kept in the document storage (an export for 24 hours). Counts per table, never data.
+        </comment>
+        <createTable tableName="data_transfer">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" foreignKeyName="data_transfer_tenant_id_fkey"
+                             references="organization(id)"/>
+            </column>
+            <column name="kind" type="varchar(10)"><constraints nullable="false"/></column>
+            <column name="status" type="varchar(10)"><constraints nullable="false"/></column>
+            <column name="storage_key" type="varchar(200)"/>
+            <column name="size_bytes" type="bigint"/>
+            <column name="counts" type="jsonb" defaultValueComputed="'{}'::jsonb">
+                <constraints nullable="false"/>
+            </column>
+            <column name="problem" type="varchar(60)"/>
+            <column name="started_by" type="bigint">
+                <constraints foreignKeyName="data_transfer_started_by_fkey" references="app_user(id)"/>
+            </column>
+            <column name="finished_at" type="timestamptz"/>
+            <column name="expires_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="data_transfer" indexName="data_transfer_tenant_id_idx">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createIndex tableName="data_transfer" indexName="data_transfer_started_by_idx">
+            <column name="started_by"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE data_transfer ADD CONSTRAINT data_transfer_kind_check CHECK (kind IN ('EXPORT', 'IMPORT'));
+ALTER TABLE data_transfer ADD CONSTRAINT data_transfer_status_check
+    CHECK (status IN ('QUEUED', 'RUNNING', 'DONE', 'FAILED'));
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON data_transfer
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE data_transfer ENABLE ROW LEVEL SECURITY;
+ALTER TABLE data_transfer FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON data_transfer
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE data_transfer;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

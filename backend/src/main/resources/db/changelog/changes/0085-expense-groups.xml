@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0085-expense-groups" author="opentenancy">
+        <comment>
+            Expense groups (requirement 067, decision 226): every cost type belongs to an expense group and a tax
+            category; shipped cost types for costs that are never passed on to tenants (maintenance, modernization,
+            management, insurance, bank charges, legal and advice, travel, other) for every organization.
+        </comment>
+        <addColumn tableName="cost_type">
+            <column name="expense_group" type="varchar(20)" remarks="OPERATING, HEATING, MAINTENANCE, MODERNIZATION, MANAGEMENT, INSURANCE, FINANCING, LEGAL, OTHER"/>
+            <column name="tax_category" type="varchar(30)" remarks="Category of the tax overview (requirement 071)"/>
+        </addColumn>
+        <sql splitStatements="false"><![CDATA[
+UPDATE cost_type SET expense_group = CASE
+        WHEN code IN ('BETRKV_04_HEATING', 'BETRKV_05_HOT_WATER', 'BETRKV_06_HEATING_HOT_WATER') THEN 'HEATING'
+        WHEN code LIKE 'BETRKV\_%' OR code LIKE 'SMOKE\_DETECTOR\_%' THEN 'OPERATING'
+        -- Own types: operating costs if they are passed on by default or bills of them were passed on.
+        WHEN apportionable_by_default OR EXISTS (SELECT 1 FROM bill b
+                WHERE b.cost_type_id = cost_type.id AND b.apportionable_amount > 0) THEN 'OPERATING'
+        ELSE 'OTHER' END;
+UPDATE cost_type SET tax_category = CASE
+        WHEN code = 'BETRKV_01_PUBLIC_CHARGES' THEN 'PROPERTY_TAX'
+        WHEN code = 'BETRKV_13_INSURANCE' THEN 'INSURANCE'
+        WHEN expense_group IN ('OPERATING', 'HEATING') THEN 'OPERATING_COSTS'
+        ELSE 'OTHER' END;
+ALTER TABLE cost_type ALTER COLUMN expense_group SET NOT NULL;
+ALTER TABLE cost_type ALTER COLUMN tax_category SET NOT NULL;
+ALTER TABLE cost_type ADD CONSTRAINT cost_type_expense_group_check CHECK (expense_group IN
+    ('OPERATING', 'HEATING', 'MAINTENANCE', 'MODERNIZATION', 'MANAGEMENT', 'INSURANCE', 'FINANCING', 'LEGAL', 'OTHER'));
+ALTER TABLE cost_type ADD CONSTRAINT cost_type_tax_category_check CHECK (tax_category IN
+    ('OPERATING_COSTS', 'PROPERTY_TAX', 'MAINTENANCE', 'DEPRECIABLE', 'MANAGEMENT', 'FINANCING_COSTS', 'INSURANCE',
+     'OTHER'));
+-- Only operating and heating costs can be passed on to tenants (decision 226).
+ALTER TABLE cost_type ADD CONSTRAINT cost_type_apportionable_check
+    CHECK (NOT apportionable_by_default OR expense_group IN ('OPERATING', 'HEATING'));
+
+-- The catalogue of § 2 BetrKV (decision 35), smoke detectors (decision 7) and the expenses that are never passed
+-- on (decision 226), for one organization.
+CREATE OR REPLACE FUNCTION seed_cost_types(p_tenant_id bigint)
+    RETURNS void
+    LANGUAGE sql
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+    INSERT INTO cost_type (tenant_id, code, name, apportionable_by_default, default_allocation_key, sort_order,
+                           expense_group, tax_category, created_at, updated_at)
+    SELECT p_tenant_id, c.code, c.name, c.apportionable, c.allocation_key, c.sort_order, c.expense_group,
+           c.tax_category, now(), now()
+    FROM (VALUES
+            ('BETRKV_01_PUBLIC_CHARGES', 'Grundsteuer und öffentliche Lasten', true, 'AREA', 10, 'OPERATING', 'PROPERTY_TAX'),
+            ('BETRKV_02_WATER_SUPPLY', 'Wasserversorgung', true, 'PERSONS', 20, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_03_SEWAGE', 'Entwässerung', true, 'PERSONS', 30, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_04_HEATING', 'Heizung', true, 'DIRECT', 40, 'HEATING', 'OPERATING_COSTS'),
+            ('BETRKV_05_HOT_WATER', 'Warmwasser', true, 'DIRECT', 50, 'HEATING', 'OPERATING_COSTS'),
+            ('BETRKV_06_HEATING_HOT_WATER', 'Verbundene Heizungs- und Warmwasseranlagen', true, 'DIRECT', 60, 'HEATING', 'OPERATING_COSTS'),
+            ('BETRKV_07_ELEVATOR', 'Aufzug', true, 'AREA', 70, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_08_STREET_CLEANING_WASTE', 'Straßenreinigung und Müllbeseitigung', true, 'PERSONS', 80, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_09_BUILDING_CLEANING', 'Gebäudereinigung und Ungezieferbekämpfung', true, 'AREA', 90, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_10_GARDEN', 'Gartenpflege', true, 'AREA', 100, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_11_LIGHTING', 'Beleuchtung', true, 'AREA', 110, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_12_CHIMNEY', 'Schornsteinreinigung', true, 'UNITS', 120, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_13_INSURANCE', 'Sach- und Haftpflichtversicherung', true, 'AREA', 130, 'OPERATING', 'INSURANCE'),
+            ('BETRKV_14_CARETAKER', 'Hauswart', true, 'AREA', 140, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_15_ANTENNA_BROADBAND', 'Gemeinschaftsantenne und Breitbandnetz', true, 'UNITS', 150, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_16_LAUNDRY', 'Einrichtungen für die Wäschepflege', true, 'PERSONS', 160, 'OPERATING', 'OPERATING_COSTS'),
+            ('BETRKV_17_OTHER', 'Sonstige Betriebskosten', true, 'AREA', 170, 'OPERATING', 'OPERATING_COSTS'),
+            ('SMOKE_DETECTOR_MAINTENANCE', 'Rauchwarnmelder: Wartung', true, 'UNITS', 175, 'OPERATING', 'OPERATING_COSTS'),
+            ('SMOKE_DETECTOR_RENTAL', 'Rauchwarnmelder: Miete', false, 'UNITS', 176, 'OPERATING', 'OPERATING_COSTS'),
+            ('MAINTENANCE', 'Instandhaltung und Reparaturen', false, 'DIRECT', 200, 'MAINTENANCE', 'MAINTENANCE'),
+            ('MODERNIZATION', 'Modernisierung (Herstellungsaufwand)', false, 'DIRECT', 210, 'MODERNIZATION', 'DEPRECIABLE'),
+            ('MANAGEMENT_FEE', 'Verwaltungskosten', false, 'DIRECT', 220, 'MANAGEMENT', 'MANAGEMENT'),
+            ('INSURANCE_NOT_APPORTIONABLE', 'Versicherungen (nicht umlagefähig)', false, 'DIRECT', 230, 'INSURANCE', 'INSURANCE'),
+            ('BANK_CHARGES', 'Kontoführung und Bankgebühren', false, 'DIRECT', 240, 'FINANCING', 'FINANCING_COSTS'),
+            ('LEGAL_ADVICE', 'Rechts- und Beratungskosten', false, 'DIRECT', 250, 'LEGAL', 'OTHER'),
+            ('TRAVEL', 'Fahrtkosten', false, 'DIRECT', 260, 'OTHER', 'OTHER'),
+            ('OTHER_EXPENSES', 'Sonstige Ausgaben', false, 'DIRECT', 270, 'OTHER', 'OTHER'))
+         AS c (code, name, apportionable, allocation_key, sort_order, expense_group, tax_category)
+    ON CONFLICT (tenant_id, code) DO NOTHING
+$$;
+SELECT seed_cost_types(id) FROM organization;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM cost_type c WHERE c.code IN ('MAINTENANCE', 'MODERNIZATION', 'MANAGEMENT_FEE',
+    'INSURANCE_NOT_APPORTIONABLE', 'BANK_CHARGES', 'LEGAL_ADVICE', 'TRAVEL', 'OTHER_EXPENSES')
+    AND NOT EXISTS (SELECT 1 FROM bill b WHERE b.cost_type_id = c.id);
+ALTER TABLE cost_type DROP CONSTRAINT cost_type_apportionable_check;
+ALTER TABLE cost_type DROP COLUMN expense_group, DROP COLUMN tax_category;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

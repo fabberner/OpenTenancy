@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0121-dev-seed-notifications" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirements 143–145 (local development only): the portal user tenant.a (Jonas Schulz) has
+            an unread reply to his damage report T-000001 and a new document in his bell; the reply matches the
+            comment of changeset 0050. Marked as emailed, so the jobs send nothing for them.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO notification (tenant_id, portal_account_id, kind, record_table, record_id, emailed_at)
+SELECT t.tenant_id, pa.id, 'PORTAL_REPLY', 'ticket', t.id, now()
+FROM ticket t
+JOIN organization o ON o.id = t.tenant_id
+JOIN portal_account pa ON pa.tenant_id = t.tenant_id AND pa.subject = '88888888-8888-4888-8888-888888888888'
+WHERE o.name = 'Demo Property Management A' AND t.number = 1;
+INSERT INTO notification (tenant_id, portal_account_id, kind, record_table, record_id, emailed_at)
+SELECT pa.tenant_id, pa.id, 'PORTAL_DOCUMENT', 'document', 0, now()
+FROM portal_account pa
+WHERE pa.subject = '88888888-8888-4888-8888-888888888888';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM notification WHERE portal_account_id IN
+    (SELECT id FROM portal_account WHERE subject = '88888888-8888-4888-8888-888888888888');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

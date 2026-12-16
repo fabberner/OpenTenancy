@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0180-dev-seed-phase-42" author="opentenancy" context="dev">
+        <comment>
+            Demo data promised by earlier requirements (requirement 225, gap L84; local development only, all persons
+            and companies fictitious): bills of the previous year for the Austrian and Swiss demo properties
+            (phase 12), an open annual reading request for Wohnanlage Lindenhof (phase 10), "Wohnung 1" of Altbau
+            Gartenstraße as subsidized housing whose tenant gets a valid WBS (phase 8, decision 651; the WBS itself is
+            a document, added by DemoPictures) and English as the language of organization B (requirement 057). The
+            portal requests, their photos and the processes are added at start-up (DemoRequests, DemoProcesses),
+            because the application computes their data.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO contact (tenant_id, kind, company_name)
+SELECT o.id, 'COMPANY', v.company
+FROM (VALUES ('Magistrat der Stadt Wien – Abgaben'), ('Donau Gebäudeversicherung AG'),
+             ('Limmat Versicherungen AG'), ('Hauswartung Seefeld GmbH')) AS v (company)
+JOIN organization o ON o.name = 'Demo Property Management A';
+INSERT INTO bill (tenant_id, property_id, vendor_contact_id, cost_type_id, invoice_number, invoice_date,
+                  service_period_from, service_period_to, gross_amount, apportionable_amount, description)
+SELECT p.tenant_id, p.id, c.id, t.id, b.invoice_number || '-' || y.year, make_date(y.year, b.month, 15),
+       make_date(y.year, 1, 1), make_date(y.year, 12, 31), b.gross, b.gross, b.description || ' ' || y.year
+FROM (VALUES
+        ('Wohnhaus Mariahilf', 'Magistrat der Stadt Wien – Abgaben', 'BETRKV_01_PUBLIC_CHARGES', 'GST', 2,
+         1240.00, 'Grundsteuer'),
+        ('Wohnhaus Mariahilf', 'Donau Gebäudeversicherung AG', 'BETRKV_13_INSURANCE', 'DGV', 1, 2180.00,
+         'Gebäudeversicherung'),
+        ('Wohnung Seefeld', 'Limmat Versicherungen AG', 'BETRKV_13_INSURANCE', 'LV', 1, 860.00,
+         'Gebäudeversicherung'),
+        ('Wohnung Seefeld', 'Hauswartung Seefeld GmbH', 'BETRKV_14_CARETAKER', 'HW', 12, 1320.00, 'Hauswartung'))
+     AS b (property, vendor, cost_type, invoice_number, month, gross, description)
+CROSS JOIN (SELECT extract(year FROM CURRENT_DATE)::int - 1 AS year) y
+JOIN property p ON p.name = b.property
+JOIN contact c ON c.company_name = b.vendor AND c.tenant_id = p.tenant_id
+JOIN cost_type t ON t.code = b.cost_type AND t.tenant_id = p.tenant_id;
+
+INSERT INTO reading_request (tenant_id, property_id, reading_date, deadline, reason)
+SELECT p.tenant_id, p.id, (date_trunc('month', CURRENT_DATE) - INTERVAL '1 day')::date, CURRENT_DATE + 14, 'REGULAR'
+FROM property p WHERE p.name = 'Wohnanlage Lindenhof';
+
+UPDATE unit SET subsidized_housing = true, subsidy_binding_until = DATE '2039-12-31'
+WHERE name = 'Wohnung 1' AND building_id IN (SELECT b.id FROM building b JOIN property p ON p.id = b.property_id
+                                             WHERE p.name = 'Altbau Gartenstraße');
+
+UPDATE organization SET language = 'en' WHERE name = 'Demo Landlord B';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+UPDATE organization SET language = 'de' WHERE name = 'Demo Landlord B';
+UPDATE unit SET subsidized_housing = false, subsidy_binding_until = NULL
+WHERE name = 'Wohnung 1' AND building_id IN (SELECT b.id FROM building b JOIN property p ON p.id = b.property_id
+                                             WHERE p.name = 'Altbau Gartenstraße');
+DELETE FROM reading_request WHERE property_id IN (SELECT id FROM property WHERE name = 'Wohnanlage Lindenhof')
+                              AND reason = 'REGULAR' AND status = 'OPEN';
+DELETE FROM bill WHERE vendor_contact_id IN (SELECT id FROM contact WHERE company_name IN
+    ('Magistrat der Stadt Wien – Abgaben', 'Donau Gebäudeversicherung AG', 'Limmat Versicherungen AG',
+     'Hauswartung Seefeld GmbH'));
+DELETE FROM contact WHERE company_name IN ('Magistrat der Stadt Wien – Abgaben', 'Donau Gebäudeversicherung AG',
+                                           'Limmat Versicherungen AG', 'Hauswartung Seefeld GmbH');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

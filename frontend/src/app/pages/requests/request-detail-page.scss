@@ -1,0 +1,66 @@
+.request-text {
+  white-space: pre-wrap;
+}
+
+// Requirement 151: the message of an other request stands out from the facts around it.
+.request-message {
+  margin: 0;
+  padding: var(--ot-space-4) 20px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container);
+  font: var(--mat-sys-body-large);
+  white-space: pre-wrap;
+}
+
+.follow-ups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ot-space-2);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--ot-space-2);
+    flex-wrap: wrap;
+  }
+
+  li.done a {
+    text-decoration: line-through;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .hint {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+}
+
+.attachments {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.full {
+  width: 100%;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-4);
+  align-items: center;
+}
+
+.decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-2);
+}
+
+// Requirement 220: "Add subletting surcharge" below the data of an approved sublease.
+.surcharge {
+  margin-block: var(--ot-space-2);
+}

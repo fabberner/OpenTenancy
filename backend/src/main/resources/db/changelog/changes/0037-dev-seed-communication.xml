@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0037-dev-seed-communication" author="opentenancy" context="dev">
+        <comment>
+            Demo data for letters (local development only): sender settings of the demo organizations and one letter
+            written by post. The shipped templates are created when an organization first opens its templates.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+UPDATE organization SET sender_name = 'Demo Hausverwaltung A', reply_to_email = 'service@hausverwaltung-a.example'
+WHERE name = 'Demo Property Management A';
+INSERT INTO letter (tenant_id, lease_id, subject, body, channel)
+SELECT l.tenant_id, l.id, 'Terminankündigung für WE 01',
+       'Sehr geehrte Damen und Herren,' || chr(10) || chr(10)
+           || 'am kommenden Dienstag werden die Rauchwarnmelder in Ihrer Wohnung gewartet.' || chr(10) || chr(10)
+           || 'Mit freundlichen Grüßen' || chr(10) || chr(10) || 'Demo Hausverwaltung A',
+       'POST'
+FROM lease l WHERE l.reference = 'M-000001';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM letter;
+UPDATE organization SET sender_name = NULL, reply_to_email = NULL;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

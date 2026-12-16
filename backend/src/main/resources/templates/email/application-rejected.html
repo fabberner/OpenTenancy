@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>[[${text.subject}]]: [[${listing}]]</title>
+</head>
+<body>
+  <p th:text="${text.greeting}">Guten Tag,</p>
+  <p th:text="${text.rejection}">vielen Dank für Ihr Interesse an der Wohnung. Wir haben uns für einen anderen Bewerber entschieden.</p>
+  <p th:text="${text.deletion}">Ihre Angaben löschen wir spätestens sechs Monate nach der Vermietung.</p>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+</body>
+</html>

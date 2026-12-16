@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0160-dev-seed-readings" author="opentenancy" context="dev">
+        <comment>
+            Move-out readings for the demo data (requirement 213, decision 604): a reading more than 7 days away from
+            a move-out is an error of the utility statement. The ended leases of Wohnanlage Lindenhof get a reading
+            of every meter of their unit on the move-out day, where the meter has readings before and after it and
+            none within 7 days; the value is interpolated by days, so the consumption stays as before. Local
+            development only (Liquibase context "dev").
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO meter_reading (tenant_id, meter_id, reading_date, value, reason)
+SELECT m.tenant_id, m.id, l.move_out_date,
+       round(before.value + (after.value - before.value) * (l.move_out_date - before.reading_date)
+           / (after.reading_date - before.reading_date), 3),
+       'MOVE_OUT'
+FROM lease l
+JOIN property p ON p.id = l.property_id AND p.name = 'Wohnanlage Lindenhof'
+JOIN lease_unit lu ON lu.lease_id = l.id
+JOIN meter m ON m.unit_id = lu.unit_id
+CROSS JOIN LATERAL (SELECT r.reading_date, r.value FROM meter_reading r
+                    WHERE r.meter_id = m.id AND r.reading_date < l.move_out_date
+                    ORDER BY r.reading_date DESC LIMIT 1) before
+CROSS JOIN LATERAL (SELECT r.reading_date, r.value FROM meter_reading r
+                    WHERE r.meter_id = m.id AND r.reading_date > l.move_out_date
+                    ORDER BY r.reading_date LIMIT 1) after
+WHERE l.move_out_date IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM meter_reading r
+                  WHERE r.meter_id = m.id AND abs(r.reading_date - l.move_out_date) <= 7);
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM meter_reading r USING meter m, unit u, building b, property p
+WHERE m.id = r.meter_id AND u.id = m.unit_id AND b.id = u.building_id AND p.id = b.property_id
+  AND p.name = 'Wohnanlage Lindenhof' AND r.reason = 'MOVE_OUT';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

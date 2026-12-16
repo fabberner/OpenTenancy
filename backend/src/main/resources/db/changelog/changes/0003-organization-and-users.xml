@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0003-organization-and-users" author="opentenancy">
+        <comment>
+            Organization (tenant), application users (linked to Keycloak via subject) and roles, with RLS.
+        </comment>
+        <createTable tableName="organization">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="organization_pkey"/>
+            </column>
+            <column name="name" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createTable tableName="app_user">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="app_user_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Keycloak user ID ("sub" claim). A user belongs to exactly one organization. -->
+            <column name="subject" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="app_user" columnNames="subject" constraintName="app_user_subject_key"/>
+        <addUniqueConstraint tableName="app_user"
+                             columnNames="id, tenant_id"
+                             constraintName="app_user_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="app_user"
+                                 baseColumnNames="tenant_id"
+                                 constraintName="app_user_tenant_id_fkey"
+                                 referencedTableName="organization"
+                                 referencedColumnNames="id"/>
+        <createTable tableName="user_role">
+            <column name="user_id" type="bigint">
+                <constraints primaryKey="true" primaryKeyName="user_role_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="role" type="varchar(20)">
+                <constraints primaryKey="true" primaryKeyName="user_role_pkey"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE user_role ADD CONSTRAINT user_role_role_check CHECK (role IN ('ADMIN', 'MANAGER', 'ACCOUNTANT', 'READONLY'));
+        ]]></sql>
+        <!-- The role belongs to the same organization as the user. -->
+        <addForeignKeyConstraint baseTableName="user_role"
+                                 baseColumnNames="user_id, tenant_id"
+                                 constraintName="user_role_user_id_tenant_id_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="app_user_tenant_idx" tableName="app_user">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createIndex indexName="user_role_tenant_idx" tableName="user_role">
+            <column name="tenant_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+-- Row-level security (ADR-002). FORCE also applies the policies to the table owner.
+ALTER TABLE organization ENABLE ROW LEVEL SECURITY;
+ALTER TABLE organization FORCE ROW LEVEL SECURITY;
+ALTER TABLE app_user ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app_user FORCE ROW LEVEL SECURITY;
+ALTER TABLE user_role ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_role FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON organization
+    USING (id = current_tenant_id())
+    WITH CHECK (id = current_tenant_id());
+CREATE POLICY tenant_isolation ON app_user
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation ON user_role
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+-- Login: the tenant is not known yet when a token arrives. The owner (migration role) may read
+-- all users; the application only gets this narrow lookup through a SECURITY DEFINER function.
+CREATE POLICY login_lookup ON app_user FOR SELECT TO CURRENT_USER USING (true);
+CREATE FUNCTION resolve_app_user(p_subject varchar)
+    RETURNS TABLE (user_id bigint, tenant_id bigint)
+    LANGUAGE sql
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+    SELECT u.id, u.tenant_id FROM app_user u WHERE u.subject = p_subject
+$$;
+REVOKE ALL ON FUNCTION resolve_app_user(varchar) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION resolve_app_user(varchar) TO app_rw;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP FUNCTION resolve_app_user(varchar);
+DROP TABLE user_role;
+DROP TABLE app_user;
+DROP TABLE organization;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

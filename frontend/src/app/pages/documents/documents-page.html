@@ -1,0 +1,305 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <ot-page-header>
+    <div class="ot-title">
+      <h1>{{ t('documents.title') }}</h1>
+      <ot-help-link chapter="documents" anchor="list" />
+    </div>
+  </ot-page-header>
+  @if (inboxAvailable()) {
+    <mat-tab-group
+      mat-stretch-tabs="false"
+      class="tabs ot-segment-tabs"
+      [selectedIndex]="tabs.index()"
+      (selectedIndexChange)="tabs.select($event)"
+    >
+      <mat-tab>
+        <ng-template mat-tab-label
+          ><mat-icon class="ot-tab-icon">folder</mat-icon>{{ t('documents.tabs.all') }}</ng-template
+        >
+        <ng-container *ngTemplateOutlet="all" />
+      </mat-tab>
+      <mat-tab>
+        <ng-template mat-tab-label
+          ><mat-icon class="ot-tab-icon">document_scanner</mat-icon
+          ><span data-testid="documents-tab-inbox">{{
+            badge.documentInbox()
+              ? t('documents.tabs.inboxCount', { count: badge.documentInbox() })
+              : t('documents.tabs.inbox')
+          }}</span></ng-template
+        >
+        <ng-template matTabContent>
+          @defer {
+            <ot-document-inbox />
+          }
+        </ng-template>
+      </mat-tab>
+    </mat-tab-group>
+  } @else {
+    <ng-container *ngTemplateOutlet="all" />
+  }
+
+  <ng-template #all>
+    <p class="hint">{{ t('documents.list.hint') }}</p>
+
+    <ot-list-toolbar
+      [list]="list"
+      [searchLabel]="t('documents.list.search')"
+      searchTestId="document-search"
+    >
+      <ot-filter-chip
+        [list]="list"
+        name="category"
+        [label]="t('documents.fields.category')"
+        [options]="categoryOptions()"
+        testId="document-category-filter"
+      />
+      <ot-filter-chip
+        [list]="list"
+        name="propertyId"
+        [label]="t('documents.list.property')"
+        [options]="properties.options()"
+        testId="document-property-filter"
+      />
+      <ot-period-chip
+        [list]="list"
+        [label]="t('documents.list.uploaded')"
+        testId="document-period"
+      />
+    </ot-list-toolbar>
+
+    <!-- Requirement 169: send documents to Paperless-ngx. -->
+    @if (canSendToPaperless()) {
+      <ot-paperless-export-progress />
+      <div class="selection-actions">
+        <button
+          matButton="outlined"
+          type="button"
+          data-testid="documents-send-to-paperless"
+          [disabled]="selected().size === 0"
+          disabledInteractive
+          [matTooltip]="selected().size === 0 ? t('documents.selectFirst') : ''"
+          (click)="sendToPaperless()"
+        >
+          <mat-icon>send</mat-icon>
+          {{ t('paperless.export.sendSelected', { count: selected().size }) }}
+        </button>
+      </div>
+    }
+
+    @if (list.isLoading()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+
+    @if (list.error()) {
+      <ot-notice tone="error" role="alert">{{ t('common.errors.loadFailed') }}</ot-notice>
+    } @else {
+      <!-- Only the table scrolls sideways when it is wider than the page, not the search and the filters. -->
+      <div class="ot-scroll-x">
+        <table
+          mat-table
+          otPhoneCards="fileName"
+          [phoneHidden]="['category', 'size']"
+          matSort
+          [matSortActive]="list.sortActive()"
+          [matSortDirection]="list.sortDirection()"
+          class="table"
+          [dataSource]="list.items()"
+          (matSortChange)="list.onSort($event)"
+          data-testid="document-table"
+        >
+          <ng-container matColumnDef="select">
+            <th mat-header-cell *matHeaderCellDef>
+              <mat-checkbox
+                data-testid="documents-select-all"
+                [checked]="allSelected()"
+                [indeterminate]="selected().size > 0 && !allSelected()"
+                [aria-label]="t('paperless.export.selectAll')"
+                (change)="toggleAll($event.checked)"
+              />
+            </th>
+            <td mat-cell *matCellDef="let item">
+              <mat-checkbox
+                [attr.data-testid]="'documents-select-' + item.document.id"
+                [checked]="selected().has(item.document.id)"
+                [aria-label]="t('paperless.export.select', { name: item.document.fileName })"
+                (change)="toggle(item.document.id, $event.checked)"
+              />
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="fileName">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>
+              {{ t('documents.fields.fileName') }}
+            </th>
+            <td mat-cell *matCellDef="let item">
+              <button
+                matButton
+                type="button"
+                class="file"
+                [attr.data-testid]="'document-open-' + item.document.id"
+                (click)="open(item)"
+              >
+                <mat-icon>description</mat-icon>
+                {{ item.document.fileName }}
+              </button>
+              <!-- Requirement 182: detected XRechnung or ZUGFeRD invoice. -->
+              @if (item.document.eInvoice) {
+                <span
+                  class="e-invoice"
+                  [attr.data-testid]="'document-e-invoice-' + item.document.id"
+                  >{{ t('documents.eInvoice') }}</span
+                >
+              }
+              @if (item.document.description) {
+                <div class="description">{{ item.document.description }}</div>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="category">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>
+              {{ t('documents.fields.category') }}
+            </th>
+            <td mat-cell *matCellDef="let item">
+              {{ t('documents.categories.' + item.document.category) }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="subject">
+            <th mat-header-cell *matHeaderCellDef>{{ t('documents.list.belongsTo') }}</th>
+            <td mat-cell *matCellDef="let item">
+              @let s = subject(item);
+              <a
+                [routerLink]="s.link"
+                [queryParams]="s.kind === 'ticket' ? {} : { tab: 'documents' }"
+                [attr.data-testid]="'document-subject-' + item.document.id"
+              >
+                {{ t('documents.list.subjects.' + s.kind, { name: s.name }) }}
+              </a>
+              @if (s.kind === 'lease' || s.kind === 'ticket') {
+                <div class="description">{{ item.propertyName }}</div>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="createdAt">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>
+              {{ t('documents.fields.createdAt') }}
+            </th>
+            <td mat-cell *matCellDef="let item">
+              {{ formatInstant(item.document.createdAt, lang) }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="size">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header="sizeBytes" class="number">
+              {{ t('documents.fields.size') }}
+            </th>
+            <td mat-cell *matCellDef="let item" class="number">
+              {{ formatFileSize(item.document.sizeBytes, lang) }}
+            </td>
+          </ng-container>
+          <!-- Requirements 169, 170: what can be made of a document. -->
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let item" class="row-actions">
+              <button
+                matIconButton
+                type="button"
+                [matMenuTriggerFor]="documentMenu"
+                [matMenuTriggerData]="{ document: item.document }"
+                [attr.data-testid]="'documents-actions-' + item.document.id"
+                [attr.aria-label]="t('documents.actions.more')"
+                [matTooltip]="t('documents.actions.more')"
+              >
+                <mat-icon>more_vert</mat-icon>
+              </button>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+          <tr
+            mat-row
+            *matRowDef="let item; columns: columns()"
+            [attr.data-testid]="'document-row-' + item.document.id"
+          ></tr>
+          <tr class="mat-row" *matNoDataRow>
+            <td class="mat-cell empty" [attr.colspan]="columns().length">
+              {{ t('documents.list.empty') }}
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <mat-paginator
+        [length]="list.totalItems()"
+        [pageIndex]="list.pageIndex()"
+        [pageSize]="list.pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="list.onPage($event)"
+      />
+    }
+    <mat-menu #documentMenu="matMenu">
+      <ng-template matMenuContent let-document="document">
+        @if (currentUser.canEditMasterData() && !document.ticketId) {
+          <button
+            mat-menu-item
+            type="button"
+            [attr.data-testid]="'documents-create-ticket-' + document.id"
+            (click)="actions.createTicket(document)"
+          >
+            <mat-icon>build</mat-icon>{{ t('documents.actions.createTicket') }}
+          </button>
+        }
+        @if (currentUser.canEditMasterData() && document.category !== 'PICTURE') {
+          <button
+            mat-menu-item
+            type="button"
+            [attr.data-testid]="'documents-record-termination-' + document.id"
+            (click)="recordTermination(document)"
+          >
+            <mat-icon>event_busy</mat-icon>{{ t('documents.actions.recordTermination') }}
+          </button>
+        }
+        @if (currentUser.canEditAccounting() && document.category !== 'PICTURE') {
+          @if (document.bill; as bill) {
+            <a
+              mat-menu-item
+              routerLink="/accounting/bills"
+              [queryParams]="{ bill: bill.id }"
+              [attr.data-testid]="'documents-bill-' + document.id"
+            >
+              <mat-icon>receipt_long</mat-icon
+              >{{
+                bill.invoiceNumber
+                  ? t('documents.actions.belongsToBill', {
+                      number: bill.invoiceNumber,
+                      date: formatDate(bill.invoiceDate, lang),
+                    })
+                  : t('documents.actions.belongsToBillUndated', {
+                      date: formatDate(bill.invoiceDate, lang),
+                    })
+              }}
+            </a>
+          } @else {
+            <button
+              mat-menu-item
+              type="button"
+              [attr.data-testid]="'documents-record-bill-' + document.id"
+              (click)="recordBill(document)"
+            >
+              <mat-icon>receipt_long</mat-icon>{{ t('documents.actions.recordBill') }}
+            </button>
+          }
+        }
+        @if (
+          canSendToPaperless() && !document.paperlessDocumentId && document.category !== 'PICTURE'
+        ) {
+          <button
+            mat-menu-item
+            type="button"
+            [attr.data-testid]="'documents-to-paperless-' + document.id"
+            (click)="actions.sendToPaperless([document.id])"
+          >
+            <mat-icon>send</mat-icon>{{ t('paperless.export.sendOne') }}
+          </button>
+        }
+      </ng-template>
+    </mat-menu>
+  </ng-template>
+</ng-container>

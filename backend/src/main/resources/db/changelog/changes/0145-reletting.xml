@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0145-reletting" author="opentenancy">
+        <comment>
+            Re-letting (requirement 180, decisions 500–506, ADR-054): listings of vacant or terminated units with the
+            mandatory energy details (§ 87 GEG), a public listing page by secret link, applicants with their personal
+            link, the self-disclosure in stages, uploaded proofs (kept outside the documents until the selection),
+            viewing slots as appointments and the deletion date of applicant data. Public links are stored as
+            SHA-256 hashes (the listing link also encrypted with the
+            secret key of the installation, so staff can copy it again) and resolved to their organization by SECURITY DEFINER functions.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE listing (
+    id                   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id            bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    unit_id              bigint         NOT NULL,
+    status               varchar(10)    NOT NULL DEFAULT 'DRAFT'
+                         CHECK (status IN ('DRAFT', 'PUBLISHED', 'LET', 'WITHDRAWN')),
+    public_token_hash    char(64),
+    public_token_secret  varchar(300),
+    title                varchar(200)   NOT NULL,
+    available_from       date           NOT NULL,
+    base_rent            numeric(12, 2) NOT NULL CHECK (base_rent >= 0),
+    utility_prepayment   numeric(12, 2) CHECK (utility_prepayment >= 0),
+    heating_prepayment   numeric(12, 2) CHECK (heating_prepayment >= 0),
+    deposit              numeric(12, 2) CHECK (deposit >= 0),
+    description          varchar(4000),
+    features             jsonb          NOT NULL DEFAULT '[]',
+    picture_ids          bigint[]       NOT NULL DEFAULT '{}',
+    viewing_note         varchar(1000),
+    energy_kind          varchar(12)    CHECK (energy_kind IN ('DEMAND', 'CONSUMPTION')),
+    energy_value         numeric(7, 1)  CHECK (energy_value >= 0),
+    energy_source        varchar(100),
+    energy_year          integer        CHECK (energy_year BETWEEN 1600 AND 2200),
+    energy_class         varchar(4)     CHECK (energy_class IN ('A+', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H')),
+    lease_id             bigint,
+    let_at               timestamptz,
+    withdrawn_at         timestamptz,
+    created_at           timestamptz    NOT NULL,
+    created_by           bigint         REFERENCES app_user (id),
+    updated_at           timestamptz    NOT NULL,
+    updated_by           bigint         REFERENCES app_user (id),
+    version              integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT listing_public_token_hash_key UNIQUE (public_token_hash),
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE SET NULL (lease_id)
+);
+CREATE INDEX listing_tenant_id_idx ON listing (tenant_id);
+CREATE INDEX listing_unit_id_idx ON listing (unit_id);
+
+CREATE TABLE listing_viewing (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id       bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    listing_id      bigint        NOT NULL,
+    appointment_id  bigint        NOT NULL,
+    capacity        integer       NOT NULL CHECK (capacity BETWEEN 1 AND 50),
+    created_at      timestamptz   NOT NULL,
+    created_by      bigint        REFERENCES app_user (id),
+    updated_at      timestamptz   NOT NULL,
+    updated_by      bigint        REFERENCES app_user (id),
+    version         integer       NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (listing_id, tenant_id) REFERENCES listing (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (appointment_id, tenant_id) REFERENCES appointment (id, tenant_id) ON DELETE CASCADE
+);
+CREATE INDEX listing_viewing_tenant_id_idx ON listing_viewing (tenant_id);
+CREATE INDEX listing_viewing_listing_id_idx ON listing_viewing (listing_id);
+
+CREATE TABLE applicant (
+    id                      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id               bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    listing_id              bigint         NOT NULL,
+    token_hash              char(64)       NOT NULL,
+    token_secret            varchar(300),
+    status                  varchar(12)    NOT NULL DEFAULT 'NEW'
+                            CHECK (status IN ('NEW', 'INVITED', 'VIEWED', 'DISCLOSED', 'SHORTLISTED', 'SELECTED',
+                                              'REJECTED', 'WITHDRAWN')),
+    first_name              varchar(100)   NOT NULL,
+    last_name               varchar(100)   NOT NULL,
+    email                   varchar(254)   NOT NULL,
+    phone                   varchar(40),
+    message                 varchar(2000),
+    preferred_time          varchar(200),
+    consent_at              timestamptz,
+    by_staff                boolean        NOT NULL DEFAULT false,
+    viewing_id              bigint,
+    disclosure_requested_at timestamptz,
+    adults                  integer        CHECK (adults BETWEEN 1 AND 20),
+    children                integer        CHECK (children BETWEEN 0 AND 20),
+    net_income              numeric(12, 2) CHECK (net_income >= 0),
+    employment              varchar(15)    CHECK (employment IN ('EMPLOYED', 'SELF_EMPLOYED', 'CIVIL_SERVANT',
+                                                                 'STUDENT', 'RETIRED', 'OTHER')),
+    pets                    varchar(10)    CHECK (pets IN ('NONE', 'SMALL', 'DOG', 'CAT', 'OTHER')),
+    wbs                     boolean,
+    wbs_valid_until         date,
+    disclosed_at            timestamptz,
+    documents_requested_at  timestamptz,
+    notes                   varchar(2000),
+    contact_id              bigint,
+    withdrawn_at            timestamptz,
+    delete_after            date,
+    created_at              timestamptz    NOT NULL,
+    created_by              bigint         REFERENCES app_user (id),
+    updated_at              timestamptz    NOT NULL,
+    updated_by              bigint         REFERENCES app_user (id),
+    version                 integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT applicant_token_hash_key UNIQUE (token_hash),
+    FOREIGN KEY (listing_id, tenant_id) REFERENCES listing (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (viewing_id, tenant_id) REFERENCES listing_viewing (id, tenant_id) ON DELETE SET NULL (viewing_id),
+    FOREIGN KEY (contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE SET NULL (contact_id)
+);
+CREATE INDEX applicant_tenant_id_idx ON applicant (tenant_id);
+CREATE INDEX applicant_listing_id_idx ON applicant (listing_id);
+CREATE UNIQUE INDEX applicant_listing_email_idx ON applicant (listing_id, lower(email));
+
+CREATE TABLE applicant_document (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id     bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    applicant_id  bigint         NOT NULL,
+    kind          varchar(10)    NOT NULL CHECK (kind IN ('INCOME', 'CREDIT', 'LANDLORD', 'OTHER')),
+    file_name     varchar(255)   NOT NULL,
+    mime_type     varchar(100)   NOT NULL,
+    size_bytes    bigint         NOT NULL,
+    storage_key   varchar(300)   NOT NULL,
+    created_at    timestamptz    NOT NULL,
+    created_by    bigint         REFERENCES app_user (id),
+    updated_at    timestamptz    NOT NULL,
+    updated_by    bigint         REFERENCES app_user (id),
+    version       integer        NOT NULL DEFAULT 0,
+    FOREIGN KEY (applicant_id, tenant_id) REFERENCES applicant (id, tenant_id) ON DELETE CASCADE
+);
+CREATE INDEX applicant_document_tenant_id_idx ON applicant_document (tenant_id);
+CREATE INDEX applicant_document_applicant_id_idx ON applicant_document (applicant_id);
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['listing', 'listing_viewing', 'applicant', 'applicant_document'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I
+            FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id())
+            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+
+-- ADR-054: a public link reaches only its listing or its own application.
+CREATE FUNCTION find_listing_by_token(p_token_hash char(64))
+    RETURNS TABLE (listing_id bigint, tenant_id bigint)
+    LANGUAGE sql
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+    SELECT l.id, l.tenant_id FROM listing l WHERE l.public_token_hash = p_token_hash
+$$;
+REVOKE ALL ON FUNCTION find_listing_by_token(char) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION find_listing_by_token(char) TO app_rw;
+
+CREATE FUNCTION find_applicant_by_token(p_token_hash char(64))
+    RETURNS TABLE (applicant_id bigint, tenant_id bigint)
+    LANGUAGE sql
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+    SELECT a.id, a.tenant_id FROM applicant a WHERE a.token_hash = p_token_hash
+$$;
+REVOKE ALL ON FUNCTION find_applicant_by_token(char) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION find_applicant_by_token(char) TO app_rw;
+
+-- Decision 505: deleted applicant data must not stay in the change history; links are secrets.
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES
+    ('listing', 'public_token_hash', 'EXCLUDE'),
+    ('listing', 'public_token_secret', 'EXCLUDE'),
+    ('applicant', 'token_hash', 'EXCLUDE'),
+    ('applicant', 'token_secret', 'EXCLUDE'),
+    ('applicant', 'first_name', 'EXCLUDE'),
+    ('applicant', 'last_name', 'EXCLUDE'),
+    ('applicant', 'email', 'EXCLUDE'),
+    ('applicant', 'phone', 'EXCLUDE'),
+    ('applicant', 'message', 'EXCLUDE'),
+    ('applicant', 'preferred_time', 'EXCLUDE'),
+    ('applicant', 'adults', 'EXCLUDE'),
+    ('applicant', 'children', 'EXCLUDE'),
+    ('applicant', 'net_income', 'EXCLUDE'),
+    ('applicant', 'employment', 'EXCLUDE'),
+    ('applicant', 'pets', 'EXCLUDE'),
+    ('applicant', 'wbs', 'EXCLUDE'),
+    ('applicant', 'wbs_valid_until', 'EXCLUDE'),
+    ('applicant', 'notes', 'EXCLUDE'),
+    ('applicant_document', 'file_name', 'EXCLUDE'),
+    ('applicant_document', 'storage_key', 'EXCLUDE');
+
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM outgoing_email WHERE source = 'APPLICATION';
+DELETE FROM audit_column_rule WHERE table_name IN ('listing', 'applicant', 'applicant_document');
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR'));
+DROP FUNCTION find_applicant_by_token(char);
+DROP FUNCTION find_listing_by_token(char);
+DROP TABLE applicant_document;
+DROP TABLE applicant;
+DROP TABLE listing_viewing;
+DROP TABLE listing;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

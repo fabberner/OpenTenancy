@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0097-statement-checks" author="opentenancy">
+        <comment>
+            Plausibility checks of utility statements (requirement 076, decision 245): thresholds and switches per
+            organization (without a row the defaults apply) and warnings marked as checked with a note.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE statement_check_settings (
+    id                     bigint        GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id              bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    cost_change_percent    numeric(5, 1) NOT NULL DEFAULT 25 CHECK (cost_change_percent > 0),
+    lease_change_percent   numeric(5, 1) NOT NULL DEFAULT 30 CHECK (lease_change_percent > 0),
+    coverage_low_percent   numeric(5, 1) NOT NULL DEFAULT 70 CHECK (coverage_low_percent > 0),
+    coverage_high_percent  numeric(5, 1) NOT NULL DEFAULT 130 CHECK (coverage_high_percent > 100),
+    consumption_high       numeric(4, 2) NOT NULL DEFAULT 2.0 CHECK (consumption_high > 1),
+    consumption_low        numeric(4, 2) NOT NULL DEFAULT 0.3 CHECK (consumption_low > 0 AND consumption_low < 1),
+    duplicate_days         integer       NOT NULL DEFAULT 7 CHECK (duplicate_days BETWEEN 0 AND 90),
+    mark_change_percent    numeric(5, 1) NOT NULL DEFAULT 3 CHECK (mark_change_percent > 0),
+    cost_change_enabled    boolean       NOT NULL DEFAULT true,
+    cost_missing_enabled   boolean       NOT NULL DEFAULT true,
+    duplicate_enabled      boolean       NOT NULL DEFAULT true,
+    lease_change_enabled   boolean       NOT NULL DEFAULT true,
+    coverage_enabled       boolean       NOT NULL DEFAULT true,
+    consumption_enabled    boolean       NOT NULL DEFAULT true,
+    persons_enabled        boolean       NOT NULL DEFAULT true,
+    created_at             timestamptz   NOT NULL,
+    created_by             bigint        REFERENCES app_user (id),
+    updated_at             timestamptz   NOT NULL,
+    updated_by             bigint        REFERENCES app_user (id),
+    version                integer       NOT NULL DEFAULT 0,
+    UNIQUE (tenant_id)
+);
+
+CREATE TABLE utility_statement_check_ack (
+    id              bigint        GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id       bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    run_id          bigint        NOT NULL,
+    subject         varchar(200)  NOT NULL,
+    note            varchar(1000),
+    created_at      timestamptz   NOT NULL,
+    created_by      bigint        REFERENCES app_user (id),
+    updated_at      timestamptz   NOT NULL,
+    updated_by      bigint        REFERENCES app_user (id),
+    version         integer       NOT NULL DEFAULT 0,
+    UNIQUE (run_id, subject),
+    FOREIGN KEY (run_id, tenant_id) REFERENCES utility_statement_run (id, tenant_id) ON DELETE CASCADE
+);
+CREATE INDEX utility_statement_check_ack_tenant_id_idx ON utility_statement_check_ack (tenant_id);
+
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON statement_check_settings
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON statement_check_settings
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON utility_statement_check_ack
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON utility_statement_check_ack
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+
+ALTER TABLE statement_check_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE statement_check_settings FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON statement_check_settings
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+ALTER TABLE utility_statement_check_ack ENABLE ROW LEVEL SECURITY;
+ALTER TABLE utility_statement_check_ack FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON utility_statement_check_ack
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE utility_statement_check_ack;
+DROP TABLE statement_check_settings;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

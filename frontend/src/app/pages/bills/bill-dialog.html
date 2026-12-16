@@ -1,0 +1,481 @@
+<ng-container *transloco="let t">
+  <h2 mat-dialog-title>{{ t(data.bill ? 'bills.editTitle' : 'bills.createTitle') }}</h2>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-dialog-content class="content">
+      <!-- Requirement 182: a read XRechnung or ZUGFeRD invoice with its checks. -->
+      @if (data.eInvoice; as e) {
+        <section class="e-invoice" data-testid="bill-e-invoice">
+          <p class="hint">{{ t('bills.eInvoice.hint') }}</p>
+          <p class="e-invoice-summary" data-testid="bill-e-invoice-summary">
+            <strong>{{
+              t(e.creditNote ? 'bills.eInvoice.creditNote' : 'bills.eInvoice.invoice')
+            }}</strong>
+            @if (e.seller.name) {
+              · {{ e.seller.name }}
+            }
+            @if (e.invoiceNumber) {
+              · {{ e.invoiceNumber }}
+            }
+            @if (e.grandTotal !== undefined) {
+              ·
+              {{
+                t('bills.eInvoice.totals', {
+                  net: money(e.taxBasis),
+                  vat: money(e.vatTotal),
+                  gross: money(e.grandTotal),
+                })
+              }}
+            }
+          </p>
+          @if (e.ticketReference) {
+            <p class="hint" data-testid="bill-e-invoice-ticket">
+              {{ t('bills.eInvoice.ticket', { ticket: e.ticketReference }) }}
+            </p>
+          }
+          @if (e.deliveryAddress) {
+            <p class="hint">
+              {{ t('bills.eInvoice.deliveryAddress', { address: e.deliveryAddress }) }}
+            </p>
+          }
+          @if (e.paymentTerms) {
+            <p class="hint">{{ t('bills.eInvoice.paymentTerms', { terms: e.paymentTerms }) }}</p>
+          }
+          @for (w of e.warnings; track w.code) {
+            <ot-notice tone="error" [attr.data-testid]="'bill-e-invoice-warning-' + w.code">
+              {{
+                t('bills.eInvoice.warnings.' + w.code, {
+                  fields: fieldNames(w.fields),
+                })
+              }}
+            </ot-notice>
+          }
+          @if (e.duplicateBillId) {
+            <ot-notice tone="error" data-testid="bill-e-invoice-duplicate">
+              {{ t('bills.eInvoice.duplicate') }}
+            </ot-notice>
+          }
+          @if (!e.vendorContactId && e.seller.name && !vendorCreated()) {
+            <p class="hint" data-testid="bill-e-invoice-unknown-vendor">
+              {{ t('bills.eInvoice.unknownVendor', { name: e.seller.name }) }}
+              @if (currentUser.canEditMasterData()) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  data-testid="bill-e-invoice-create-vendor"
+                  (click)="createVendor()"
+                >
+                  {{ t('bills.eInvoice.createVendor') }}
+                </button>
+              }
+            </p>
+          }
+          <details class="e-invoice-lines">
+            <summary>{{ t('bills.eInvoice.lines', { count: e.lines.length }) }}</summary>
+            <table>
+              @for (line of e.lines; track $index) {
+                <tr>
+                  <td>
+                    {{ line.name }}
+                    @if (line.labour) {
+                      <span class="labour">({{ t('bills.eInvoice.labour') }})</span>
+                    }
+                  </td>
+                  <td class="num">{{ line.quantity }} {{ line.unit }}</td>
+                  <td class="num">{{ line.vatPercent }} %</td>
+                  <td class="num">{{ money(line.netAmount) }}</td>
+                </tr>
+              }
+            </table>
+          </details>
+        </section>
+      }
+      <!-- Requirement 165: an invoice from the Paperless-ngx inbox. -->
+      @if (data.prefill; as prefill) {
+        @if (!data.eInvoice) {
+          <p class="hint" data-testid="bill-prefill-hint">{{ t('bills.prefill.hint') }}</p>
+        }
+        @if (prefill.amountNotTaken) {
+          <ot-notice tone="error" data-testid="bill-prefill-amount">
+            {{ t('bills.prefill.amountNotTaken', { amount: prefill.amountNotTaken }) }}
+          </ot-notice>
+        }
+      }
+      <div class="row">
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.property') }}</mat-label>
+          <mat-select formControlName="propertyId" data-testid="bill-property">
+            @for (p of data.properties; track p.id) {
+              <mat-option [value]="p.id" [attr.data-testid]="'bill-property-' + p.id">
+                {{ p.name }}
+              </mat-option>
+            }
+          </mat-select>
+          @if (message('propertyId'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+          @if (source('propertyId'); as source) {
+            <mat-hint>{{ t('bills.prefill.' + source) }}</mat-hint>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.scope') }}</mat-label>
+          <mat-select formControlName="scope" data-testid="bill-scope">
+            <mat-option [value]="null">{{ t('bills.wholeProperty') }}</mat-option>
+            @if (scopes.hasValue()) {
+              @for (s of scopes.value(); track s.value) {
+                <mat-option [value]="s.value">{{ s.label }}</mat-option>
+              }
+            }
+          </mat-select>
+          @if (message('scope'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <div class="row">
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.vendor') }}</mat-label>
+          <input
+            matInput
+            formControlName="vendor"
+            data-testid="bill-vendor"
+            [matAutocomplete]="vendorSuggestions"
+          />
+          <mat-autocomplete #vendorSuggestions="matAutocomplete" [displayWith]="contactName">
+            @for (c of suggestions(); track c.id) {
+              <mat-option [value]="c">{{ c.displayName }}</mat-option>
+            }
+          </mat-autocomplete>
+          @if (message('vendor'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+          @if (source('vendor'); as source) {
+            <mat-hint>{{ t('bills.prefill.' + source) }}</mat-hint>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.costType') }}</mat-label>
+          <mat-select formControlName="costTypeId" data-testid="bill-cost-type">
+            @for (g of costTypeGroups; track g.group) {
+              <mat-optgroup [label]="t('costTypes.groups.' + g.group)">
+                @for (c of g.costTypes; track c.id) {
+                  <mat-option [value]="c.id" [attr.data-testid]="'bill-cost-type-' + c.code">
+                    {{ c.name }}
+                  </mat-option>
+                }
+              </mat-optgroup>
+            }
+          </mat-select>
+          @if (message('costTypeId'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+          @if (source('costTypeId'); as source) {
+            <mat-hint>{{ t('bills.prefill.' + source) }}</mat-hint>
+          }
+        </mat-form-field>
+      </div>
+      <div class="row">
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.invoiceNumber') }}</mat-label>
+          <input matInput formControlName="invoiceNumber" data-testid="bill-invoice-number" />
+          @if (message('invoiceNumber'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+          @if (source('invoiceNumber'); as source) {
+            <mat-hint>{{ t('bills.prefill.' + source) }}</mat-hint>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.invoiceDate') }}</mat-label>
+          <input
+            [matDatepicker]="pickerInvoicedate"
+            matInput
+            formControlName="invoiceDate"
+            data-testid="bill-invoice-date"
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="pickerInvoicedate" />
+          <mat-datepicker #pickerInvoicedate />
+          @if (message('invoiceDate'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+          @if (source('invoiceDate'); as source) {
+            <mat-hint>{{ t('bills.prefill.' + source) }}</mat-hint>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.receivedDate') }}</mat-label>
+          <input [matDatepicker]="pickerReceiveddate" matInput formControlName="receivedDate" />
+          <mat-datepicker-toggle matIconSuffix [for]="pickerReceiveddate" />
+          <mat-datepicker #pickerReceiveddate />
+        </mat-form-field>
+      </div>
+      <div class="row">
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.servicePeriodFrom') }}</mat-label>
+          <input
+            [matDatepicker]="pickerServiceperiodfrom"
+            matInput
+            formControlName="servicePeriodFrom"
+            data-testid="bill-service-from"
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="pickerServiceperiodfrom" />
+          <mat-datepicker #pickerServiceperiodfrom />
+          @if (message('servicePeriodFrom'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.servicePeriodTo') }}</mat-label>
+          <input
+            [matDatepicker]="pickerServiceperiodto"
+            matInput
+            formControlName="servicePeriodTo"
+            data-testid="bill-service-to"
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="pickerServiceperiodto" />
+          <mat-datepicker #pickerServiceperiodto />
+          @if (message('servicePeriodTo'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <p class="hint">{{ t('bills.servicePeriodHint') }}</p>
+      <div class="row">
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.grossAmount') }}</mat-label>
+          <input
+            matInput
+            type="number"
+            min="0.01"
+            step="0.01"
+            formControlName="grossAmount"
+            data-testid="bill-gross"
+          />
+          <span matTextSuffix>€</span>
+          @if (message('grossAmount'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+          @if (source('grossAmount'); as source) {
+            <mat-hint>{{ t('bills.prefill.' + source) }}</mat-hint>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.apportionableAmount') }}</mat-label>
+          <input
+            matInput
+            type="number"
+            min="0"
+            step="0.01"
+            formControlName="apportionableAmount"
+            data-testid="bill-apportionable"
+          />
+          <span matTextSuffix>€</span>
+          @if (message('apportionableAmount'); as m) {
+            <mat-error data-testid="bill-apportionable-error">{{ t(m.key, m.params) }}</mat-error>
+          }
+          @if (form.controls.apportionableAmount.disabled) {
+            <mat-hint data-testid="bill-not-apportionable">{{
+              t('bills.notApportionable')
+            }}</mat-hint>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.laborCost') }}</mat-label>
+          <input
+            matInput
+            type="number"
+            min="0"
+            step="0.01"
+            formControlName="laborCost"
+            data-testid="bill-labor"
+          />
+          <span matTextSuffix>€</span>
+          <mat-hint>{{ t('bills.laborCostHint') }}</mat-hint>
+          @if (message('laborCost'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <!-- Requirement 218: custom fields of Paperless-ngx that gave no value. -->
+      @if (data.prefill?.missingFields; as missing) {
+        @if (missing.length > 0) {
+          <ot-notice tone="info" data-testid="bill-paperless-missing-fields">
+            {{
+              t('bills.paperless.missingFields.' + (missing.length === 1 ? 'one' : 'other'), {
+                fields: quotedFields(missing),
+              })
+            }}
+            <ot-help-link chapter="paperless" anchor="bills" />
+          </ot-notice>
+        }
+      }
+      @if (fuelBill()) {
+        <p class="hint">{{ t('bills.fuelHint') }}</p>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('bills.fields.fuelEnergyKwh') }}</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0"
+              step="0.001"
+              formControlName="fuelEnergyKwh"
+              data-testid="bill-fuel-energy"
+            />
+            <span matTextSuffix>kWh</span>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('bills.fields.fuelQuantity') }}</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0"
+              step="0.001"
+              formControlName="fuelQuantity"
+              data-testid="bill-fuel-quantity"
+            />
+            <mat-hint>{{ t('bills.fuelQuantityHint') }}</mat-hint>
+          </mat-form-field>
+        </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('bills.fields.co2Kg') }}</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0"
+              step="0.001"
+              formControlName="co2Kg"
+              data-testid="bill-co2-kg"
+            />
+            <span matTextSuffix>kg</span>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('bills.fields.co2Costs') }}</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0"
+              step="0.01"
+              formControlName="co2Costs"
+              data-testid="bill-co2-costs"
+            />
+            <span matTextSuffix>€</span>
+            @if (message('co2Costs'); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      }
+      <div class="row">
+        @if (!data.bill?.paymentId) {
+          <mat-form-field>
+            <mat-label>{{ t('bills.fields.paidDate') }}</mat-label>
+            <input [matDatepicker]="pickerPaiddate" matInput formControlName="paidDate" />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerPaiddate" />
+            <mat-datepicker #pickerPaiddate />
+          </mat-form-field>
+        }
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.description') }}</mat-label>
+          <input matInput formControlName="description" data-testid="bill-description" />
+        </mat-form-field>
+      </div>
+      @if (maintenanceBill()) {
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.spreadYears') }}</mat-label>
+          <mat-select formControlName="spreadYears" data-testid="bill-spread-years">
+            <mat-option [value]="null">{{ t('bills.spread.none') }}</mat-option>
+            @for (years of spreadChoices; track years) {
+              <mat-option [value]="years">{{ t('bills.spread.years', { years }) }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>{{ t('bills.spread.hint') }}</mat-hint>
+          @if (message('spreadYears'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+      }
+      @if (reserves.hasValue() && reserves.value().length > 0) {
+        <mat-form-field>
+          <mat-label>{{ t('bills.fields.reserve') }}</mat-label>
+          <mat-select formControlName="reserveId" data-testid="bill-reserve">
+            <mat-option [value]="null">{{ t('bills.noReserve') }}</mat-option>
+            @for (reserve of reserves.value(); track reserve.id) {
+              <mat-option [value]="reserve.id">{{ reserve.name }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>{{ t('bills.reserveHint') }}</mat-hint>
+          <ot-field-info
+            matSuffix
+            [text]="t('bills.reserveInfo')"
+            [label]="t('fieldInfo.label', { field: t('bills.fields.reserve') })"
+          />
+        </mat-form-field>
+      }
+      <mat-form-field>
+        <mat-label>{{ t('bills.fields.ticket') }}</mat-label>
+        <mat-select formControlName="ticketId" data-testid="bill-ticket">
+          <mat-option [value]="null">{{ t('bills.noTicket') }}</mat-option>
+          @if (tickets.hasValue()) {
+            @for (ticket of tickets.value(); track ticket.id) {
+              <mat-option [value]="ticket.id" [attr.data-testid]="'bill-ticket-' + ticket.id">
+                {{ ticket.reference }} · {{ ticket.title }}
+              </mat-option>
+            }
+          }
+        </mat-select>
+        <mat-hint>{{ t('bills.ticketHint') }}</mat-hint>
+      </mat-form-field>
+      <div class="row file">
+        <input
+          #billFile
+          hidden
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png,.xml"
+          data-testid="bill-file"
+          (change)="chooseFile(billFile)"
+        />
+        <button matButton type="button" (click)="billFile.click()">
+          <mat-icon>attach_file</mat-icon>
+          {{ t('bills.chooseFile') }}
+        </button>
+        <span class="hint" data-testid="bill-file-name">
+          @if (file(); as f) {
+            {{ f.name }}
+          } @else if (data.document; as d) {
+            {{ d.fileName }}
+          } @else if (data.bill?.documentId) {
+            {{ t('bills.documentAttached') }}
+          } @else {
+            {{ t('bills.noDocument') }}
+          }
+        </span>
+        <!-- Requirement 218: back to Paperless-ngx, only while a connection exists. -->
+        @if (
+          data.bill?.paperlessDocumentId && paperless.documentLink(data.bill!.paperlessDocumentId!);
+          as link
+        ) {
+          <a
+            matButton
+            [href]="link"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="bill-open-paperless"
+          >
+            <mat-icon>document_scanner</mat-icon>{{ t('paperless.inbox.openInPaperless') }}
+          </a>
+        }
+      </div>
+      @if (data.bill; as bill) {
+        <ot-linked-picture-groups [billId]="bill.id" />
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" mat-dialog-close>{{ t('common.cancel') }}</button>
+      <button matButton="filled" type="submit" data-testid="bill-save" [disabled]="saving()">
+        {{ t('common.save') }}
+      </button>
+    </mat-dialog-actions>
+  </form>
+</ng-container>

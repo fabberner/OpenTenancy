@@ -1,0 +1,49 @@
+Seite 1 von 3
+Eigentümerabrechnung
+Lindenhof, Lindenstraße 12, 10969 Berlin
+: Abrechnungszeitraum 01.01.2027 – 31.03.2027
+wir rechnen die Beträge, die wir im Abrechnungszeitraum für Sie vereinnahmt und verausgabt haben, wie
+folgt ab (Zufluss- und Abflussprinzip). Gemeinsame Kosten werden nach Ihrem Miteigentumsanteil
+verteilt.
+Saldovortrag aus der letzten Abrechnung 0,00 €
+Einnahmen 1.500,00 €
+Ausgaben - 595,00 €
+Verwaltergebühr (netto) - 75,00 €
+Umsatzsteuer 19 % auf die Verwaltergebühr - 14,25 €
+Auszahlungen an Sie - 1.500,00 €
+Fehlbetrag zu Ihren Lasten 684,25 €
+Einnahmen
+Mietvertrag Art Gesamt Anteil Ihr Anteil
+M-T1 Nettokaltmiete 2.400,00 € 1/2 1.200,00 €
+M-T1 Betriebs- und Heizkostenvorauszahlungen 600,00 € 1/2 300,00 €
+Ausgaben
+Bezahlt am Kostenart Rechnungssteller Gesamt Anteil Ihr Anteil
+15.01.2027 Gebäudeversicherung 1.190,00 € 1/2 595,00 €
+{organization}
+{organization}
+Anna Alpha
+Datum {today}
+{organization}
+Seite 2 von 3
+Verwaltergebühr (netto)
+Einheiten Einheiten × Monate Gesamt Anteil Ihr Anteil
+Wohnungen 6 150,00 € 1/2 75,00 €
+USt. 19 % – Wohnungen 28,50 € 1/2 14,25 €
+Auszahlungen an Sie
+Datum Empfänger Betrag
+31.03.2027 1.500,00 €
+Mit freundlichen Grüßen
+{organization}
+{organization}
+Seite 3 von 3
+Objektbericht
+Lindenhof –  Stand {today}
+Mieterliste
+Einheit Fläche Mietvertrag Mieter Nettokaltmiete Vorauszahlungen Rückstand
+WE 01 50,00 m² M-T1 0,00 € 0,00 €
+WE 02 50,00 m² Leerstand
+Leerstand: WE 02
+Offene Schadensmeldungen
+keine
+Vertragsenden in den nächsten sechs Monaten
+keine

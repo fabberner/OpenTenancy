@@ -1,0 +1,71 @@
+Seite 1 von 3
+Kein rechtlich geprüfter Text für Österreich. Fügen Sie vor der Verwendung Ihre eigenen
+Klauseln ein und lassen Sie den Vertrag prüfen.
+Mietvertrag über Wohnraum
+zwischen
+Ahorn, Olivia
+vertreten durch {organization}
+–  – Vermieter und
+Weber, Anna
+Weber, Ben
+–  –Mieter
+1. Mietsache
+Vermietet werden im Haus  Lindenstraße 12, 1060 Wien die folgenden Räume:
+Bezeichnung Art Lage Fläche Zimmer
+{unit} Wohnung 2. OG 58,40 m² 2,0
+Die Wohnfläche beträgt .58,40 m²
+2. Mietzeit und Kündigung
+Das Mietverhältnis beginnt am .01.02.2027
+Es läuft auf unbestimmte Zeit.
+Kündigung: nach den gesetzlichen Vorschriften und den Vereinbarungen dieses Vertrags.
+3. Miete
+Die Miete beträgt monatlich:
+Grundmiete (Nettokaltmiete) 680,00 €
+Vorauszahlung Heiz- und Warmwasserkosten 90,00 €
+Vorauszahlung Betriebskosten 140,00 €
+Gesamtbetrag 910,00 €
+Die Miete ist monatlich im Voraus auf folgendes Konto zu zahlen:
+Mietkonto Lindenhof, IBAN AT61 1904 3002 3457 3201
+4. Betriebskosten
+Neben der Grundmiete trägt der Mieter die folgenden Betriebskosten nach dem angegebenen Maßstab:
+{organization}
+{organization}
+Seite 2 von 3
+Kostenart Umlagemaßstab
+Grundsteuer und öffentliche Lasten Wohnfläche
+Wasserversorgung Personen
+Entwässerung Personen
+Heizung Messdienst
+Warmwasser Messdienst
+Verbundene Heizungs- und Warmwasseranlagen Messdienst
+Aufzug Wohnfläche
+Straßenreinigung und Müllbeseitigung Personen
+Gebäudereinigung und Ungezieferbekämpfung Wohnfläche
+Gartenpflege Wohnfläche
+Beleuchtung Wohnfläche
+Schornsteinreinigung Einheiten
+Sach- und Haftpflichtversicherung Wohnfläche
+Hauswart Wohnfläche
+Gemeinschaftsantenne und Breitbandnetz Einheiten
+Einrichtungen für die Wäschepflege Personen
+Sonstige Betriebskosten Wohnfläche
+Rauchwarnmelder: Wartung Einheiten
+Auf die Betriebskosten leistet der Mieter die oben genannten monatlichen Vorauszahlungen; über sie
+wird jährlich abgerechnet.
+5. Mietsicherheit
+Der Mieter leistet eine Mietsicherheit von  ( ).2.040,00 € Barkaution
+6. Zustand bei Übergabe, Ausstattung und Schlüssel
+Die Wohnung wird in folgendem Zustand übergeben: . renoviert frisch gestrichen
+Zur Mietsache gehören:
+Einbauküche
+Der Mieter erhält folgende Schlüssel:
+2 × Wohnungsschlüssel
+7. Weitere Vereinbarungen
+Fügen Sie hier die Vereinbarungen ein, die nach dem Recht des Landes gelten.
+{organization}
+Seite 3 von 3
+Unterschriften
+Wien, {today}
+ Vermieter: Ahorn, Olivia
+ Mieter: Weber, Anna
+Mieter: Weber, Ben

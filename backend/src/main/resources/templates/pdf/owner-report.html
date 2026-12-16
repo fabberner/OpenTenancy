@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Monatsbericht November 2026</title>
+  <style>
+    @page { size: A4; margin: 25mm 20mm 25mm 25mm; }
+    body { font-family: 'Liberation Sans'; font-size: 10pt; color: #000; line-height: 1.4; }
+    h1 { font-size: 13pt; font-weight: bold; margin: 0 0 4mm; }
+    h2 { font-size: 11.5pt; font-weight: bold; margin: 7mm 0 1mm; page-break-after: avoid; }
+    h3 { font-size: 10pt; font-weight: bold; margin: 4mm 0 1mm; page-break-after: avoid; }
+    table { width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 9pt; }
+    th, td { padding: 1.2mm 1.5mm; text-align: left; border-bottom: 0.5pt solid #999; vertical-align: top; }
+    th { font-weight: bold; }
+    .amount { text-align: right; white-space: nowrap; }
+    .summary td { border-bottom: none; padding: 0.8mm 1.5mm; }
+    .summary td.amount { font-weight: bold; }
+    .muted { color: #555; }
+  </style>
+</head>
+<body>
+  <!-- Monthly owner report (requirement 186, decisions 536–539). -->
+  <h1 th:text="${title}">Monatsbericht November 2026</h1>
+  <p th:text="${intro}">Guten Tag, hier ist der Überblick über Ihre Immobilien im November 2026.</p>
+
+  <table class="summary">
+    <tr><td th:text="${text.target}">Sollmiete</td><td class="amount" th:text="${totals.target}">0,00 €</td></tr>
+    <tr><td th:text="${text.received}">Eingegangen</td><td class="amount" th:text="${totals.received}">0,00 €</td></tr>
+    <tr><td th:text="${text.arrears}">Rückstände zum Monatsende</td><td class="amount" th:text="${totals.arrears}">0,00 €</td></tr>
+    <tr><td th:text="${text.vacancyDaysTotal}">Leerstandstage</td><td class="amount" th:text="${totals.vacancyDays}">0</td></tr>
+    <tr><td th:text="${text.ticketCosts}">Kosten der Tickets</td><td class="amount" th:text="${totals.ticketCosts}">0,00 €</td></tr>
+    <tr><td th:text="${text.bills}">Rechnungen (Ihr Anteil)</td><td class="amount" th:text="${totals.bills}">0,00 €</td></tr>
+    <tr><td th:text="${text.payouts}">Auszahlungen an Sie</td><td class="amount" th:text="${totals.payouts}">0,00 €</td></tr>
+  </table>
+
+  <div th:each="section : ${sections}">
+    <h2 th:text="${section.title}">Wohnanlage Lindenhof</h2>
+    <p class="muted" th:if="${section.share}" th:text="${section.share}">Ihr Anteil 1/2</p>
+    <p class="muted" th:if="${section.days}" th:text="${section.days}">Ihr Eigentum 01.11.2026 – 15.11.2026</p>
+
+    <h3 th:text="${text.rent}">Miete</h3>
+    <table th:if="${section.leases}">
+      <thead><tr><th th:text="${text.lease}">Mietvertrag</th><th th:text="${text.units}">Einheiten</th>
+        <th class="amount" th:text="${text.target}">Soll</th><th class="amount" th:text="${text.received}">Eingegangen</th>
+        <th class="amount" th:text="${text.arrears}">Rückstand</th></tr></thead>
+      <tbody>
+        <tr th:each="row : ${section.leases}"><td th:text="${row.lease}">M-000001</td><td th:text="${row.units}">WE 01</td>
+          <td class="amount" th:text="${row.target}">850,00 €</td><td class="amount" th:text="${row.received}">850,00 €</td>
+          <td class="amount" th:text="${row.arrears}"></td></tr>
+      </tbody>
+    </table>
+    <p class="muted" th:unless="${section.leases}" th:text="${text.noLeases}">Keine Mietverträge.</p>
+
+    <h3 th:text="${text.vacancy}">Leerstand</h3>
+    <table th:if="${section.vacancy}">
+      <tbody><tr th:each="row : ${section.vacancy}"><td th:text="${row.unit}">WE 02</td>
+        <td class="amount" th:text="${row.days}">15 Tage</td></tr></tbody>
+    </table>
+    <p class="muted" th:unless="${section.vacancy}" th:text="${text.noVacancy}">Kein Leerstand.</p>
+
+    <h3 th:text="${text.tickets}">Tickets</h3>
+    <table th:if="${section.tickets}">
+      <thead><tr><th th:text="${text.ticket}">Ticket</th><th th:text="${text.status}">Status</th>
+        <th class="amount" th:text="${text.costs}">Kosten</th></tr></thead>
+      <tbody><tr th:each="row : ${section.tickets}"><td><span th:text="${row.number}">T-000001</span>
+          <span th:text="${row.title}">Wasserhahn tropft</span></td>
+        <td th:text="${row.status}">erledigt</td><td class="amount" th:text="${row.costs}">120,00 €</td></tr></tbody>
+    </table>
+    <p class="muted" th:unless="${section.tickets}" th:text="${text.noTickets}">Keine Tickets.</p>
+
+    <h3 th:text="${text.bills}">Rechnungen</h3>
+    <table th:if="${section.bills}">
+      <thead><tr><th th:text="${text.date}">Datum</th><th th:text="${text.costType}">Kostenart</th>
+        <th th:text="${text.description}">Beschreibung</th><th class="amount" th:text="${text.amount}">Betrag</th></tr></thead>
+      <tbody>
+        <tr th:each="row : ${section.bills}"><td th:text="${row.date}">10.11.2026</td><td th:text="${row.costType}">Reparaturen</td>
+          <td th:text="${row.description}"></td><td class="amount" th:text="${row.amount}">120,00 €</td></tr>
+        <tr><td colspan="3" th:text="${text.billsTotal}">Summe</td><td class="amount" th:text="${section.billsTotal}">120,00 €</td></tr>
+        <tr th:if="${section.billsShare}"><td colspan="3" th:text="${text.billsShare}">Ihr Anteil</td>
+          <td class="amount" th:text="${section.billsShare}">60,00 €</td></tr>
+      </tbody>
+    </table>
+    <p class="muted" th:unless="${section.bills}" th:text="${text.noBills}">Keine Rechnungen.</p>
+
+    <h3 th:text="${text.inspections}">Anstehende Prüfungen</h3>
+    <table th:if="${section.inspections}">
+      <thead><tr><th th:text="${text.inspection}">Prüfung</th><th th:text="${text.place}">Ort</th>
+        <th th:text="${text.due}">Fällig</th></tr></thead>
+      <tbody><tr th:each="row : ${section.inspections}"><td th:text="${row.name}">Rauchwarnmelder</td>
+        <td th:text="${row.place}">WE 01</td><td th:text="${row.due}">01.12.2026</td></tr></tbody>
+    </table>
+    <p class="muted" th:unless="${section.inspections}" th:text="${text.noInspections}">Keine.</p>
+
+    <h3 th:text="${text.listings}">Wiedervermietung</h3>
+    <table th:if="${section.listings}">
+      <thead><tr><th th:text="${text.listing}">Inserat</th><th th:text="${text.units}">Einheit</th>
+        <th th:text="${text.status}">Status</th><th th:text="${text.date}">Datum</th></tr></thead>
+      <tbody><tr th:each="row : ${section.listings}"><td th:text="${row.title}">3-Zimmer-Wohnung</td>
+        <td th:text="${row.unit}">WE 02</td><td th:text="${row.status}">veröffentlicht</td>
+        <td th:text="${row.date}">01.12.2026</td></tr></tbody>
+    </table>
+    <p class="muted" th:unless="${section.listings}" th:text="${text.noListings}">Keine.</p>
+
+    <h3 th:text="${text.payouts}">Auszahlungen</h3>
+    <table th:if="${section.payouts}">
+      <tbody><tr th:each="row : ${section.payouts}"><td th:text="${row.date}">20.11.2026</td>
+        <td class="amount" th:text="${row.amount}">1.200,00 €</td></tr></tbody>
+    </table>
+    <p class="muted" th:unless="${section.payouts}" th:text="${text.noPayouts}">Keine.</p>
+  </div>
+
+  <p class="muted" th:text="${text.footer}">Die Zahlen geben den Stand bei Erstellung wieder.</p>
+</body>
+</html>

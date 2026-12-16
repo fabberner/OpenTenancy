@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${subject}">Wasserabsperrung</title>
+  <style>
+    @page { size: A4; margin: 20mm 20mm 20mm 20mm; }
+    body { font-family: 'Liberation Sans'; font-size: 16pt; color: #000; line-height: 1.45; }
+    .page { page-break-after: always; }
+    .page:last-child { page-break-after: auto; }
+    .building { font-size: 12pt; color: #444; margin: 0 0 6mm; }
+    h1 { font-size: 26pt; line-height: 1.2; margin: 0 0 10mm; }
+    p { margin: 0 0 5mm; white-space: pre-line; }
+    .footer { margin-top: 14mm; border-top: 1pt solid #000; padding-top: 3mm; font-size: 12pt; }
+  </style>
+</head>
+<body>
+  <!-- Stairwell notice of a circular (requirement 178): fixed layout, no names of tenants. -->
+  <div class="page" th:each="building : ${buildings}">
+    <p class="building" th:text="${building}">Lindenweg 5</p>
+    <h1 th:text="${subject}">Wasserabsperrung am 12.01.2027</h1>
+    <p th:each="paragraph : ${paragraphs}"><th:block th:each="span : ${paragraph.spans}"><strong th:if="${span.bold}" th:text="${span.text}">fett</strong><span th:unless="${span.bold}" th:text="${span.text}">Text</span></th:block></p>
+    <div class="footer">
+      <div th:text="${organization}">Hausverwaltung</div>
+      <div th:if="${contact}" th:text="${contact}">info@example.org</div>
+      <div th:text="${date}">01.01.2027</div>
+    </div>
+  </div>
+</body>
+</html>

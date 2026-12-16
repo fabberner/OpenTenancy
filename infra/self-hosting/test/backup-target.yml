@@ -1,0 +1,45 @@
+# Backup test only (test/backup-test.sh): an S3 backup target (SeaweedFS) behind TLS with Caddy's own certificates,
+# because pgBackRest talks to S3 only over HTTPS.
+services:
+  backup-seaweed:
+    image: chrislusf/seaweedfs:4.57
+    networks: [internal]
+    command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data", "-volume.max=0",
+              "-master.volumeSizeLimitMB=64"]
+    volumes:
+      - backup-target-data:/data
+      - ./test/backup-s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  backup-bucket:
+    image: chrislusf/seaweedfs:4.57
+    networks: [internal]
+    # Idempotent: a later start of the stack finds the bucket.
+    entrypoint: ["sh", "-c", "echo 's3.bucket.create -name ot-backup' | weed shell -master=backup-seaweed:9333; exit 0"]
+    restart: "no"
+    depends_on:
+      backup-seaweed:
+        condition: service_healthy
+  backup-s3:
+    image: caddy:2.10.2-alpine
+    networks: [internal]
+    command: ["caddy", "reverse-proxy", "--from", "https://backup-s3", "--to", "backup-seaweed:8333", "--internal-certs"]
+    depends_on:
+      backup-seaweed:
+        condition: service_healthy
+  backup:
+    depends_on:
+      backup-bucket:
+        condition: service_completed_successfully
+      backup-s3:
+        condition: service_started
+  db:
+    depends_on:
+      backup-bucket:
+        condition: service_completed_successfully
+
+volumes:
+  backup-target-data: {}

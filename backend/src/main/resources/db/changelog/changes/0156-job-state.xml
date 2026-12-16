@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0156-job-state" author="opentenancy">
+        <comment>
+            Nightly jobs that make up for missed runs (requirement 208, ADR-064, decisions 588 and 589): until when each
+            job of an organization is done and how often it failed since, and the open technical problems administrators
+            see. The codes of the problems are the enum OperatingProblem. Technical state without personal data,
+            therefore no audit log.
+        </comment>
+        <createTable tableName="job_state">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" foreignKeyName="job_state_tenant_id_fkey" references="organization(id)"/>
+            </column>
+            <column name="job" type="varchar(40)"><constraints nullable="false"/></column>
+            <column name="done_until" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="failures" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="next_attempt_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="job_state" columnNames="tenant_id, job"
+                             constraintName="job_state_tenant_id_job_key"/>
+        <createTable tableName="operating_problem">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" foreignKeyName="operating_problem_tenant_id_fkey" references="organization(id)"/>
+            </column>
+            <column name="code" type="varchar(40)"><constraints nullable="false"/></column>
+            <column name="since" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="failed" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="record_id" type="bigint"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="operating_problem" columnNames="tenant_id, code"
+                             constraintName="operating_problem_tenant_id_code_key"/>
+        <sql splitStatements="false"><![CDATA[
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON job_state
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE job_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE job_state FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON job_state
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON operating_problem
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE operating_problem ENABLE ROW LEVEL SECURITY;
+ALTER TABLE operating_problem FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON operating_problem
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT',
+                    'PORTAL_CIRCULAR', 'METERING_FAILED', 'CONTRACTOR_UPDATE', 'EXPORT_FAILED', 'OPERATING_PROBLEM'));
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'METERING_FAILED',
+                    'CONTRACTOR_UPDATE', 'EXPORT_FAILED', 'OPERATING_PROBLEM'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM notification_preference WHERE kind = 'OPERATING_PROBLEM';
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'METERING_FAILED',
+                    'CONTRACTOR_UPDATE', 'EXPORT_FAILED'));
+DELETE FROM notification WHERE kind = 'OPERATING_PROBLEM';
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT',
+                    'PORTAL_CIRCULAR', 'METERING_FAILED', 'CONTRACTOR_UPDATE', 'EXPORT_FAILED'));
+DROP TABLE operating_problem;
+DROP TABLE job_state;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

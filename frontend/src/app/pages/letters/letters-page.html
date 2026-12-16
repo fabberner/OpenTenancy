@@ -1,0 +1,558 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <!-- Decision 541: the pages of the menu entry as tabs. -->
+  <ot-area-tabs area="communication" />
+  <ot-page-header>
+    <div class="ot-title">
+      <h1>{{ t('letters.title') }}</h1>
+      <ot-help-link chapter="letters" anchor="sent" />
+    </div>
+  </ot-page-header>
+
+  <mat-tab-group
+    mat-stretch-tabs="false"
+    data-testid="letters-tabs"
+    class="ot-segment-tabs"
+    [selectedIndex]="tabs.index()"
+    (selectedIndexChange)="tabs.select($event)"
+  >
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">mail</mat-icon>{{ t('letters.tabs.letters') }}</ng-template
+      >
+      <ot-list-toolbar
+        [list]="letters"
+        [searchLabel]="t('letters.search')"
+        searchTestId="letter-search"
+      >
+        <ot-filter-chip
+          [list]="letters"
+          name="channel"
+          [label]="t('letters.fields.sentBy')"
+          [options]="channelOptions()"
+          testId="letter-channel-filter"
+        />
+        <ot-filter-chip
+          [list]="letters"
+          name="propertyId"
+          [label]="t('letters.filters.property')"
+          [options]="properties.options()"
+          testId="letter-property-filter"
+        />
+        <ot-contact-chip
+          [list]="letters"
+          [label]="t('letters.filters.contact')"
+          testId="letter-contact-filter"
+        />
+        <ot-period-chip
+          [list]="letters"
+          [label]="t('letters.filters.period')"
+          testId="letter-period"
+        />
+        <ot-filter-chip
+          [list]="letters"
+          name="emailStatus"
+          [label]="t('letters.filters.status')"
+          [options]="emailStatusOptions()"
+          testId="letter-status-filter"
+        />
+      </ot-list-toolbar>
+      <table
+        mat-table
+        matSort
+        [matSortActive]="letters.sortActive()"
+        [matSortDirection]="letters.sortDirection()"
+        (matSortChange)="letters.onSort($event)"
+        class="table"
+        [dataSource]="letters.items()"
+        [trackBy]="trackById"
+        data-testid="letters"
+      >
+        <ng-container matColumnDef="createdAt">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>
+            {{ t('letters.fields.createdAt') }}
+          </th>
+          <td mat-cell *matCellDef="let l">
+            {{ formatInstant(l.createdAt, lang) }}
+            @if (l.authorName) {
+              <div class="hint">{{ l.authorName }}</div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="recipient">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.fields.recipient') }}</th>
+          <td mat-cell *matCellDef="let l">
+            @if (l.leaseId) {
+              <a [routerLink]="['/leases', l.leaseId]">{{ l.leaseReference ?? '#' + l.leaseId }}</a>
+            } @else if (l.contactId) {
+              <a [routerLink]="['/contacts', l.contactId]">{{ l.contactName }}</a>
+            }
+            @if (l.ticketId) {
+              <div class="hint">
+                <a [routerLink]="['/tickets', l.ticketId]">{{ t('letters.ticketLink') }}</a>
+              </div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="subject">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.fields.subject') }}</th>
+          <td mat-cell *matCellDef="let l">
+            {{ l.subject }}
+            @if (l.templateName) {
+              <div class="hint">{{ l.templateName }}</div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="channel">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.fields.channel') }}</th>
+          <td mat-cell *matCellDef="let l">
+            {{ t('letters.channels.' + l.channel) }}
+            @if (l.emailStatus) {
+              <div>
+                <ot-status
+                  [value]="l.emailStatus"
+                  [hint]="t('letters.emailStatusHints.' + l.emailStatus)"
+                  >{{ t('letters.emailStatuses.' + l.emailStatus) }}</ot-status
+                >
+              </div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let l" class="row-actions">
+            @if (l.documentId && maySend()) {
+              <button
+                matIconButton
+                type="button"
+                [attr.data-testid]="'letter-send-' + l.id"
+                [attr.aria-label]="t('mail.send.action')"
+                [matTooltip]="t('mail.send.action')"
+                (click)="sendByEmail(l)"
+              >
+                <mat-icon>forward_to_inbox</mat-icon>
+              </button>
+            }
+            <button
+              matIconButton
+              type="button"
+              [matMenuTriggerFor]="rowMenu0"
+              [attr.aria-label]="t('common.more')"
+              [matTooltip]="t('common.more')"
+            >
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #rowMenu0="matMenu">
+              @if (l.documentId) {
+                <button
+                  mat-menu-item
+                  type="button"
+                  [attr.data-testid]="'letter-open-' + l.id"
+                  (click)="open(l)"
+                >
+                  <mat-icon>picture_as_pdf</mat-icon>{{ t('letters.openPdf') }}
+                </button>
+              }
+            </mat-menu>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="letterColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let l; columns: letterColumns"
+          [attr.data-testid]="'letter-' + l.id"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="letterColumns.length">
+            {{ t('letters.empty') }}
+          </td>
+        </tr>
+      </table>
+      <mat-paginator
+        [length]="letters.totalItems()"
+        [pageIndex]="letters.pageIndex()"
+        [pageSize]="letters.pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="letters.onPage($event)"
+      />
+    </mat-tab>
+
+    <!-- Requirement 178: circulars to the tenants of a property. -->
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">campaign</mat-icon
+        >{{ t('letters.tabs.circulars') }}</ng-template
+      >
+      <ng-template matTabContent>
+        <ot-circular-list />
+      </ng-template>
+    </mat-tab>
+
+    <!-- Requirement 159: emails kept in the correspondence, taken over from the inbox or a .eml file. -->
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">move_to_inbox</mat-icon
+        >{{ t('letters.tabs.received') }}</ng-template
+      >
+      <ot-list-toolbar
+        [list]="received"
+        [searchLabel]="t('letters.received.search')"
+        searchTestId="received-search"
+      >
+        <ot-filter-chip
+          [list]="received"
+          name="direction"
+          [label]="t('letters.received.direction')"
+          [options]="directionOptions()"
+          testId="received-direction-filter"
+        />
+        <ot-filter-chip
+          [list]="received"
+          name="propertyId"
+          [label]="t('letters.filters.property')"
+          [options]="properties.options()"
+          testId="received-property-filter"
+        />
+        <ot-contact-chip
+          [list]="received"
+          [label]="t('letters.filters.contact')"
+          testId="received-contact-filter"
+        />
+        <ot-period-chip
+          [list]="received"
+          [label]="t('letters.filters.period')"
+          testId="received-period"
+        />
+      </ot-list-toolbar>
+      <table
+        mat-table
+        class="table"
+        [dataSource]="received.items()"
+        [trackBy]="trackById"
+        data-testid="received-emails"
+      >
+        <ng-container matColumnDef="occurredAt">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.received.occurredAt') }}</th>
+          <td mat-cell *matCellDef="let e">
+            {{ formatInstant(e.occurredAt, lang) }}
+            @if (e.direction) {
+              <div class="hint">{{ t('letters.received.directions.' + e.direction) }}</div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="from">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.received.from') }}</th>
+          <td mat-cell *matCellDef="let e">
+            {{ e.direction === 'OUT' ? e.emailTo : e.emailFrom }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="subject">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.received.subject') }}</th>
+          <td mat-cell *matCellDef="let e">
+            <button
+              type="button"
+              class="subject-link"
+              [attr.data-testid]="'received-open-' + e.id"
+              (click)="openKept(e)"
+            >
+              {{ e.subject }}
+            </button>
+            @if (e.files > 0) {
+              <div class="hint">{{ t('letters.received.files', { count: e.files }) }}</div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="concerns">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.received.concerns') }}</th>
+          <td mat-cell *matCellDef="let e">
+            @for (l of e.links; track $index) {
+              <div>{{ l.label }}</div>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="receivedColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let e; columns: receivedColumns"
+          [attr.data-testid]="'received-' + e.id"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="receivedColumns.length">
+            {{ t('letters.received.empty') }}
+          </td>
+        </tr>
+      </table>
+      <mat-paginator
+        [length]="received.totalItems()"
+        [pageIndex]="received.pageIndex()"
+        [pageSize]="received.pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="received.onPage($event)"
+      />
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">alternate_email</mat-icon
+        >{{ t('letters.tabs.emails') }}</ng-template
+      >
+      <!-- Requirement 134: the outbox can be searched and filtered; a row opens the email. -->
+      <ot-list-toolbar
+        [list]="emails"
+        [searchLabel]="t('letters.emailSearch')"
+        searchTestId="email-search"
+      >
+        <ot-filter-chip
+          [list]="emails"
+          name="status"
+          [label]="t('letters.fields.status')"
+          [options]="emailStatusOptions()"
+          testId="email-status-filter"
+        />
+        <ot-filter-chip
+          [list]="emails"
+          name="source"
+          [label]="t('letters.fields.kind')"
+          [options]="emailSourceOptions()"
+          testId="email-source-filter"
+        />
+      </ot-list-toolbar>
+      <table
+        mat-table
+        class="table"
+        [dataSource]="emails.items()"
+        [trackBy]="trackById"
+        data-testid="emails"
+      >
+        <ng-container matColumnDef="createdAt">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.fields.createdAt') }}</th>
+          <td mat-cell *matCellDef="let e">
+            {{ formatInstant(e.createdAt, lang) }}
+            <div class="hint">{{ t('letters.sources.' + e.source) }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="recipients">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.fields.recipients') }}</th>
+          <td mat-cell *matCellDef="let e">
+            {{ e.recipients.join(', ') }}
+            @if (e.leaseId) {
+              <div class="hint">
+                <a [routerLink]="['/leases', e.leaseId]">{{
+                  e.leaseReference ?? '#' + e.leaseId
+                }}</a>
+              </div>
+            } @else if (e.contactId) {
+              <div class="hint">
+                <a [routerLink]="['/contacts', e.contactId]">{{ e.contactName }}</a>
+              </div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="subject">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.fields.subject') }}</th>
+          <td mat-cell *matCellDef="let e">
+            <button
+              type="button"
+              class="subject-link"
+              [attr.data-testid]="'email-open-' + e.id"
+              (click)="$event.stopPropagation(); openEmail(e)"
+            >
+              {{ e.subject }}
+            </button>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.fields.status') }}</th>
+          <td mat-cell *matCellDef="let e">
+            <ot-status [value]="e.status" [hint]="t('letters.emailStatusHints.' + e.status)">{{
+              t('letters.emailStatuses.' + e.status)
+            }}</ot-status>
+            <div class="hint">
+              @if (e.sentAt) {
+                {{ formatInstant(e.sentAt, lang) }}
+              } @else if (e.lastError) {
+                {{
+                  t('letters.lastError', {
+                    error: t(emailError(e.lastError).key, emailError(e.lastError).params),
+                    attempts: e.attempts,
+                  })
+                }}
+              }
+            </div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let e" class="row-actions">
+            @if (e.status === 'FAILED' && currentUser.canWriteLetters()) {
+              <button
+                matButton
+                type="button"
+                [attr.data-testid]="'email-retry-' + e.id"
+                [disabled]="busy()"
+                (click)="retry(e)"
+              >
+                {{ t('letters.retry') }}
+              </button>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="emailColumns"></tr>
+        <tr
+          mat-row
+          class="ot-row-link"
+          *matRowDef="let e; columns: emailColumns"
+          [attr.data-testid]="'email-' + e.id"
+          (click)="openEmail(e)"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="emailColumns.length">
+            {{ t('letters.noEmails') }}
+          </td>
+        </tr>
+      </table>
+      <mat-paginator
+        [length]="emails.totalItems()"
+        [pageIndex]="emails.pageIndex()"
+        [pageSize]="emails.pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="emails.onPage($event)"
+      />
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">article</mat-icon
+        >{{ t('letters.tabs.templates') }}</ng-template
+      >
+      @if (currentUser.canEditTemplates()) {
+        <div class="tab-actions">
+          <button
+            matButton="filled"
+            type="button"
+            data-testid="template-add"
+            (click)="editTemplate()"
+          >
+            <mat-icon>add</mat-icon>
+            {{ t('letters.templates.add') }}
+          </button>
+        </div>
+      }
+      <!-- Requirement 134: templates searched and filtered by language and category. -->
+      <ot-list-toolbar
+        [list]="templateList"
+        [searchLabel]="t('letters.templates.search')"
+        searchTestId="template-search"
+      >
+        <ot-filter-chip
+          [list]="templateList"
+          name="language"
+          [label]="t('letters.templates.fields.language')"
+          [options]="templateLanguageOptions()"
+          testId="template-language-filter"
+        />
+        <ot-filter-chip
+          [list]="templateList"
+          name="category"
+          [label]="t('letters.templates.fields.category')"
+          [options]="templateCategoryOptions()"
+          [multiple]="true"
+          testId="template-category-filter"
+        />
+      </ot-list-toolbar>
+      <table
+        mat-table
+        class="table"
+        [dataSource]="templateList.items()"
+        [trackBy]="trackById"
+        data-testid="templates"
+      >
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.templates.fields.name') }}</th>
+          <td mat-cell *matCellDef="let tpl">
+            {{ tpl.name }}
+            <div class="hint">{{ tpl.subject }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="category">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.templates.fields.category') }}</th>
+          <td mat-cell *matCellDef="let tpl">{{ t('letters.categories.' + tpl.category) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="language">
+          <th mat-header-cell *matHeaderCellDef>{{ t('letters.templates.fields.language') }}</th>
+          <td mat-cell *matCellDef="let tpl">
+            <ot-flag [language]="tpl.language" />{{ t('languages.' + tpl.language) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="state">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let tpl">
+            {{ tpl.shipped ? t('letters.templates.shipped') : t('letters.templates.own') }}
+            @if (!tpl.active) {
+              <div class="hint">{{ t('letters.templates.inactive') }}</div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let tpl" class="row-actions">
+            @if (currentUser.canEditTemplates()) {
+              <button
+                matIconButton
+                type="button"
+                [attr.data-testid]="'template-edit-' + tpl.id"
+                [attr.aria-label]="t('common.edit')"
+                [matTooltip]="t('common.edit')"
+                (click)="editTemplate(tpl)"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                matIconButton
+                type="button"
+                [attr.data-testid]="'template-more-' + tpl.id"
+                [matMenuTriggerFor]="templateMenu"
+                [attr.aria-label]="t('common.more')"
+                [matTooltip]="t('common.more')"
+              >
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              <mat-menu #templateMenu="matMenu">
+                @if (tpl.shipped) {
+                  <button
+                    mat-menu-item
+                    type="button"
+                    [attr.data-testid]="'template-reset-' + tpl.id"
+                    [disabled]="busy()"
+                    (click)="resetTemplate(tpl)"
+                  >
+                    <mat-icon>restart_alt</mat-icon>
+                    {{ t('letters.templates.reset.confirm') }}
+                  </button>
+                } @else {
+                  <button
+                    mat-menu-item
+                    type="button"
+                    [attr.data-testid]="'template-delete-' + tpl.id"
+                    [disabled]="busy()"
+                    (click)="deleteTemplate(tpl)"
+                  >
+                    <mat-icon>delete</mat-icon>
+                    {{ t('common.delete') }}
+                  </button>
+                }
+              </mat-menu>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="templateColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let tpl; columns: templateColumns"
+          [attr.data-testid]="
+            'template-' + tpl.code + (tpl.language === 'de' ? '' : '-' + tpl.language)
+          "
+        ></tr>
+      </table>
+    </mat-tab>
+  </mat-tab-group>
+</ng-container>

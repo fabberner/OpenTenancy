@@ -1,0 +1,1018 @@
+name: CI
+
+# Jobs per step and test kind with a test report (ADR-026). Job names are the checks shown on pull requests.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Everything every night, also what pull requests leave out: the area filter (requirement 106) and the jobs that
+  # run only at night and on main – other browsers, iOS, SonarQube (requirement 129).
+  schedule:
+    - cron: "23 2 * * *"
+
+# A newer push to the same branch or pull request cancels the running build.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: "25"
+  COMPOSE: docker compose -f infra/docker-compose.yml --profile app
+
+jobs:
+  # Which areas changed (requirement 106, decision 324): pull requests run only the jobs of the changed areas; a push
+  # to main, the weekly run and a manual run run everything. Skipped jobs count as passed for required checks.
+  changes:
+    name: Changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.areas.outputs.backend }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+      desktop: ${{ steps.areas.outputs.desktop }}
+      mobile: ${{ steps.areas.outputs.mobile }}
+      ios: ${{ steps.areas.outputs.ios }}
+      infra: ${{ steps.areas.outputs.infra }}
+      app: ${{ steps.areas.outputs.app }}
+      code: ${{ steps.areas.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Changed areas
+        id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          .github/scripts/changed-areas-test.sh > /dev/null
+          if [ "$EVENT" = pull_request ]; then
+            .github/scripts/changed-areas.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+          else
+            .github/scripts/changed-areas.sh --all | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  backend-compile:
+    name: Backend · compile
+    needs: [changes]
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # jOOQ code generation applies the changelog to PostgreSQL in Testcontainers (Docker is available on the runner).
+      # The outputs go to the Gradle build cache, which the test jobs read.
+      - name: Generate jOOQ classes and compile
+        run: ./gradlew testClasses
+
+  backend-unit:
+    name: Backend · unit tests
+    needs: [changes, backend-compile]
+    if: ${{ needs.changes.outputs.backend == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - name: Unit tests
+        run: ./gradlew test
+      - name: Upload coverage data
+        if: ${{ !cancelled() && vars.SONAR_ENABLED == 'true' && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-backend-unit
+          path: backend/build/jacoco/*.exec
+          retention-days: 3
+      - name: Upload test results
+        if: ${{ !cancelled() && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-backend-unit
+          path: backend/build/test-results/test/*.xml
+          retention-days: 7
+      - name: Upload test reports
+        if: ${{ failure() && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-unit-reports
+          path: backend/build/reports/tests/
+          retention-days: 7
+
+  backend-integration:
+    name: Backend · integration tests (Testcontainers)
+    needs: [changes, backend-compile]
+    if: ${{ needs.changes.outputs.backend == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - name: Integration tests
+        run: ./gradlew integrationTest
+      - name: Upload coverage data
+        if: ${{ !cancelled() && vars.SONAR_ENABLED == 'true' && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-backend-integration
+          path: backend/build/jacoco/*.exec
+          retention-days: 3
+      - name: Upload test results
+        if: ${{ !cancelled() && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-backend-integration
+          path: backend/build/test-results/integrationTest/*.xml
+          retention-days: 7
+      - name: Upload test reports
+        if: ${{ failure() && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-integration-reports
+          path: backend/build/reports/tests/
+          retention-days: 7
+
+  backend-checks:
+    name: Backend · OpenAPI and changelog checks
+    needs: [changes, backend-compile]
+    if: ${{ needs.changes.outputs.backend == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - name: Changelog, row level security, OpenAPI specification and database diagrams
+        run: >-
+          ./gradlew
+          test --tests '*ChangelogCompletenessTest'
+          integrationTest --tests '*OpenApiSpecificationTest' --tests '*RowLevelSecurityCoverageTest'
+          --tests '*DatabaseDiagramTest'
+      - name: OpenAPI specification is up to date
+        run: |
+          if ! git diff --exit-code -- openapi.yaml; then
+            echo "::error file=backend/openapi.yaml::openapi.yaml differs from the generated specification. Run the backend tests and commit the file."
+            exit 1
+          fi
+      - name: Database diagrams are up to date
+        run: |
+          if [ -n "$(git status --porcelain -- ../docs/developer/database)" ]; then
+            git status --porcelain -- ../docs/developer/database
+            echo "::error file=docs/developer/database/README.md::The database diagrams differ from the schema. Run DatabaseDiagramTest and commit docs/developer/database."
+            exit 1
+          fi
+
+  # Lint, unit tests and build in one job (requirement 129): one checkout and one npm ci instead of three. Lint and
+  # unit tests need a frontend change; the build also checks a backend change (the generated API client).
+  frontend:
+    name: Frontend · lint, unit tests and build
+    needs: [changes]
+    if: ${{ needs.changes.outputs.app == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # The API client is generated from backend/openapi.yaml (ADR-012) before linting.
+      - name: Lint and format
+        if: ${{ needs.changes.outputs.frontend == 'true' }}
+        run: |
+          npm run generate:api
+          npm run lint
+          npm run format:check
+      - name: Unit tests
+        if: ${{ needs.changes.outputs.frontend == 'true' }}
+        run: npm run test:report
+      - name: Upload test results
+        if: ${{ !cancelled() && needs.changes.outputs.frontend == 'true' && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-frontend-unit
+          path: frontend/reports/vitest-junit.xml
+          retention-days: 7
+      - name: Build
+        run: npm run build
+
+  desktop:
+    name: Desktop · checks
+    needs: [changes]
+    if: ${{ needs.changes.outputs.desktop == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      # Requirement 099: lint, format, unit tests, the TypeScript build and the licenses of the desktop app.
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+      - run: npm run licenses:check
+
+  mobile:
+    name: Mobile · checks
+    needs: [changes]
+    if: ${{ needs.changes.outputs.mobile == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      # Requirement 120: lint, format, unit tests, the start page bundle and the licenses of the apps.
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+      - run: npm run licenses:check
+
+  mobile-android:
+    name: Mobile · Android
+    needs: [changes]
+    # Not with the small image of scripts/ci-local.sh, which has no Android SDK (requirement 142).
+    if: ${{ needs.changes.outputs.mobile == 'true' && vars.CI_LOCAL_NO_ANDROID_SDK != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      # The debug APK and the unit tests of the native navigation rules (the runner has the Android SDK).
+      - run: npm run android:debug
+
+  # macOS minutes count ten times (requirement 129): pull requests build iOS only when mobile/ios/ changed; the
+  # nightly run and main build it always.
+  mobile-ios:
+    name: Mobile · iOS
+    needs: [changes]
+    if: ${{ needs.changes.outputs.ios == 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run sync
+      # A simulator build without signing: no Apple developer account before the publication (decision 301).
+      - run: >-
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      # The navigation rules (AppTests); the UI test needs the Docker stack and runs locally (mobile/TESTING.md).
+      - run: >-
+          xcodebuild -project ios/App/App.xcodeproj -scheme App
+          -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:AppTests CODE_SIGNING_ALLOWED=NO test
+
+  desktop-local:
+    name: Desktop · local app
+    needs: [changes, backend-compile]
+    if: ${{ needs.changes.outputs.desktop == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+      - name: Backend jar
+        working-directory: backend
+        run: ./gradlew bootJar
+      - name: Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      # Requirement 100: the app on this computer with bundled PostgreSQL and Java, on a virtual display.
+      - name: Local app end to end
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run prepare:local
+          npm run build
+          xvfb-run --auto-servernum npx playwright test local
+      - name: Upload the logs of the local app
+        if: ${{ failure() && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-local
+          path: desktop/test-results/
+          retention-days: 7
+
+  self-hosting-lint:
+    name: Self-hosting · shellcheck
+    needs: [changes]
+    if: ${{ needs.changes.outputs.infra == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The scripts of the package are POSIX sh, also for the BusyBox shell of Synology DSM (requirement 081).
+      - name: shellcheck
+        working-directory: infra
+        run: |
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:v0.10.0 -s sh -x \
+            self-hosting/setup.sh self-hosting/lib.sh self-hosting/test/install-test.sh \
+            self-hosting/test/lib-test.sh self-hosting/test/backup-test.sh self-hosting/backup/restore.sh \
+            self-hosting/update.sh self-hosting/backup/restore-point.sh self-hosting/test/update-test.sh \
+            images/installer/install.sh \
+            images/postgres/initdb/01-roles.sh images/postgres/bin/ot-entrypoint images/postgres/bin/ot-backup \
+            images/postgres/bin/ot-backup-env.sh images/postgres/bin/ot-backup-lib.sh images/postgres/test/lib-test.sh \
+            images/postgres/bin/ot-upgrade images/postgres/test/upgrade-test.sh
+      - name: Machine check and secrets of lib.sh
+        run: infra/self-hosting/test/lib-test.sh
+      - name: Date logic of the backup jobs
+        run: infra/images/postgres/test/lib-test.sh
+      - name: Compose file is valid
+        working-directory: infra/self-hosting
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          COMPOSE_FILE=compose.yml:ports-external.yml docker compose config --quiet
+          BACKUP_SHARE_PATH=/mnt COMPOSE_FILE=compose.yml:ports-caddy.yml:backup-share.yml docker compose config --quiet
+          OT_LAN_ADDRESS=192.168.1.10 COMPOSE_FILE=compose.yml:ports-lan.yml docker compose config --quiet
+          OT_EXPORT_DIR=/mnt OT_EXPORT_GID=100 COMPOSE_FILE=compose.yml:ports-caddy.yml:export-folder.yml docker compose config --quiet
+
+  licenses:
+    name: Licenses · check
+    needs: [changes]
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend dependencies (requirement 050)
+        working-directory: backend
+        run: ./gradlew checkLicenses
+      - name: Frontend dependencies
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run licenses:check
+
+  docker-images:
+    name: Docker · images
+    needs: [changes, backend-compile, frontend]
+    if: ${{ needs.changes.outputs.app == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      # The backend image packages the jar built here (backend/Dockerfile, ADR-009).
+      - name: Build backend jar
+        working-directory: backend
+        run: ./gradlew bootJar
+      # Builds with the layer cache of GitHub Actions (requirement 129): unchanged layers – the operating system, npm
+      # and Gradle dependencies – come from the cache instead of being built again.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          tags: opentenancy/backend:local
+          load: true
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+      - name: Build the frontend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: frontend/Dockerfile
+          tags: opentenancy/frontend:local
+          load: true
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+      # The Paperless-ngx stand-in of the demo connection (requirement 163): a small Node server, no cache needed.
+      - name: Build the Paperless-ngx stand-in image
+        run: docker build -t opentenancy/paperless-stand-in:local infra/paperless-stand-in
+      # Text recognition (requirement 168): part of the stack of the end-to-end tests and of the release.
+      - name: Build the text recognition image
+        run: docker build -f infra/images/ocr/Dockerfile -t opentenancy/ocr:local .
+      - name: Save the images
+        run: |
+          docker save opentenancy/backend:local opentenancy/frontend:local \
+            opentenancy/paperless-stand-in:local opentenancy/ocr:local | gzip > images.tar.gz
+      # The images of the self-hosting package (requirement 080) are built, not pushed; release.yml publishes them.
+      - name: Build the database and installer images
+        run: |
+          docker build -f infra/images/postgres/Dockerfile -t opentenancy-postgres:ci .
+          docker build -f infra/images/installer/Dockerfile -t opentenancy-installer:ci .
+          docker tag opentenancy/ocr:local opentenancy-ocr:ci
+          docker run --rm --entrypoint sh opentenancy-postgres:ci -c 'pgbackrest version && supercronic -version'
+          # The rendered job schedule, including the restore test on the first Sunday ("0#1", requirement 223).
+          docker run --rm --entrypoint sh -e BACKUP_TARGET=s3 opentenancy-postgres:ci -c \
+            '. /usr/local/lib/ot-backup/ot-backup-env.sh && render_crontab > /tmp/crontab && cat /tmp/crontab \
+              && grep -q "^0 4 \* \* 0#1 ot-backup restore-test$" /tmp/crontab && supercronic -test /tmp/crontab'
+          docker run --rm --entrypoint sh opentenancy-ocr:ci -c 'ocrmypdf --version && tesseract --list-langs'
+          for image in opentenancy-postgres:ci opentenancy-installer:ci opentenancy-ocr:ci opentenancy/backend:local opentenancy/frontend:local; do
+            docker run --rm --entrypoint ls "$image" /licenses/LICENSE /licenses/THIRD-PARTY-NOTICES.md
+          done
+      # Requirement 089 (ADR-039): operating system packages and libraries of the images; critical findings fail.
+      - name: Scan the images
+        run: |
+          curl -sSfL "https://raw.githubusercontent.com/aquasecurity/trivy/v0.76.2/contrib/install.sh" \
+            | sh -s -- -b /usr/local/bin v0.76.2
+          for image in opentenancy/backend:local opentenancy/frontend:local \
+              opentenancy-postgres:ci opentenancy-installer:ci opentenancy-ocr:ci; do
+            # gosu of the official postgres image only drops the root user at start (no network, no TLS); the Go
+            # standard library advisories of its binary are not reachable (docs/security/2026-11-security-analysis.md,
+            # docs/security/2026-12-security-analysis.md F3). Skipped by path, not by advisory ID in .trivyignore: the
+            # IDs change with every Go release and would also hide them in other Go binaries such as supercronic.
+            trivy image --quiet --ignorefile .trivyignore --ignore-unfixed --skip-files /usr/local/bin/gosu \
+              --severity MEDIUM,HIGH,CRITICAL "$image"
+            trivy image --quiet --ignorefile .trivyignore --ignore-unfixed --skip-files /usr/local/bin/gosu \
+              --severity CRITICAL --exit-code 1 "$image"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ github.actor != 'nektos/act' }}
+        with:
+          name: docker-images
+          path: images.tar.gz
+          retention-days: 1
+
+  e2e:
+    name: E2E · shard ${{ matrix.shard }}/3
+    needs: [changes, docker-images]
+    if: ${{ needs.changes.outputs.app == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ github.actor != 'nektos/act' }}
+        with:
+          name: docker-images
+      - name: Start the stack from the images
+        run: |
+          # Under act (scripts/ci-local.sh) the images are already in the shared Docker daemon.
+          if [ -f images.tar.gz ]; then gunzip -c images.tar.gz | docker load; fi
+          $COMPOSE up -d --no-build --wait
+
+      # Changeset paths must not depend on how the application is packaged (see db.changelog-master.xml).
+      - name: Liquibase recorded classpath-relative changeset paths
+        if: matrix.shard == 1
+        run: |
+          query="SELECT id, filename FROM databasechangelog WHERE filename NOT LIKE 'db/changelog/%'"
+          unexpected=$($COMPOSE exec -T db psql -U ot -d opentenancy -tA -c "$query")
+          if [ -n "$unexpected" ]; then
+            echo "::error::Unexpected changeset paths in databasechangelog: $unexpected"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # The browsers of the Playwright version (requirement 129); their system packages still come from apt.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(jq -r '.packages["node_modules/@playwright/test"].version' frontend/package-lock.json)" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+
+      # apt has no network timeout by default and hung twice for 25+ minutes on the runner's package mirror:
+      # bounded timeouts and retries make a slow mirror fail fast and try again.
+      - name: Install dependencies and browser
+        working-directory: frontend
+        timeout-minutes: 20
+        run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-network-timeouts > /dev/null
+          npm ci
+          for attempt in 1 2 3; do
+            timeout 360 npx playwright install --with-deps chromium && exit 0
+            echo "::warning::Browser installation attempt $attempt failed or timed out"
+            sudo pkill -x apt-get || true
+            sleep 10
+          done
+          exit 1
+
+      - name: End-to-end tests against the containers
+        working-directory: frontend
+        env:
+          E2E_JUNIT_FILE: reports/playwright-junit-${{ matrix.shard }}.xml
+        run: npm run e2e:stack -- --shard=${{ matrix.shard }}/3
+
+      - name: Frontend access log
+        if: ${{ !cancelled() }}
+        run: $COMPOSE logs --no-color frontend > frontend-access-${{ matrix.shard }}.log
+
+      - name: Upload test results and access log
+        if: ${{ !cancelled() && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-e2e-${{ matrix.shard }}
+          path: |
+            frontend/reports/playwright-junit-${{ matrix.shard }}.xml
+            frontend-access-${{ matrix.shard }}.log
+          retention-days: 7
+
+      - name: Upload Playwright report
+        if: ${{ failure() && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+
+      - name: Container logs
+        if: failure()
+        run: $COMPOSE logs --no-color
+
+  # Requirement 090: the core flows (@core) in Firefox and WebKit, the portal (@mobile) on two phones. One project
+  # after another: the suites change shared demo data.
+  # Firefox, WebKit and the phone profiles at night and on main only (requirement 129); pull requests run Chromium.
+  e2e-browsers:
+    name: E2E · browsers
+    needs: [changes, docker-images]
+    if: ${{ needs.changes.outputs.app == 'true' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ github.actor != 'nektos/act' }}
+        with:
+          name: docker-images
+      - name: Start the stack from the images
+        run: |
+          # Under act (scripts/ci-local.sh) the images are already in the shared Docker daemon.
+          if [ -f images.tar.gz ]; then gunzip -c images.tar.gz | docker load; fi
+          $COMPOSE up -d --no-build --wait
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # The browsers of the Playwright version (requirement 129); their system packages still come from apt.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(jq -r '.packages["node_modules/@playwright/test"].version' frontend/package-lock.json)" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-all
+
+      # apt has no network timeout by default and hung twice for 25+ minutes on the runner's package mirror:
+      # bounded timeouts and retries make a slow mirror fail fast and try again.
+      - name: Install dependencies and browsers
+        working-directory: frontend
+        timeout-minutes: 20
+        run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-network-timeouts > /dev/null
+          npm ci
+          for attempt in 1 2 3; do
+            timeout 600 npx playwright install --with-deps firefox webkit chromium && exit 0
+            echo "::warning::Browser installation attempt $attempt failed or timed out"
+            sudo pkill -x apt-get || true
+            sleep 10
+          done
+          exit 1
+
+      - name: End-to-end tests against the containers
+        working-directory: frontend
+        run: |
+          status=0
+          for project in firefox webkit mobile-android mobile-ios; do
+            E2E_BASE_URL=http://localhost:8000 E2E_JUNIT_FILE="reports/playwright-junit-$project.xml" \
+              npx playwright test --project="$project" || status=1
+          done
+          exit $status
+
+      # Requirement 099: the desktop app (Electron) against the same stack, on a virtual display.
+      - name: Desktop app against the containers
+        working-directory: desktop
+        run: |
+          npm ci
+          E2E_BASE_URL=http://localhost:8000 xvfb-run --auto-servernum npm run e2e
+
+      - name: Upload test results
+        if: ${{ !cancelled() && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-e2e-browsers
+          path: frontend/reports/playwright-junit-*.xml
+          retention-days: 7
+
+      - name: Upload Playwright report
+        if: ${{ failure() && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-browsers
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+            desktop/test-results/
+          retention-days: 7
+
+      - name: Container logs
+        if: failure()
+        run: $COMPOSE logs --no-color
+
+  # Requirement 162: whole business processes across several users; separate from the suites, on main only (and in
+  # scripts/ci-local.sh --all).
+  e2e-scenarios:
+    name: E2E · scenarios
+    needs: [changes, docker-images]
+    if: ${{ needs.changes.outputs.app == 'true' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ github.actor != 'nektos/act' }}
+        with:
+          name: docker-images
+      - name: Start the stack from the images
+        run: |
+          # Under act (scripts/ci-local.sh) the images are already in the shared Docker daemon.
+          if [ -f images.tar.gz ]; then gunzip -c images.tar.gz | docker load; fi
+          $COMPOSE up -d --no-build --wait
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(jq -r '.packages["node_modules/@playwright/test"].version' frontend/package-lock.json)" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Install dependencies and Chromium
+        working-directory: frontend
+        timeout-minutes: 20
+        run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+            | sudo tee /etc/apt/apt.conf.d/99-network-timeouts > /dev/null
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Scenarios against the containers
+        working-directory: frontend
+        env:
+          E2E_JUNIT_FILE: reports/playwright-junit-scenarios.xml
+        run: npm run e2e:scenarios:stack
+
+      - name: Upload Playwright report
+        if: ${{ failure() && github.actor != 'nektos/act' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-scenarios
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+
+      - name: Container logs
+        if: failure()
+        run: $COMPOSE logs --no-color
+
+  access-log:
+    name: E2E · access log check
+    needs: [changes, e2e]
+    # Not under act (requirement 142): the logs of the shards arrive as artifacts.
+    if: ${{ !cancelled() && needs.changes.outputs.app == 'true' && github.actor != 'nektos/act' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ github.actor != 'nektos/act' }}
+        with:
+          pattern: results-e2e-*
+          merge-multiple: true
+      # GDPR: search terms can contain names; the frontend access log must not contain query strings or link tokens.
+      - name: Access log contains no query strings or tokens
+        run: |
+          ls frontend-access-*.log
+          if grep -E '"[A-Z]+ [^ ]*\?' frontend-access-*.log; then
+            echo "::error::The nginx access log contains query strings"
+            exit 1
+          fi
+          # Requirement 188: no secret link token either (they are 40 to 60 characters of base64url).
+          if grep -E '"[A-Z]+ /(api/v1/public/[a-z-]+|api/v1/calendar/feed|listing|application|order|confirm)/[A-Za-z0-9_-]{40,}' frontend-access-*.log; then
+            echo "::error::The nginx access log contains a secret link token"
+            exit 1
+          fi
+
+  test-report:
+    name: Test report
+    needs: [changes, backend-unit, backend-integration, frontend, e2e, e2e-browsers]
+    # Not in local runs with act (requirement 142): the report is a check run on GitHub.
+    if: ${{ !cancelled() && needs.changes.outputs.code == 'true' && github.actor != 'nektos/act' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ github.actor != 'nektos/act' }}
+        with:
+          pattern: results-*
+          path: results
+      # Totals per test kind; kinds without results (a cancelled job) are marked.
+      - name: Tests per kind
+        run: node scripts/test-summary.mjs results >> "$GITHUB_STEP_SUMMARY"
+      - uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
+        with:
+          check_name: Test report
+          comment_mode: ${{ github.event_name == 'pull_request' && 'always' || 'off' }}
+          job_summary: true
+          files: |
+            results/results-backend-unit/*.xml
+            results/results-backend-integration/*.xml
+            results/results-frontend-unit/*.xml
+            results/results-e2e-*/*.xml
+
+  # SonarQube Cloud (requirement 107, decision 325): switched on at the publication with the variable SONAR_ENABLED
+  # and the secret SONAR_TOKEN. The quality gate "Sonar way" on new code decides; a failed gate fails "CI · result".
+  # Pull requests from forks have no token and are analysed after the merge on main.
+  sonar:
+    name: Quality · SonarQube
+    needs: [changes, backend-unit, backend-integration]
+    # At night and on main only (requirement 129).
+    if: >-
+      ${{ !cancelled() && vars.SONAR_ENABLED == 'true' && needs.changes.outputs.code == 'true'
+      && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ github.actor != 'nektos/act' }}
+        with:
+          pattern: coverage-backend-*
+          path: backend/build/jacoco
+          merge-multiple: true
+      - name: Backend classes, libraries and coverage report
+        working-directory: backend
+        run: ./gradlew testClasses sonarLibraries jacocoTestReport -x test -x integrationTest
+      - name: Frontend and desktop coverage
+        run: |
+          (cd frontend && npm ci && npm run test:coverage)
+          (cd desktop && npm ci && npm run test:coverage)
+      - name: Scan and quality gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo "No SONAR_TOKEN (pull request from a fork): the analysis follows on main."
+            exit 0
+          fi
+          libraries=$(paste -sd, backend/build/sonar-libraries.txt)
+          docker run --rm -e SONAR_HOST_URL=https://sonarcloud.io -e SONAR_TOKEN -e GITHUB_ACTIONS -e GITHUB_REF \
+            -e GITHUB_EVENT_PATH -e GITHUB_EVENT_NAME -e GITHUB_REPOSITORY -e GITHUB_SHA \
+            -v "$GITHUB_EVENT_PATH:$GITHUB_EVENT_PATH:ro" -v "$PWD:$PWD" -v "$HOME/.gradle:$HOME/.gradle:ro" -w "$PWD" \
+            sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0 \
+            -Dsonar.organization="${{ github.repository_owner }}" \
+            -Dsonar.java.libraries="$libraries" -Dsonar.java.test.libraries="$libraries" \
+            -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600
+
+  # The one required check of this workflow (requirement 106): jobs skipped by the area filter count as passed, so
+  # branch protection needs no list of single jobs (skipped matrix jobs would never report their names).
+  result:
+    name: CI · result
+    needs:
+      - changes
+      - backend-compile
+      - backend-unit
+      - backend-integration
+      - backend-checks
+      - frontend
+      - desktop
+      - desktop-local
+      - self-hosting-lint
+      - licenses
+      - docker-images
+      - e2e
+      - e2e-browsers
+      - e2e-scenarios
+      - access-log
+      - test-report
+      - sonar
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was not needed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            case "$result" in
+              success | skipped) ;;
+              *)
+                echo "A job ended with: $result"
+                exit 1
+                ;;
+            esac
+          done
+          echo "All jobs passed or were not needed."
+
+  # A red nightly run opens the issue "Nightly CI failed" or adds a comment to the open one; the next green nightly
+  # run closes it (requirement 129, decision 368). No emails for every red run.
+  nightly-report:
+    name: CI · nightly report
+    needs: [result]
+    if: ${{ always() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.result.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nightly CI failed"
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ "$RESULT" = success ]; then
+            if [ -n "$number" ]; then
+              gh issue close "$number" --comment "The nightly run is green again: $RUN_URL"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue comment "$number" --body "Still red: $RUN_URL"
+          else
+            gh issue create --title "$title" --body "The nightly CI run failed: $RUN_URL"
+          fi

@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Master changelog. Changesets live in changes/ as Liquibase XML changelogs (ADR-021), one file per change,
+    prefixed with a sequence number (e.g. 0005-property.xml). Every new file must be listed here.
+
+    Explicit includes instead of includeAll: includeAll records the physical resource path, which is
+    "BOOT-INF/classes/db/..." when the application runs from the extracted jar in the Docker image.
+    Liquibase would then treat all changesets as new and run them again on an existing database.
+-->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0000-baseline" author="opentenancy">
+        <tagDatabase tag="baseline"/>
+    </changeSet>
+
+    <include file="changes/0001-app-role.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0002-tenant-context.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0003-organization-and-users.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0004-dev-seed-organizations.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0005-dev-seed-manager-accountant.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0006-audit-fields.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0007-property-and-building.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0008-dev-seed-properties.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0009-unit.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0010-dev-seed-units.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0011-contacts.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0012-dev-seed-contacts.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0013-ownership.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0014-dev-seed-ownership.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0015-document.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0016-lease.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0017-dev-seed-leases.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0018-charge.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0019-dev-seed-accounting-start.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0020-payments.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0021-dev-seed-payments.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0022-dunning.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0023-rent-increase.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0024-dev-seed-rent-adjustments.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0025-cost-types.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0026-bills.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0027-dev-seed-bills.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0028-meters.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0029-dev-seed-meters.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0030-utility-statements.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0031-statement-sending.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0032-tasks.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0033-dev-seed-tasks.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0034-tickets.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0035-dev-seed-tickets.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0036-communication.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0037-dev-seed-communication.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0038-handover-protocols.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0039-dev-seed-handover-protocols.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0040-users-and-invitations.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0041-dev-seed-users.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0042-owner-statements.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0043-dev-seed-owner-statements.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0044-datev-export.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0045-dev-seed-datev.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0046-audit-log.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0047-bulk-runs.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0048-dev-seed-bulk-runs.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0049-portal.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0050-dev-seed-portal.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0051-heating-costs.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0052-dev-seed-heating.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0053-condominium.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0054-dev-seed-condominium.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0055-community-statement.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0056-dev-seed-community-statement.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0057-meetings.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0058-dev-seed-meetings.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0059-owner-portal.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0060-dev-seed-owner-portal.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0061-normalize-phone-numbers.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0062-selection-lists.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0063-contact-service-provider-export.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0064-document-types.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0065-subsidized-housing.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0066-dev-seed-subsidized-housing.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0067-pictures.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0068-tour.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0069-letter-layout.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0070-dev-seed-letter-layout.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0071-document-templates.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0072-dev-seed-document-templates.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0073-correspondence-language.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0074-dev-seed-correspondence-language.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0075-portal-request.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0076-dev-seed-portal-requests.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0077-tenant-meter-readings.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0078-occupants-and-permissions.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0079-processes.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0080-sales.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0081-jurisdiction-heating-shares.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0082-dev-seed-jurisdictions.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0083-lease-contracts.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0084-rent-due-dates.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0085-expense-groups.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0086-dev-seed-history.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0087-report-export.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0088-loans.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0089-dev-seed-loan.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0090-tax-overview.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0091-dev-seed-depreciation.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0092-deposits.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0093-dev-seed-deposits.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0094-owner-portal-charts.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0095-dev-seed-owner-lease.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0096-statement-positions.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0097-statement-checks.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0098-dev-seed-plausibility.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0099-house-rules.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0100-installation-bootstrap.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0101-installation-alert.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0102-user-language.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0103-document-dispatch.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0104-contact-notes.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0105-dev-seed-notes.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0106-task-board-statuses.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0107-picture-groups.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0108-local-user-credential.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0109-dev-seed-showcase.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0110-session-timeout.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0111-profile-pictures.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0112-audit-undo.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0113-note-pinned.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0114-colour-scheme.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0115-audit-undoes.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0116-letters-in-portal.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0117-tour-progress.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0118-search.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0119-notifications.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0120-portal-notifications.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0121-dev-seed-notifications.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0122-statement-flow.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0123-organization-setup.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0124-data-transfer.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0125-mailbox.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0126-note-message-id.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0127-paperless-connection.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0128-dev-seed-paperless.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0129-paperless-inbox.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0130-document-text.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0131-paperless-export.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0132-ticket-document.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0133-house-rules-content.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0134-service-contracts.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0135-dev-seed-service-contracts.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0136-inspection-plan.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0137-dev-seed-inspections.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0138-key-register.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0139-dev-seed-keys.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0140-appointments.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0141-dev-seed-appointments.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0142-circulars.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0143-dev-seed-circulars.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0144-site-inspections.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0145-reletting.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0146-sepa-direct-debit.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0147-dev-seed-direct-debit.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0148-e-invoices.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0149-consumption-information.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0150-dev-seed-consumption.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0151-contractor-link.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0152-confirmation-link.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0153-owner-reports.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0154-mailbox-notice.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0155-export-schedule.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0156-job-state.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0157-undelivered-emails.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0158-transfer-attempts.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0159-silent-failure-notifications.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0160-dev-seed-readings.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0162-payment-split.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0165-owner-gaps.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0170-system-mailbox.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0174-lease-permission-surcharge-note.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0179-properties-outside-germany.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0180-dev-seed-phase-42.xml" relativeToChangelogFile="true"/>
+</databaseChangeLog>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0116-letters-in-portal" author="opentenancy">
+        <comment>
+            Portal documents (requirement 136, decision 374): letters to contacts with a portal account appear in their
+            portal unless the organization switches it off; the current house rules are shared with tenants and owners.
+        </comment>
+        <addColumn tableName="organization">
+            <column name="show_letters_in_portal" type="boolean" defaultValueBoolean="true"
+                    remarks="Letters appear in the portal of their recipients (requirement 136)">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql splitStatements="false">
+UPDATE document SET portal_audience = 'BOTH' WHERE category = 'HOUSE_RULES' AND portal_audience = 'TENANTS';
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+UPDATE document SET portal_audience = 'TENANTS' WHERE category = 'HOUSE_RULES' AND portal_audience = 'BOTH';
+ALTER TABLE organization DROP COLUMN show_letters_in_portal;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

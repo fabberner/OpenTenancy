@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0113-note-pinned" author="opentenancy">
+        <comment>
+            Pinned notes (requirement 125, decision 357): a note is pinned per object it concerns, so the link of the
+            note to a property, unit, contact or lease holds the time it was pinned; empty for notes not pinned.
+        </comment>
+        <addColumn tableName="contact_note_link">
+            <column name="pinned_at" type="timestamptz"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

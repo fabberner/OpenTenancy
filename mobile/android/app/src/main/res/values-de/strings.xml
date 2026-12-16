@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Files in the app (decision 353). -->
+    <string name="file_too_large">„%1$s“ ist größer als 50 MB und kann in der App nicht geöffnet werden. Laden Sie die Datei im Browser herunter.</string>
+    <string name="file_failed">Die Datei konnte nicht geöffnet werden.</string>
+    <string name="file_share">Öffnen oder teilen</string>
+</resources>

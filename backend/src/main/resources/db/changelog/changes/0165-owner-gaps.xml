@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0165-owner-gaps" author="opentenancy">
+        <comment>
+            Owners and WEG (requirement 215): one owner of a unit as recipient of letters (L51) and the task kind
+            BUDGET_MISSING, the reminder in December when the budget does not continue (L1, decision 105).
+        </comment>
+        <addColumn tableName="ownership">
+            <column name="letter_recipient" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END', 'PROCESS_STEP',
+    'LOAN_FIXED_INTEREST_END', 'BACKUP', 'CONTRACT_NOTICE', 'INSPECTION', 'BUDGET_MISSING'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM task WHERE kind = 'BUDGET_MISSING';
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END', 'PROCESS_STEP',
+    'LOAN_FIXED_INTEREST_END', 'BACKUP', 'CONTRACT_NOTICE', 'INSPECTION'));
+ALTER TABLE ownership DROP COLUMN letter_recipient;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

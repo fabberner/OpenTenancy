@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0129-paperless-inbox" author="opentenancy">
+        <comment>
+            The document inbox from Paperless-ngx (requirement 164, decisions 424–430): documents remember the
+            Paperless document they were filed from; paperless_filing records what happened to a Paperless document
+            (filed, ignored) and whether its tags were switched; paperless_assignment remembers which contact a
+            Paperless correspondent is and which category a Paperless document type means; paperless_inbox_state holds
+            the job's last fetch and the last document notified (apart from the connection, whose version must not
+            rise every five minutes). New notification kind DOCUMENT_INBOX_NEW.
+        </comment>
+        <addColumn tableName="document">
+            <column name="paperless_document_id" type="bigint"/>
+        </addColumn>
+        <createTable tableName="paperless_filing">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" foreignKeyName="paperless_filing_tenant_id_fkey"
+                             references="organization(id)"/>
+            </column>
+            <column name="paperless_document_id" type="bigint"><constraints nullable="false"/></column>
+            <column name="outcome" type="varchar(10)"><constraints nullable="false"/></column>
+            <column name="title" type="varchar(300)"/>
+            <column name="document_id" type="bigint"/>
+            <column name="bill_id" type="bigint"/>
+            <column name="tags_updated" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="paperless_filing" columnNames="tenant_id, paperless_document_id"
+                             constraintName="paperless_filing_tenant_id_paperless_document_id_key"/>
+        <addForeignKeyConstraint baseTableName="paperless_filing" baseColumnNames="document_id"
+                                 constraintName="paperless_filing_document_id_fkey" referencedTableName="document"
+                                 referencedColumnNames="id" onDelete="SET NULL"/>
+        <addForeignKeyConstraint baseTableName="paperless_filing" baseColumnNames="bill_id"
+                                 constraintName="paperless_filing_bill_id_fkey" referencedTableName="bill"
+                                 referencedColumnNames="id" onDelete="SET NULL"/>
+        <createIndex tableName="paperless_filing" indexName="paperless_filing_document_id_idx">
+            <column name="document_id"/>
+        </createIndex>
+        <createIndex tableName="paperless_filing" indexName="paperless_filing_bill_id_idx">
+            <column name="bill_id"/>
+        </createIndex>
+        <createTable tableName="paperless_assignment">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" foreignKeyName="paperless_assignment_tenant_id_fkey"
+                             references="organization(id)"/>
+            </column>
+            <column name="kind" type="varchar(20)"><constraints nullable="false"/></column>
+            <column name="paperless_id" type="bigint"><constraints nullable="false"/></column>
+            <column name="contact_id" type="bigint"/>
+            <column name="category" type="varchar(30)"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="paperless_assignment" columnNames="tenant_id, kind, paperless_id"
+                             constraintName="paperless_assignment_tenant_id_kind_paperless_id_key"/>
+        <addForeignKeyConstraint baseTableName="paperless_assignment" baseColumnNames="contact_id"
+                                 constraintName="paperless_assignment_contact_id_fkey" referencedTableName="contact"
+                                 referencedColumnNames="id" onDelete="CASCADE"/>
+        <createIndex tableName="paperless_assignment" indexName="paperless_assignment_contact_id_idx">
+            <column name="contact_id"/>
+        </createIndex>
+        <createTable tableName="paperless_inbox_state">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" unique="true" uniqueConstraintName="paperless_inbox_state_tenant_id_key"
+                             foreignKeyName="paperless_inbox_state_tenant_id_fkey" references="organization(id)"/>
+            </column>
+            <column name="last_fetch_at" type="timestamptz"/>
+            <column name="last_problem" type="varchar(40)"/>
+            <column name="last_notified_document_id" type="bigint"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE paperless_filing ADD CONSTRAINT paperless_filing_outcome_check CHECK (outcome IN ('FILED', 'IGNORED'));
+ALTER TABLE paperless_assignment ADD CONSTRAINT paperless_assignment_kind_check
+    CHECK (kind IN ('CORRESPONDENT', 'DOCUMENT_TYPE'));
+ALTER TABLE paperless_assignment ADD CONSTRAINT paperless_assignment_target_check
+    CHECK ((kind = 'CORRESPONDENT' AND contact_id IS NOT NULL AND category IS NULL)
+        OR (kind = 'DOCUMENT_TYPE' AND contact_id IS NULL AND category IS NOT NULL));
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON paperless_filing
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON paperless_filing
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE paperless_filing ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paperless_filing FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON paperless_filing
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON paperless_assignment
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON paperless_assignment
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE paperless_assignment ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paperless_assignment FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON paperless_assignment
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON paperless_inbox_state
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE paperless_inbox_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paperless_inbox_state FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON paperless_inbox_state
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'PORTAL_DOCUMENT', 'PORTAL_LETTER',
+                    'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING'));
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM notification WHERE kind = 'DOCUMENT_INBOX_NEW';
+DELETE FROM notification_preference WHERE kind = 'DOCUMENT_INBOX_NEW';
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'PORTAL_DOCUMENT', 'PORTAL_LETTER', 'PORTAL_STATUS',
+                    'PORTAL_REPLY', 'PORTAL_READING'));
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS'));
+DROP TABLE paperless_inbox_state;
+DROP TABLE paperless_assignment;
+DROP TABLE paperless_filing;
+ALTER TABLE document DROP COLUMN paperless_document_id;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

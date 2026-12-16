@@ -1,0 +1,77 @@
+#!/bin/sh
+# Major upgrade of the database cluster (requirement 102, decision 311), run as root by ot-entrypoint before the
+# official entrypoint, and by update.sh after a successful update:
+#   ot-upgrade                     a cluster of an older major version and none of this one: pg_upgrade --copy
+#   ot-upgrade remove-old EPOCH    removes clusters upgraded before EPOCH (the way back of the previous update)
+# Since PostgreSQL 18 the official image keeps each major version in /var/lib/postgresql/<major>/docker, so the old
+# cluster stays next to the new one: it is the way back until the next successful update.
+set -eu
+
+root=/var/lib/postgresql
+new=${PGDATA:-$root/$PG_MAJOR/docker}
+
+say() {
+    printf 'ot-upgrade: %s\n' "$*" >&2
+}
+
+# The older major versions whose binaries this image has (installed for the upgrade).
+old_majors() {
+    for dir in /usr/lib/postgresql/*/bin; do
+        major=$(basename "$(dirname "$dir")")
+        [ "$major" = "$PG_MAJOR" ] || echo "$major"
+    done | sort -rn
+}
+
+upgrade() {
+    [ ! -s "$new/PG_VERSION" ] || return 0
+    for major in $(old_majors); do
+        old=$root/$major/docker
+        if [ ! -s "$old/PG_VERSION" ] || [ -e "$old/UPGRADED" ]; then
+            continue
+        fi
+        say "Upgrading the database from PostgreSQL $major to $PG_MAJOR (the old cluster is kept) ..."
+        if [ -e "$old/postmaster.pid" ]; then
+            say "The cluster of PostgreSQL $major was not shut down cleanly. Start the previous version once and stop it with 'docker compose stop db', then update again."
+            exit 1
+        fi
+        rm -rf "${root:?}/${PG_MAJOR:?}"
+        mkdir -p "$new"
+        chown -R postgres:postgres "$root/$PG_MAJOR"
+        chmod 700 "$new"
+        # Same superuser, encoding and checksums as the official entrypoint created the old cluster with.
+        # shellcheck disable=SC2086 # POSTGRES_INITDB_ARGS holds several arguments
+        gosu postgres initdb -D "$new" --username="${POSTGRES_USER:-postgres}" ${POSTGRES_INITDB_ARGS:-} > /dev/null
+        cp "$old/pg_hba.conf" "$new/pg_hba.conf"
+        if ! (cd "$root" && gosu postgres pg_upgrade \
+            --old-bindir="/usr/lib/postgresql/$major/bin" --new-bindir="/usr/lib/postgresql/$PG_MAJOR/bin" \
+            --old-datadir="$old" --new-datadir="$new" --username="${POSTGRES_USER:-postgres}" --copy >&2); then
+            rm -rf "${root:?}/${PG_MAJOR:?}"
+            say "The upgrade failed; the cluster of PostgreSQL $major is unchanged. Go back to the previous version."
+            exit 1
+        fi
+        date -u +%Y-%m-%dT%H:%M:%SZ > "$old/UPGRADED"
+        say "Upgraded to PostgreSQL $PG_MAJOR."
+        return 0
+    done
+}
+
+# Removes old clusters whose upgrade happened before EPOCH (seconds), i.e. in an earlier update.
+remove_old() {
+    for marker in "$root"/*/docker/UPGRADED; do
+        [ -e "$marker" ] || continue
+        if [ "$(stat -c %Y "$marker")" -lt "$1" ]; then
+            dir=$(dirname "$(dirname "$marker")")
+            rm -rf "$dir"
+            say "Removed the old cluster $dir."
+        fi
+    done
+}
+
+case "${1:-upgrade}" in
+    upgrade) upgrade ;;
+    remove-old) remove_old "$2" ;;
+    *)
+        sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//' >&2
+        exit 2
+        ;;
+esac

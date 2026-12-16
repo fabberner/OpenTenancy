@@ -1,0 +1,11 @@
+# Folder of the automatic export (requirement 206), e.g. a mounted cloud storage. "./setup.sh export-folder PATH" adds
+# this file to COMPOSE_FILE. The application does not run as root: it writes as a member of the group of the folder.
+services:
+  backend:
+    environment:
+      APP_EXPORT_DIRECTORY: /export
+      APP_EXPORT_LABEL: ${OT_EXPORT_DIR}
+    group_add:
+      - "${OT_EXPORT_GID:?OT_EXPORT_GID is missing in .env}"
+    volumes:
+      - ${OT_EXPORT_DIR:?OT_EXPORT_DIR is missing in .env}:/export

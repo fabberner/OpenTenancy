@@ -1,0 +1,604 @@
+<ng-container *transloco="let t; currentLang as lang">
+  @if (property.isLoading() || busy()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (property.error()) {
+    <ot-page-header [crumbs]="[{ label: t('properties.title'), link: '/properties' }]" />
+    <ot-notice tone="error" role="alert" data-testid="load-error">{{
+      t('properties.notFound')
+    }}</ot-notice>
+  } @else if (property.hasValue()) {
+    @let p = property.value();
+    <!-- Requirement 133: the common page header. -->
+    <ot-page-header [crumbs]="[{ label: t('properties.title'), link: '/properties' }]">
+      @if (p.coverDocumentId) {
+        <ot-thumbnail
+          pageHeaderPicture
+          class="cover"
+          [documentId]="p.coverDocumentId"
+          [alt]="p.name"
+          data-testid="property-cover"
+        />
+      }
+      <div class="ot-title">
+        <h1 data-testid="property-title">{{ p.name }}</h1>
+        <ot-help-link chapter="properties" anchor="detail" />
+      </div>
+      <ot-jurisdiction [jurisdiction]="p.jurisdiction" />
+      @if (archived()) {
+        <mat-chip disabled data-testid="property-archived">{{ t('properties.archived') }}</mat-chip>
+      }
+      <ng-container ngProjectAs="[pageHeaderActions]">
+        <!-- Requirement 192: at most three actions; circular, archive and delete in "More". -->
+        @if (currentUser.canWriteLetters() && !archived()) {
+          <button
+            matButton
+            type="button"
+            data-testid="property-serial-letter"
+            (click)="serialLetter(p.id)"
+          >
+            <mat-icon>forward_to_inbox</mat-icon>
+            {{ t('letters.serial.action') }}
+          </button>
+        }
+        @if (currentUser.canEditMasterData() && !archived()) {
+          <button matButton type="button" data-testid="property-edit" (click)="edit(p)">
+            <mat-icon>edit</mat-icon>
+            {{ t('common.edit') }}
+          </button>
+        }
+        @if (
+          currentUser.canEditMasterData() ||
+          ((currentUser.canWriteLetters() || currentUser.canEditTasks()) && !archived())
+        ) {
+          <button
+            matIconButton
+            type="button"
+            data-testid="page-more"
+            [matMenuTriggerFor]="more"
+            [attr.aria-label]="t('common.more')"
+            [matTooltip]="t('common.more')"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #more="matMenu">
+            @if (currentUser.canEditTasks() && !archived()) {
+              <button
+                mat-menu-item
+                type="button"
+                data-testid="property-plan-appointment"
+                (click)="planAppointment(p)"
+              >
+                <mat-icon>event</mat-icon>
+                {{ t('appointments.plan') }}
+              </button>
+            }
+            @if (currentUser.canWriteLetters() && !archived()) {
+              <button
+                mat-menu-item
+                type="button"
+                data-testid="property-circular"
+                (click)="circular(p.id)"
+              >
+                <mat-icon>campaign</mat-icon>
+                {{ t('circulars.action') }}
+              </button>
+            }
+            @if (currentUser.canEditMasterData()) {
+              @if (archived()) {
+                <button
+                  mat-menu-item
+                  type="button"
+                  data-testid="property-restore"
+                  [disabled]="busy()"
+                  (click)="setArchived(p, false)"
+                >
+                  <mat-icon>unarchive</mat-icon>
+                  {{ t('properties.restore') }}
+                </button>
+              } @else {
+                <button
+                  mat-menu-item
+                  type="button"
+                  data-testid="property-archive"
+                  [disabled]="busy()"
+                  (click)="setArchived(p, true)"
+                >
+                  <mat-icon>archive</mat-icon>
+                  {{ t('properties.archive') }}
+                </button>
+              }
+              <button
+                mat-menu-item
+                type="button"
+                data-testid="property-delete"
+                [disabled]="busy()"
+                (click)="delete(p)"
+              >
+                <mat-icon>delete</mat-icon>
+                {{ t('common.delete') }}
+              </button>
+            }
+          </mat-menu>
+        }
+      </ng-container>
+      <ot-change-info pageHeaderInfo table="property" [recordId]="p.id" />
+    </ot-page-header>
+
+    @if (archived()) {
+      <p class="hint" data-testid="archived-hint">{{ t('properties.archivedHint') }}</p>
+    }
+
+    <ot-tab-groups [state]="tabs" [groups]="tabGroups" prefix="property" testId="property-tabs">
+      @switch (tabs.current()) {
+        @case ('overview') {
+          <!-- Requirement 133: the cards of the overview side by side, the tables below. -->
+          <div class="tiles">
+            <mat-card appearance="outlined" class="card">
+              <!-- Requirement 192: every data card has its title. -->
+              <mat-card-header>
+                <mat-card-title>{{ t('properties.overview') }}</mat-card-title>
+              </mat-card-header>
+              <mat-card-content>
+                <dl class="facts">
+                  <dt>{{ t('properties.fields.address') }}</dt>
+                  <dd data-testid="property-address">
+                    {{ p.address.street }} {{ p.address.houseNumber }}
+                    @if (p.address.addressSupplement) {
+                      <br />{{ p.address.addressSupplement }}
+                    }
+                    <br />{{ p.address.zipCode }} {{ p.address.city }}
+                    @if (p.address.countryCode !== 'DE') {
+                      <br /><ot-flag [country]="p.address.countryCode" />{{ p.address.countryCode }}
+                    }
+                  </dd>
+                  @if (p.description) {
+                    <dt>{{ t('properties.fields.description') }}</dt>
+                    <dd class="description">{{ p.description }}</dd>
+                  }
+                  <dt>{{ t('properties.fields.bankAccounts') }}</dt>
+                  <dd data-testid="property-bank-accounts">
+                    @for (a of propertyAccounts(); track a.id) {
+                      <div>{{ a.name }} · {{ formatIbanOf(a.iban) }}</div>
+                    } @empty {
+                      <div class="hint">{{ t('properties.bankAccountsNone') }}</div>
+                    }
+                    <a routerLink="/accounting" [queryParams]="{ tab: 'accounts' }">{{
+                      t('properties.bankAccountsManage')
+                    }}</a>
+                  </dd>
+                </dl>
+              </mat-card-content>
+            </mat-card>
+
+            @if (singleBuilding(); as b) {
+              <mat-card appearance="outlined" class="card" data-testid="single-building">
+                <mat-card-header>
+                  <mat-card-title>{{ t('buildings.data') }}</mat-card-title>
+                </mat-card-header>
+                <mat-card-content>
+                  <dl class="facts">
+                    <dt>{{ t('buildings.fields.yearOfConstruction') }}</dt>
+                    <dd data-testid="building-year-value">{{ b.yearOfConstruction ?? '–' }}</dd>
+                    <dt>{{ t('buildings.fields.numberOfFloors') }}</dt>
+                    <dd>{{ b.numberOfFloors ?? '–' }}</dd>
+                    <dt>{{ t('buildings.fields.residentialAreaSqm') }}</dt>
+                    <dd>
+                      {{ formatArea(b.residentialAreaSqm, lang) }}
+                    </dd>
+                    <dt>{{ t('buildings.fields.commercialAreaSqm') }}</dt>
+                    <dd>
+                      {{ formatArea(b.commercialAreaSqm, lang) }}
+                    </dd>
+                    <dt>{{ t('buildings.fields.historicPreservation') }}</dt>
+                    <dd>{{ t(b.historicPreservation ? 'common.yes' : 'common.no') }}</dd>
+                  </dl>
+                </mat-card-content>
+                @if (canEdit()) {
+                  <mat-card-actions>
+                    <button
+                      matButton
+                      type="button"
+                      data-testid="building-edit-single"
+                      (click)="editBuilding(p, b)"
+                    >
+                      <mat-icon>edit</mat-icon>
+                      {{ t('buildings.editData') }}
+                    </button>
+                    <button
+                      matButton
+                      type="button"
+                      data-testid="building-add"
+                      (click)="editBuilding(p)"
+                    >
+                      <mat-icon>add</mat-icon>
+                      {{ t('buildings.add') }}
+                    </button>
+                  </mat-card-actions>
+                }
+              </mat-card>
+            }
+            <!-- Requirement 125: the notes of the record, pinned ones first. -->
+            @if (currentUser.canSeePersonalData()) {
+              <ot-notes-card
+                [scope]="{ propertyId: p.id }"
+                [self]="{ link: { propertyId: p.id }, label: p.name }"
+                [proposals]="[]"
+              />
+            }
+          </div>
+
+          @if (!singleBuilding()) {
+            <section class="card" data-testid="building-section">
+              <ot-section-header>
+                <h2>{{ t('buildings.title') }}</h2>
+                @if (canEdit()) {
+                  <button
+                    matButton
+                    type="button"
+                    data-testid="building-add"
+                    (click)="editBuilding(p)"
+                  >
+                    <mat-icon>add</mat-icon>
+                    {{ t('buildings.add') }}
+                  </button>
+                }
+              </ot-section-header>
+              <table
+                mat-table
+                class="table"
+                [dataSource]="p.buildings"
+                data-testid="building-table"
+              >
+                <ng-container matColumnDef="name">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('buildings.fields.name') }}</th>
+                  <td mat-cell *matCellDef="let b">{{ b.name }}</td>
+                </ng-container>
+                <ng-container matColumnDef="address">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('properties.fields.address') }}</th>
+                  <td mat-cell *matCellDef="let b">
+                    {{ b.address ? formatAddress(b.address) : t('buildings.sameAddress') }}
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="yearOfConstruction">
+                  <th mat-header-cell *matHeaderCellDef class="number">
+                    {{ t('buildings.fields.yearOfConstruction') }}
+                  </th>
+                  <td mat-cell *matCellDef="let b" class="number">{{ b.yearOfConstruction }}</td>
+                </ng-container>
+                <ng-container matColumnDef="residentialAreaSqm">
+                  <th mat-header-cell *matHeaderCellDef class="number">
+                    {{ t('buildings.fields.residentialAreaSqm') }}
+                  </th>
+                  <td mat-cell *matCellDef="let b" class="number">
+                    {{ formatDecimal(b.residentialAreaSqm, lang) }}
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="commercialAreaSqm">
+                  <th mat-header-cell *matHeaderCellDef class="number">
+                    {{ t('buildings.fields.commercialAreaSqm') }}
+                  </th>
+                  <td mat-cell *matCellDef="let b" class="number">
+                    {{ formatDecimal(b.commercialAreaSqm, lang) }}
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="numberOfFloors">
+                  <th mat-header-cell *matHeaderCellDef class="number">
+                    {{ t('buildings.fields.numberOfFloors') }}
+                  </th>
+                  <td mat-cell *matCellDef="let b" class="number">{{ b.numberOfFloors }}</td>
+                </ng-container>
+                <ng-container matColumnDef="actions">
+                  <th mat-header-cell *matHeaderCellDef></th>
+                  <td mat-cell *matCellDef="let b" class="row-actions">
+                    @if (canEdit()) {
+                      <button
+                        matIconButton
+                        type="button"
+                        [attr.data-testid]="'building-edit-' + b.id"
+                        [attr.aria-label]="t('common.edit')"
+                        [matTooltip]="t('common.edit')"
+                        (click)="editBuilding(p, b)"
+                      >
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        matIconButton
+                        type="button"
+                        [matMenuTriggerFor]="rowMenu0"
+                        [attr.aria-label]="t('common.more')"
+                        [matTooltip]="t('common.more')"
+                      >
+                        <mat-icon>more_vert</mat-icon>
+                      </button>
+                      <mat-menu #rowMenu0="matMenu">
+                        <button
+                          mat-menu-item
+                          type="button"
+                          [attr.data-testid]="'building-delete-' + b.id"
+                          [disabled]="busy()"
+                          (click)="deleteBuilding(p, b)"
+                        >
+                          <mat-icon>delete</mat-icon>{{ t('common.delete') }}
+                        </button>
+                      </mat-menu>
+                    }
+                  </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="buildingColumns"></tr>
+                <tr
+                  mat-row
+                  *matRowDef="let b; columns: buildingColumns"
+                  [attr.data-testid]="'building-row-' + b.id"
+                ></tr>
+              </table>
+            </section>
+          }
+
+          <section class="card" data-testid="unit-section">
+            <ot-section-header>
+              <div class="ot-title">
+                <h2>{{ t('units.title') }}</h2>
+                <ot-help-link chapter="units" anchor="create" />
+              </div>
+              @if (canEdit()) {
+                <button matButton type="button" data-testid="unit-add" (click)="editUnit(p)">
+                  <mat-icon>add</mat-icon>
+                  {{ t('units.add') }}
+                </button>
+              }
+            </ot-section-header>
+            @if (units.error()) {
+              <ot-notice tone="error" role="alert">{{ t('common.errors.loadFailed') }}</ot-notice>
+            } @else {
+              <!-- Cards on phones: the table would scroll sideways without a focusable frame (WCAG 2.1.1). -->
+              <table
+                mat-table
+                class="table"
+                otPhoneCards="name"
+                [phoneHidden]="['building', 'floor']"
+                [dataSource]="units.hasValue() ? units.value() : []"
+                data-testid="unit-table"
+              >
+                <ng-container matColumnDef="name">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('units.fields.name') }}</th>
+                  <td mat-cell *matCellDef="let u">
+                    @if (u.coverDocumentId) {
+                      <ot-thumbnail
+                        class="unit-cover"
+                        [documentId]="u.coverDocumentId"
+                        [attr.data-testid]="'unit-cover-' + u.id"
+                      />
+                    }
+                    <a [routerLink]="['/units', u.id]" [attr.data-testid]="'unit-link-' + u.id">{{
+                      u.name
+                    }}</a>
+                    @if (u.subsidyEndPending) {
+                      <ot-status
+                        class="chip"
+                        tone="warning"
+                        [attr.data-testid]="'unit-subsidy-pending-' + u.id"
+                        >{{ t('units.subsidyEnd.pending') }}</ot-status
+                      >
+                      @if (canConfirmSubsidyEnd()) {
+                        <button
+                          matButton
+                          type="button"
+                          [attr.data-testid]="'unit-subsidy-confirm-' + u.id"
+                          (click)="confirmSubsidyEnd(p, u)"
+                        >
+                          {{ t('units.subsidyEnd.confirmAction') }}
+                        </button>
+                      }
+                    } @else if (u.subsidizedHousing) {
+                      <ot-status class="chip" tone="info">{{ t('units.subsidized') }}</ot-status>
+                    }
+                    @if (u.subsidyEndedOn) {
+                      <div class="subsidy-ended" [attr.data-testid]="'unit-subsidy-ended-' + u.id">
+                        {{
+                          t('units.subsidyEnd.endedOn', {
+                            date: formatDate(u.subsidyEndedOn, lang),
+                            who: u.subsidyEndConfirmedInPortal
+                              ? t('units.subsidyEnd.byOwner')
+                              : (u.subsidyEndConfirmedBy ?? '–'),
+                          })
+                        }}
+                      </div>
+                    }
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="type">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('units.fields.type') }}</th>
+                  <td mat-cell *matCellDef="let u">{{ t('units.types.' + u.type) }}</td>
+                </ng-container>
+                <ng-container matColumnDef="building">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('units.fields.building') }}</th>
+                  <td mat-cell *matCellDef="let u">{{ buildingName(p, u.buildingId) }}</td>
+                </ng-container>
+                <ng-container matColumnDef="floor">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('units.fields.floor') }}</th>
+                  <td mat-cell *matCellDef="let u">{{ u.floor }}</td>
+                </ng-container>
+                <ng-container matColumnDef="areaSqm">
+                  <th mat-header-cell *matHeaderCellDef class="number">
+                    {{ t('units.fields.areaSqm') }}
+                  </th>
+                  <td mat-cell *matCellDef="let u" class="number">
+                    {{ formatDecimal(u.areaSqm, lang) }}
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="numberOfRooms">
+                  <th mat-header-cell *matHeaderCellDef class="number">
+                    {{ t('units.fields.numberOfRooms') }}
+                  </th>
+                  <td mat-cell *matCellDef="let u" class="number">
+                    {{ formatDecimal(u.numberOfRooms, lang, 1) }}
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="actions">
+                  <th mat-header-cell *matHeaderCellDef></th>
+                  <td mat-cell *matCellDef="let u" class="row-actions">
+                    @if (canEdit()) {
+                      <button
+                        matIconButton
+                        type="button"
+                        [attr.data-testid]="'unit-edit-' + u.id"
+                        [attr.aria-label]="t('common.edit')"
+                        [matTooltip]="t('common.edit')"
+                        (click)="editUnit(p, u)"
+                      >
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        matIconButton
+                        type="button"
+                        [matMenuTriggerFor]="rowMenu1"
+                        [attr.aria-label]="t('common.more')"
+                        [matTooltip]="t('common.more')"
+                      >
+                        <mat-icon>more_vert</mat-icon>
+                      </button>
+                      <mat-menu #rowMenu1="matMenu">
+                        <button
+                          mat-menu-item
+                          type="button"
+                          [attr.data-testid]="'unit-delete-' + u.id"
+                          [disabled]="busy()"
+                          (click)="deleteUnit(p, u)"
+                        >
+                          <mat-icon>delete</mat-icon>{{ t('common.delete') }}
+                        </button>
+                      </mat-menu>
+                    }
+                  </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="unitColumns()"></tr>
+                <tr
+                  mat-row
+                  otRowLink
+                  *matRowDef="let u; columns: unitColumns()"
+                  [attr.data-testid]="'unit-row-' + u.id"
+                ></tr>
+                <tr class="mat-row" *matNoDataRow>
+                  <td class="mat-cell empty" [attr.colspan]="unitColumns().length">
+                    {{ t('units.empty') }}
+                  </td>
+                </tr>
+              </table>
+            }
+          </section>
+        }
+        @case ('leases') {
+          <ot-lease-summary-section [source]="leaseSource()" [canCreate]="canEdit()" />
+        }
+        @case ('owners') {
+          <ot-ownership-section
+            [propertyId]="p.id"
+            [buildings]="p.buildings"
+            [units]="units.hasValue() ? units.value() : []"
+            [canEdit]="canEdit()"
+          />
+          <ot-sale-section
+            [propertyId]="p.id"
+            [archived]="archived()"
+            [jurisdiction]="p.jurisdiction"
+          />
+          <ot-owner-accounting-section [propertyId]="p.id" [canEdit]="canEditOwnerAccounting()" />
+        }
+        @case ('costs') {
+          <ot-allocation-section
+            [propertyId]="p.id"
+            [buildings]="p.buildings"
+            [units]="units.hasValue() ? units.value() : []"
+            [canEdit]="canEdit()"
+          />
+          <ot-property-statement-positions [propertyId]="p.id" [canEdit]="canEdit()" />
+          @if (p.jurisdiction !== 'DE') {
+            <p class="hint" data-testid="heating-jurisdiction-hint">
+              {{ t('jurisdictions.heating') }}
+            </p>
+          }
+          <ot-heating-section
+            [propertyId]="p.id"
+            [canEdit]="canEditHeating()"
+            [jurisdiction]="p.jurisdiction"
+          />
+        }
+        @case ('financing') {
+          <ot-loan-list [propertyId]="p.id" />
+        }
+        @case ('weg') {
+          @if (p.jurisdiction !== 'DE') {
+            <p class="hint" data-testid="weg-jurisdiction-hint">{{ t('jurisdictions.weg') }}</p>
+          }
+          <ot-community-section
+            [propertyId]="p.id"
+            [propertyName]="p.name"
+            [canEdit]="canEditCondominium()"
+          />
+        }
+        @case ('meters') {
+          <ot-meter-section
+            [propertyId]="p.id"
+            [buildings]="p.buildings"
+            [units]="units.hasValue() ? units.value() : []"
+            [canEdit]="canEdit()"
+            [canRecord]="canRecord()"
+          />
+          <ot-component-section
+            [propertyId]="p.id"
+            [buildings]="p.buildings"
+            [units]="units.hasValue() ? units.value() : []"
+            [canEdit]="canEdit()"
+          />
+          <ot-reading-request-section
+            [propertyId]="p.id"
+            [buildings]="p.buildings"
+            [archived]="archived()"
+          />
+          <ot-property-consumption-section [propertyId]="p.id" />
+        }
+        @case ('tickets') {
+          <ot-ticket-section [propertyId]="p.id" [canCreate]="canEdit()" />
+          <ot-task-section [context]="{ propertyId: p.id }" />
+        }
+        @case ('keys') {
+          <ot-key-register [propertyId]="p.id" [archived]="archived()" />
+        }
+        @case ('inspections') {
+          <ot-inspection-list [propertyId]="p.id" [archived]="archived()" />
+          <ot-site-inspection-list [propertyId]="p.id" />
+        }
+        @case ('contracts') {
+          <ot-service-contract-list [propertyId]="p.id" />
+        }
+        @case ('processes') {
+          <ot-process-section [object]="{ type: 'PROPERTY', id: p.id }" [archived]="archived()" />
+          <ot-process-schedule-section [propertyId]="p.id" [archived]="archived()" />
+        }
+        @case ('pictures') {
+          <ot-picture-gallery
+            [propertyId]="p.id"
+            [units]="unitOptions()"
+            [canEdit]="canEdit()"
+            (changed)="property.reload(); units.reload()"
+          />
+        }
+        @case ('documents') {
+          <ot-house-rules-section [propertyId]="p.id" [canEdit]="canEdit()" />
+          @if (documentOwner(); as owner) {
+            <ot-document-section [owner]="owner" [canEdit]="canEdit()" />
+          }
+        }
+        @case ('communication') {
+          <ot-communication-timeline
+            [scope]="{ propertyId: p.id }"
+            [self]="{ link: { propertyId: p.id }, label: p.name }"
+            [proposals]="[]"
+          />
+        }
+      }
+    </ot-tab-groups>
+  }
+</ng-container>

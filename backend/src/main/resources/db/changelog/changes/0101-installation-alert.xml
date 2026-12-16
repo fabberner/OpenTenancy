@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0101-installation-alert" author="opentenancy">
+        <comment>
+            Backup problems of a self-hosted installation (requirement 083, decision 253): one row per problem from
+            its start until it is solved. The table belongs to the installation, not to an organization, and holds no
+            personal data, so it has no tenant_id and no row-level security. Emails about it use the source
+            INSTALLATION, tasks the kind BACKUP.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE installation_alert (
+    id               bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code             varchar(40) NOT NULL CHECK (code IN ('NO_TARGET', 'ARCHIVE_LAG', 'NO_FULL_BACKUP',
+                         'RESTORE_TEST_FAILED', 'RESTORE_TEST_MISSING', 'DISK_LOW', 'STATUS_STALE', 'DOCUMENTS_LAG')),
+    level            varchar(10) NOT NULL CHECK (level IN ('YELLOW', 'RED')),
+    since            timestamptz NOT NULL,
+    last_notified_at timestamptz NOT NULL,
+    solved_at        timestamptz,
+    created_at       timestamptz NOT NULL,
+    created_by       bigint      REFERENCES app_user (id),
+    updated_at       timestamptz NOT NULL,
+    updated_by       bigint      REFERENCES app_user (id),
+    version          integer     NOT NULL DEFAULT 0
+);
+-- At most one open alert per problem.
+CREATE UNIQUE INDEX installation_alert_open_code_key ON installation_alert (code) WHERE solved_at IS NULL;
+
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON installation_alert
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION'));
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END', 'PROCESS_STEP',
+    'LOAN_FIXED_INTEREST_END', 'BACKUP'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM outgoing_email WHERE source = 'INSTALLATION';
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION'));
+DELETE FROM task WHERE kind = 'BACKUP';
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END', 'PROCESS_STEP',
+    'LOAN_FIXED_INTEREST_END'));
+DROP TABLE installation_alert;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0153-owner-reports" author="opentenancy">
+        <comment>
+            Monthly owner report (requirement 186, decisions 536–539): one report per owner and month with its PDF; the
+            report can be switched off per owner contact and for the organization; emails of the reports.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE owner_report (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id        bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    contact_id       bigint         NOT NULL,
+    period           date           NOT NULL,
+    document_id      bigint,
+    delivery         varchar(10)    NOT NULL CHECK (delivery IN ('PORTAL', 'EMAIL', 'NONE')),
+    created_at       timestamptz    NOT NULL,
+    created_by       bigint         REFERENCES app_user (id),
+    updated_at       timestamptz    NOT NULL,
+    updated_by       bigint         REFERENCES app_user (id),
+    version          integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT owner_report_contact_id_period_key UNIQUE (contact_id, period),
+    CONSTRAINT owner_report_period_check CHECK (extract(day FROM period) = 1),
+    FOREIGN KEY (contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id)
+);
+CREATE INDEX owner_report_tenant_id_idx ON owner_report (tenant_id);
+CREATE INDEX owner_report_period_idx ON owner_report (period);
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON owner_report
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON owner_report
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE owner_report ENABLE ROW LEVEL SECURITY;
+ALTER TABLE owner_report FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON owner_report USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+
+-- Decisions 536 and 538: switched off per owner or for the organization.
+ALTER TABLE contact ADD COLUMN monthly_report boolean NOT NULL DEFAULT true;
+ALTER TABLE organization ADD COLUMN owner_reports boolean NOT NULL DEFAULT true;
+
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION', 'DIRECT_DEBIT', 'CONSUMPTION', 'CONTRACTOR',
+                      'CONFIRMATION', 'OWNER_REPORT'));
+]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM outgoing_email WHERE source = 'OWNER_REPORT';
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION', 'DIRECT_DEBIT', 'CONSUMPTION', 'CONTRACTOR',
+                      'CONFIRMATION'));
+ALTER TABLE organization DROP COLUMN owner_reports;
+ALTER TABLE contact DROP COLUMN monthly_report;
+DROP TABLE owner_report;
+]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

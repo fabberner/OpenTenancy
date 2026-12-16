@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0082-dev-seed-jurisdictions" author="opentenancy" context="dev">
+        <comment>
+            Jurisdiction per property (requirement 064): a demo property in Vienna (two flats, one let) and one in
+            Zurich (one flat, let) for organization A, so the framework and its hints can be seen. Local development
+            only (Liquibase context "dev"); all persons are fictitious.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO property (tenant_id, name, street, house_number, zip_code, city, country_code, description)
+SELECT o.id, p.name, p.street, p.house_number, p.zip_code, p.city, p.country, p.description
+FROM (VALUES
+        ('Wohnhaus Mariahilf', 'Mariahilfer Straße', '101', '1060', 'Wien', 'AT', 'Gründerzeithaus in Wien'),
+        ('Wohnung Seefeld', 'Seefeldstrasse', '24', '8008', 'Zürich', 'CH', NULL))
+     AS p (name, street, house_number, zip_code, city, country, description)
+JOIN organization o ON o.name = 'Demo Property Management A';
+INSERT INTO building (tenant_id, property_id, name, year_of_construction, historic_preservation,
+                      residential_area_sqm, number_of_floors)
+SELECT p.tenant_id, p.id, p.name, b.year, false, b.area, b.floors
+FROM (VALUES ('Wohnhaus Mariahilf', 1896, 420.00, 5), ('Wohnung Seefeld', 1964, 95.00, 4))
+     AS b (property, year, area, floors)
+JOIN property p ON p.name = b.property;
+INSERT INTO unit (tenant_id, building_id, type, name, floor, area_sqm, number_of_rooms, number_of_bathrooms,
+                  number_of_balconies, has_kitchen_room, has_built_in_kitchen, subsidized_housing)
+SELECT b.tenant_id, b.id, 'APARTMENT', u.name, u.floor, u.area, u.rooms, 1, 0, true, true, false
+FROM (VALUES
+        ('Wohnhaus Mariahilf', 'Top 1', '1. Stock', 64.00, 2.0),
+        ('Wohnhaus Mariahilf', 'Top 2', '1. Stock', 81.50, 3.0),
+        ('Wohnung Seefeld', 'Wohnung 3.1', '3. OG', 95.00, 3.5))
+     AS u (building, name, floor, area, rooms)
+JOIN building b ON b.name = u.building;
+INSERT INTO contact (tenant_id, kind, salutation, first_name, last_name, email)
+SELECT o.id, 'PERSON', c.salutation, c.first_name, c.last_name, c.email
+FROM (VALUES ('MS', 'Katharina', 'Gruber', 'katharina.gruber@example.com'),
+             ('MR', 'Lukas', 'Meier', 'lukas.meier@example.com'))
+     AS c (salutation, first_name, last_name, email)
+JOIN organization o ON o.name = 'Demo Property Management A';
+CREATE TEMPORARY TABLE seed_framework_lease (property, unit, tenant, start_date, base_rent, utilities, deposit)
+    ON COMMIT DROP AS
+VALUES ('Wohnhaus Mariahilf', 'Top 1', 'Gruber, Katharina', DATE '2023-03-01', 720.00, 160.00, 2160.00),
+       ('Wohnung Seefeld', 'Wohnung 3.1', 'Meier, Lukas', DATE '2024-10-01', 2150.00, 280.00, 6450.00);
+INSERT INTO lease (tenant_id, property_id, usage, contract_date, start_date, notice_period_months,
+                   handover_of_keys_date, move_in_date, rent_type, activated_at)
+SELECT p.tenant_id, p.id, 'RESIDENTIAL', s.start_date - 30, s.start_date, 3, s.start_date, s.start_date,
+       'STANDARD', s.start_date - 30
+FROM seed_framework_lease s
+JOIN property p ON p.name = s.property;
+UPDATE lease SET reference = 'M-' || lpad(id::text, 6, '0') WHERE activated_at IS NOT NULL AND reference IS NULL;
+INSERT INTO lease_unit (tenant_id, lease_id, unit_id)
+SELECT l.tenant_id, l.id, u.id
+FROM seed_framework_lease s
+JOIN property p ON p.name = s.property
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date
+JOIN building b ON b.property_id = p.id
+JOIN unit u ON u.building_id = b.id AND u.name = s.unit;
+INSERT INTO lease_party (tenant_id, lease_id, contact_id, role)
+SELECT l.tenant_id, l.id, c.id, 'TENANT'
+FROM seed_framework_lease s
+JOIN property p ON p.name = s.property
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date
+JOIN contact c ON c.display_name = s.tenant AND c.tenant_id = l.tenant_id;
+INSERT INTO rent_term (tenant_id, lease_id, valid_from, reason)
+SELECT l.tenant_id, l.id, s.start_date, 'INITIAL'
+FROM seed_framework_lease s
+JOIN property p ON p.name = s.property
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date;
+INSERT INTO rent_component (tenant_id, rent_term_id, type, amount)
+SELECT t.tenant_id, t.id, c.type, c.amount
+FROM seed_framework_lease s
+JOIN property p ON p.name = s.property
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date
+JOIN rent_term t ON t.lease_id = l.id
+CROSS JOIN LATERAL (VALUES ('BASE_RENT', s.base_rent), ('UTILITY_PREPAYMENT', s.utilities)) AS c (type, amount);
+INSERT INTO deposit (tenant_id, lease_id, type, amount, received_date)
+SELECT l.tenant_id, l.id, 'CASH', s.deposit, s.start_date
+FROM seed_framework_lease s
+JOIN property p ON p.name = s.property
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date;
+INSERT INTO occupancy_period (tenant_id, lease_id, valid_from, number_of_persons)
+SELECT l.tenant_id, l.id, s.start_date, 1
+FROM seed_framework_lease s
+JOIN property p ON p.name = s.property
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM lease WHERE property_id IN (SELECT id FROM property WHERE name IN ('Wohnhaus Mariahilf', 'Wohnung Seefeld'));
+DELETE FROM property WHERE name IN ('Wohnhaus Mariahilf', 'Wohnung Seefeld');
+DELETE FROM contact WHERE display_name IN ('Gruber, Katharina', 'Meier, Lukas');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

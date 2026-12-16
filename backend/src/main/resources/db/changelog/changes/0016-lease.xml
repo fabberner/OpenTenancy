@@ -1,0 +1,498 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0016-lease" author="opentenancy">
+        <comment>
+            Leases with units, parties, rent terms with components, deposit and occupancy (requirement 006), with RLS
+            (ADR-002) and audit fields (ADR-013). Contains personal data (GDPR) through the parties.
+        </comment>
+        <createTable tableName="lease">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="lease_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Payment reference for tenants, set on activation (e.g. M-000123). -->
+            <column name="reference" type="varchar(20)"/>
+            <column name="usage" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="contract_date" type="date"/>
+            <column name="start_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="end_date" type="date"/>
+            <column name="notice_period_months" type="integer"/>
+            <column name="handover_of_keys_date" type="date"/>
+            <column name="move_in_date" type="date"/>
+            <column name="move_out_date" type="date"/>
+            <column name="key_return_date" type="date"/>
+            <column name="rent_type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(2000)"/>
+            <!-- Empty: draft. Drafts get no charges and are not checked for overlaps. -->
+            <column name="activated_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE lease ADD CONSTRAINT lease_usage_check CHECK (usage IN ('RESIDENTIAL', 'COMMERCIAL'));
+ALTER TABLE lease ADD CONSTRAINT lease_notice_period_months_check CHECK (notice_period_months BETWEEN 0 AND 24);
+ALTER TABLE lease ADD CONSTRAINT lease_rent_type_check CHECK (rent_type IN ('STANDARD', 'INDEX', 'STEPPED'));
+ALTER TABLE lease ADD CONSTRAINT lease_period CHECK (end_date IS NULL OR start_date <= end_date);
+        ]]></sql>
+        <addUniqueConstraint tableName="lease" columnNames="id, tenant_id" constraintName="lease_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="lease"
+                             columnNames="tenant_id, reference"
+                             constraintName="lease_tenant_id_reference_key"/>
+        <addForeignKeyConstraint baseTableName="lease"
+                                 baseColumnNames="created_by"
+                                 constraintName="lease_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease"
+                                 baseColumnNames="updated_by"
+                                 constraintName="lease_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="lease_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="lease_property_idx" tableName="lease">
+            <column name="property_id"/>
+        </createIndex>
+        <createIndex indexName="lease_tenant_idx" tableName="lease">
+            <column name="tenant_id"/>
+        </createIndex>
+        <!-- The units a lease covers, e.g. a flat plus a garage. -->
+        <createTable tableName="lease_unit">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="lease_unit_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="lease_unit"
+                             columnNames="lease_id, unit_id"
+                             constraintName="lease_unit_lease_id_unit_id_key"/>
+        <addForeignKeyConstraint baseTableName="lease_unit"
+                                 baseColumnNames="created_by"
+                                 constraintName="lease_unit_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_unit"
+                                 baseColumnNames="updated_by"
+                                 constraintName="lease_unit_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_unit"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="lease_unit_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- Units with leases cannot be deleted. -->
+        <addForeignKeyConstraint baseTableName="lease_unit"
+                                 baseColumnNames="unit_id, tenant_id"
+                                 constraintName="lease_unit_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="lease_unit_unit_idx" tableName="lease_unit">
+            <column name="unit_id"/>
+        </createIndex>
+        <createIndex indexName="lease_unit_tenant_idx" tableName="lease_unit">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createTable tableName="lease_party">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="lease_party_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="contact_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="role" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_from" type="date"/>
+            <column name="valid_to" type="date"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE lease_party ADD CONSTRAINT lease_party_role_check CHECK (role IN ('TENANT', 'GUARANTOR'));
+ALTER TABLE lease_party ADD CONSTRAINT lease_party_period
+    CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_from <= valid_to);
+        ]]></sql>
+        <addForeignKeyConstraint baseTableName="lease_party"
+                                 baseColumnNames="created_by"
+                                 constraintName="lease_party_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_party"
+                                 baseColumnNames="updated_by"
+                                 constraintName="lease_party_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_party"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="lease_party_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- Contacts in leases cannot be deleted (decision 11). -->
+        <addForeignKeyConstraint baseTableName="lease_party"
+                                 baseColumnNames="contact_id, tenant_id"
+                                 constraintName="lease_party_contact_id_tenant_id_fkey"
+                                 referencedTableName="contact"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="lease_party_lease_idx" tableName="lease_party">
+            <column name="lease_id"/>
+        </createIndex>
+        <createIndex indexName="lease_party_contact_idx" tableName="lease_party">
+            <column name="contact_id"/>
+        </createIndex>
+        <createIndex indexName="lease_party_tenant_idx" tableName="lease_party">
+            <column name="tenant_id"/>
+        </createIndex>
+        <!-- Rent from a date on; ends the day before the next term of the same lease. -->
+        <createTable tableName="rent_term">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="rent_term_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="justification" type="varchar(2000)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE rent_term ADD CONSTRAINT rent_term_reason_check
+    CHECK (reason IN
+                       ('INITIAL', 'AGREEMENT', 'INDEX', 'STEP', 'COMPARATIVE_RENT', 'MODERNIZATION'));
+        ]]></sql>
+        <addUniqueConstraint tableName="rent_term"
+                             columnNames="id, tenant_id"
+                             constraintName="rent_term_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="rent_term"
+                             columnNames="lease_id, valid_from"
+                             constraintName="rent_term_lease_id_valid_from_key"/>
+        <addForeignKeyConstraint baseTableName="rent_term"
+                                 baseColumnNames="created_by"
+                                 constraintName="rent_term_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="rent_term"
+                                 baseColumnNames="updated_by"
+                                 constraintName="rent_term_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="rent_term"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="rent_term_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <sql splitStatements="false"><![CDATA[
+CREATE UNIQUE INDEX rent_term_one_initial ON rent_term (lease_id) WHERE reason = 'INITIAL';
+        ]]></sql>
+        <createIndex indexName="rent_term_tenant_idx" tableName="rent_term">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createTable tableName="rent_component">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="rent_component_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rent_term_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(200)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE rent_component ADD CONSTRAINT rent_component_type_check
+    CHECK (type IN ('BASE_RENT', 'UTILITY_PREPAYMENT', 'HEATING_PREPAYMENT',
+                      'UTILITY_FLAT_RATE', 'PARKING', 'FURNITURE_SURCHARGE', 'SUBLETTING_SURCHARGE', 'OTHER'));
+ALTER TABLE rent_component ADD CONSTRAINT rent_component_amount_check CHECK (amount > 0);
+ALTER TABLE rent_component ADD CONSTRAINT rent_component_other_described
+    CHECK (type <> 'OTHER' OR description IS NOT NULL);
+        ]]></sql>
+        <addForeignKeyConstraint baseTableName="rent_component"
+                                 baseColumnNames="created_by"
+                                 constraintName="rent_component_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="rent_component"
+                                 baseColumnNames="updated_by"
+                                 constraintName="rent_component_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="rent_component"
+                                 baseColumnNames="rent_term_id, tenant_id"
+                                 constraintName="rent_component_rent_term_id_tenant_id_fkey"
+                                 referencedTableName="rent_term"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <sql splitStatements="false"><![CDATA[
+-- At most one component per type and term, except OTHER.
+CREATE UNIQUE INDEX rent_component_type_once ON rent_component (rent_term_id, type) WHERE type <> 'OTHER';
+        ]]></sql>
+        <createIndex indexName="rent_component_term_idx" tableName="rent_component">
+            <column name="rent_term_id"/>
+        </createIndex>
+        <createIndex indexName="rent_component_tenant_idx" tableName="rent_component">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createTable tableName="deposit">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="deposit_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="institute" type="varchar(200)"/>
+            <column name="account_iban" type="varchar(34)"/>
+            <column name="received_date" type="date"/>
+            <column name="returned_date" type="date"/>
+            <column name="returned_amount" type="numeric(12, 2)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE deposit ADD CONSTRAINT deposit_type_check
+    CHECK (type IN ('CASH', 'SAVINGS_ACCOUNT', 'BANK_GUARANTEE', 'SURETY'));
+ALTER TABLE deposit ADD CONSTRAINT deposit_amount_check CHECK (amount > 0);
+ALTER TABLE deposit ADD CONSTRAINT deposit_returned_amount_check CHECK (returned_amount >= 0);
+        ]]></sql>
+        <addUniqueConstraint tableName="deposit" columnNames="lease_id" constraintName="deposit_lease_id_key"/>
+        <addForeignKeyConstraint baseTableName="deposit"
+                                 baseColumnNames="created_by"
+                                 constraintName="deposit_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="deposit"
+                                 baseColumnNames="updated_by"
+                                 constraintName="deposit_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="deposit"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="deposit_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="deposit_tenant_idx" tableName="deposit">
+            <column name="tenant_id"/>
+        </createIndex>
+        <!-- Number of persons from a date on (basis of the "persons" allocation key, Phase 3). -->
+        <createTable tableName="occupancy_period">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="occupancy_period_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="number_of_persons" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE occupancy_period ADD CONSTRAINT occupancy_period_number_of_persons_check
+    CHECK (number_of_persons BETWEEN 0 AND 20);
+        ]]></sql>
+        <addUniqueConstraint tableName="occupancy_period"
+                             columnNames="lease_id, valid_from"
+                             constraintName="occupancy_period_lease_id_valid_from_key"/>
+        <addForeignKeyConstraint baseTableName="occupancy_period"
+                                 baseColumnNames="created_by"
+                                 constraintName="occupancy_period_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="occupancy_period"
+                                 baseColumnNames="updated_by"
+                                 constraintName="occupancy_period_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="occupancy_period"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="occupancy_period_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="occupancy_period_tenant_idx" tableName="occupancy_period">
+            <column name="tenant_id"/>
+        </createIndex>
+        <!-- Leases can have documents (requirement 005); a lease with documents cannot be deleted. -->
+        <addColumn tableName="document">
+            <column name="lease_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="document"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="document_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE document DROP CONSTRAINT document_one_owner;
+ALTER TABLE document ADD CONSTRAINT document_one_owner CHECK (num_nonnulls(property_id, contact_id, lease_id) = 1);
+        ]]></sql>
+        <createIndex indexName="document_lease_idx" tableName="document">
+            <column name="lease_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['lease', 'lease_unit', 'lease_party', 'rent_term', 'rent_component', 'deposit',
+                             'occupancy_period'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+                            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I
+                            USING (tenant_id = current_tenant_id())
+                            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END
+$$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP INDEX document_lease_idx;
+ALTER TABLE document DROP CONSTRAINT document_one_owner;
+ALTER TABLE document DROP COLUMN lease_id;
+ALTER TABLE document ADD CONSTRAINT document_one_owner CHECK (num_nonnulls(property_id, contact_id) = 1);
+DROP TABLE occupancy_period, deposit, rent_component, rent_term, lease_party, lease_unit, lease;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,9 @@
+# The global search (requirement 141, ADR-046). Run auth.http first.
+
+### Everything matching "lind", at most five hits per kind
+GET {{host}}/api/v1/search?q=lind
+Authorization: Bearer {{token}}
+
+### Only contacts, up to 20 hits
+GET {{host}}/api/v1/search?q=schulz&kinds=CONTACT&limit=20
+Authorization: Bearer {{token}}

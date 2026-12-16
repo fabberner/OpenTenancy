@@ -1,0 +1,83 @@
+# Entry of the installation (requirement 081): /auth/* goes to Keycloak, everything else to the frontend, which
+# forwards /api to the backend. No access log (GDPR). The site block depends on the TLS mode in .env.
+{
+	admin 127.0.0.1:2019
+	# Browsers send no server name (SNI) for an IP address; mode lan then serves the certificate of its address.
+	default_sni {$OT_DEFAULT_SNI}
+	servers {
+		# Only in mode "external" the reverse proxy in front sends the client address (OT_TRUSTED_PROXIES, set by the
+		# ports file of the mode); in modes caddy and lan no client is trusted, so nobody sets their own address. Strict:
+		# the header is read from the right, so an address the client adds itself on the left is ignored (ADR-059).
+		trusted_proxies static {$OT_TRUSTED_PROXIES}
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+(app) {
+	encode zstd gzip
+	# The Keycloak administration (and the master realm it logs in to) only from private networks (Q6).
+	@publicAdmin {
+		path /auth/admin /auth/admin/* /auth/realms/master /auth/realms/master/*
+		not client_ip private_ranges
+	}
+	# route keeps the order: the block comes before the proxies.
+	route {
+		respond @publicAdmin "Forbidden" 403
+		# Only the address determined above goes on (ADR-059): Keycloak and the backend see exactly one client.
+		reverse_proxy /auth/* keycloak:8080 {
+			header_up X-Forwarded-For {client_ip}
+		}
+		reverse_proxy frontend:8080 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+}
+
+# Requirement 119: in mode lan the page /device-setup explains how phones and tablets trust Caddy's own authority. The
+# page and the iOS profile are templates that read the public root certificate; its private key never leaves Caddy.
+(device-setup) {
+	@deviceSetupPage path /device-setup /device-setup/
+	handle @deviceSetupPage {
+		root * /
+		rewrite * /etc/caddy/device-setup/index.html
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		header Cache-Control no-store
+		templates
+		file_server
+	}
+	handle /device-setup/opentenancy.mobileconfig {
+		root * /
+		rewrite * /etc/caddy/device-setup/opentenancy.mobileconfig
+		header Content-Type application/x-apple-aspen-config
+		header Content-Disposition "attachment; filename=opentenancy.mobileconfig"
+		header Cache-Control no-store
+		templates {
+			mime application/x-apple-aspen-config
+		}
+		file_server
+	}
+	handle /device-setup/opentenancy-root.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=opentenancy-root.crt"
+		header Cache-Control no-store
+		file_server
+	}
+	handle_path /device-setup/* {
+		root * /etc/caddy/device-setup
+		@other not path /qrcode.js /device-setup.js /device-setup.css
+		respond @other 404
+		file_server
+	}
+}
+
+# Modes caddy and external have a publicly trusted certificate: nothing to set up.
+(no-device-setup) {
+	handle /device-setup* {
+		respond 404
+	}
+}
+
+import mode-{$OT_TLS_MODE}.caddy

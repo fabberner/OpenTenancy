@@ -1,0 +1,349 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0079-processes" author="opentenancy">
+        <comment>
+            Process templates and running processes (requirement 062, ADR-030, decisions 184-188): own copies and own
+            templates per organization (the shipped ones live in the application), yearly schedules per property,
+            started processes with their copied steps; every open step is a task of kind PROCESS_STEP.
+        </comment>
+        <createTable tableName="process_template">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="process_template_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="code" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="object_type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference" type="varchar(20)" defaultValue="START">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="text"/>
+            <column name="steps" type="jsonb">
+                <constraints nullable="false"/>
+            </column>
+            <column name="shipped_hash" type="varchar(64)"/>
+            <column name="language" type="varchar(2)" defaultValue="de">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="process_template" columnNames="id, tenant_id" constraintName="process_template_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="process_template" baseColumnNames="tenant_id" constraintName="process_template_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process_template" baseColumnNames="created_by" constraintName="process_template_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process_template" baseColumnNames="updated_by" constraintName="process_template_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addUniqueConstraint tableName="process_template" columnNames="tenant_id, code"
+                             constraintName="process_template_tenant_id_code_key"/>
+        <createTable tableName="process_schedule">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="process_schedule_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="template_code" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="first_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="interval_months" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="boolean" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_started_for" type="date"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="process_schedule" columnNames="id, tenant_id" constraintName="process_schedule_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="process_schedule" baseColumnNames="tenant_id" constraintName="process_schedule_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process_schedule" baseColumnNames="created_by" constraintName="process_schedule_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process_schedule" baseColumnNames="updated_by" constraintName="process_schedule_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process_schedule" baseColumnNames="property_id, tenant_id" constraintName="process_schedule_property_id_tenant_id_fkey"
+                                 referencedTableName="property" referencedColumnNames="id, tenant_id" onDelete="CASCADE"/>
+        <createIndex indexName="process_schedule_property_id_idx" tableName="process_schedule">
+            <column name="property_id"/>
+        </createIndex>
+        <createTable tableName="process">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="process_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="template_code" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="object_type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_id" type="bigint"/>
+            <column name="lease_id" type="bigint"/>
+            <column name="ticket_id" type="bigint"/>
+            <column name="reference_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(10)" defaultValue="RUNNING">
+                <constraints nullable="false"/>
+            </column>
+            <column name="started_by" type="bigint"/>
+            <column name="started_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="finished_at" type="timestamptz"/>
+            <column name="cancel_reason" type="text"/>
+            <column name="schedule_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="process" columnNames="id, tenant_id" constraintName="process_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="process" baseColumnNames="tenant_id" constraintName="process_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process" baseColumnNames="created_by" constraintName="process_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process" baseColumnNames="updated_by" constraintName="process_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process" baseColumnNames="property_id, tenant_id" constraintName="process_property_id_tenant_id_fkey"
+                                 referencedTableName="property" referencedColumnNames="id, tenant_id" onDelete="CASCADE"/>
+        <createIndex indexName="process_property_id_idx" tableName="process">
+            <column name="property_id"/>
+        </createIndex>
+        <addForeignKeyConstraint baseTableName="process" baseColumnNames="unit_id, tenant_id" constraintName="process_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit" referencedColumnNames="id, tenant_id" onDelete="CASCADE"/>
+        <createIndex indexName="process_unit_id_idx" tableName="process">
+            <column name="unit_id"/>
+        </createIndex>
+        <addForeignKeyConstraint baseTableName="process" baseColumnNames="lease_id, tenant_id" constraintName="process_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease" referencedColumnNames="id, tenant_id" onDelete="CASCADE"/>
+        <createIndex indexName="process_lease_id_idx" tableName="process">
+            <column name="lease_id"/>
+        </createIndex>
+        <addForeignKeyConstraint baseTableName="process" baseColumnNames="ticket_id, tenant_id" constraintName="process_ticket_id_tenant_id_fkey"
+                                 referencedTableName="ticket" referencedColumnNames="id, tenant_id" onDelete="CASCADE"/>
+        <createIndex indexName="process_ticket_id_idx" tableName="process">
+            <column name="ticket_id"/>
+        </createIndex>
+        <addForeignKeyConstraint baseTableName="process" baseColumnNames="started_by" constraintName="process_started_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <createTable tableName="process_step">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="process_step_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="process_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="position" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="text"/>
+            <column name="action" type="jsonb"/>
+            <column name="reference_kind" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="offset_days" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="due_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="assignee_rule" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="assignee_id" type="bigint"/>
+            <column name="optional" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="waits" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="completion" type="varchar(10)"/>
+            <column name="completed_by" type="bigint"/>
+            <column name="completed_at" type="timestamptz"/>
+            <column name="skip_reason" type="text"/>
+            <column name="result_type" type="varchar(30)"/>
+            <column name="result_id" type="bigint"/>
+            <column name="task_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="process_step" columnNames="id, tenant_id" constraintName="process_step_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="process_step" baseColumnNames="tenant_id" constraintName="process_step_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process_step" baseColumnNames="created_by" constraintName="process_step_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process_step" baseColumnNames="updated_by" constraintName="process_step_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process_step" baseColumnNames="process_id, tenant_id" constraintName="process_step_process_id_tenant_id_fkey"
+                                 referencedTableName="process" referencedColumnNames="id, tenant_id" onDelete="CASCADE"/>
+        <createIndex indexName="process_step_process_id_idx" tableName="process_step">
+            <column name="process_id"/>
+        </createIndex>
+        <addForeignKeyConstraint baseTableName="process_step" baseColumnNames="assignee_id" constraintName="process_step_assignee_id_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="process_step" baseColumnNames="completed_by" constraintName="process_step_completed_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addColumn tableName="task">
+            <column name="process_step_id" type="bigint"/>
+        </addColumn>
+        <createIndex indexName="task_process_step_id_idx" tableName="task">
+            <column name="process_step_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE process_template ADD CONSTRAINT process_template_object_type_check
+    CHECK (object_type IN ('LEASE', 'UNIT', 'PROPERTY', 'TICKET', 'OWNERSHIP_CHANGE'));
+ALTER TABLE process_template ADD CONSTRAINT process_template_language_check CHECK (language IN ('de', 'en'));
+ALTER TABLE process_schedule ADD CONSTRAINT process_schedule_interval_months_check
+    CHECK (interval_months BETWEEN 1 AND 60);
+ALTER TABLE process_schedule ADD CONSTRAINT process_schedule_property_id_template_code_key
+    UNIQUE (property_id, template_code);
+ALTER TABLE process ADD CONSTRAINT process_object_type_check
+    CHECK (object_type IN ('LEASE', 'UNIT', 'PROPERTY', 'TICKET', 'OWNERSHIP_CHANGE'));
+ALTER TABLE process ADD CONSTRAINT process_status_check CHECK (status IN ('RUNNING', 'DONE', 'CANCELLED'));
+ALTER TABLE process ADD CONSTRAINT process_schedule_id_tenant_id_fkey
+    FOREIGN KEY (schedule_id, tenant_id) REFERENCES process_schedule (id, tenant_id) ON DELETE SET NULL (schedule_id);
+-- One running process per template and object (requirement 062).
+CREATE UNIQUE INDEX process_running_key ON process (tenant_id, template_code, object_type,
+    coalesce(lease_id, 0), coalesce(unit_id, 0), coalesce(ticket_id, 0), property_id) WHERE status = 'RUNNING';
+ALTER TABLE process_step ADD CONSTRAINT process_step_status_check
+    CHECK (status IN ('WAITING', 'OPEN', 'DONE', 'SKIPPED'));
+ALTER TABLE process_step ADD CONSTRAINT process_step_completion_check
+    CHECK (completion IS NULL OR completion IN ('MANUAL', 'AUTOMATIC'));
+ALTER TABLE task ADD CONSTRAINT task_process_step_id_tenant_id_fkey
+    FOREIGN KEY (process_step_id, tenant_id) REFERENCES process_step (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END', 'PROCESS_STEP'));
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON process_template
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON process_template
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE process_template ENABLE ROW LEVEL SECURITY;
+ALTER TABLE process_template FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON process_template
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON process_schedule
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON process_schedule
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE process_schedule ENABLE ROW LEVEL SECURITY;
+ALTER TABLE process_schedule FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON process_schedule
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON process
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON process
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE process ENABLE ROW LEVEL SECURITY;
+ALTER TABLE process FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON process
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON process_step
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON process_step
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE process_step ENABLE ROW LEVEL SECURITY;
+ALTER TABLE process_step FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON process_step
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('process_step', 'process_id', 'process');
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM audit_parent WHERE table_name = 'process_step';
+DELETE FROM task WHERE kind = 'PROCESS_STEP';
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END'));
+ALTER TABLE task DROP COLUMN process_step_id;
+DROP TABLE process_step;
+DROP TABLE process;
+DROP TABLE process_schedule;
+DROP TABLE process_template;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Betriebskostenabrechnung</title>
+  <style>
+    @page { size: A4; margin: 25mm 20mm 25mm 25mm; }
+    body { font-family: 'Liberation Sans'; font-size: 9.5pt; color: #000; line-height: 1.4; }
+    h1 { font-size: 14pt; font-weight: bold; margin: 0 0 1mm; }
+    h2 { font-size: 12pt; font-weight: bold; margin: 0 0 2mm; }
+    h3 { font-size: 10pt; font-weight: bold; margin: 4mm 0 1.5mm; }
+    p { margin: 0 0 2.5mm; }
+    .muted { color: #555; }
+    .small { font-size: 8pt; color: #444; }
+    .page { page-break-before: always; }
+    .result { border: 1pt solid #000; padding: 2.5mm 4mm; margin: 3mm 0; }
+    .result table { width: 100%; border-collapse: collapse; }
+    .result td { vertical-align: top; padding: 0; }
+    .result-label { font-size: 10pt; font-weight: bold; }
+    .result-amount { font-size: 20pt; font-weight: bold; }
+    .additional .result-label, .additional .result-amount { color: #a33a00; }
+    .credit .result-label, .credit .result-amount { color: #1b6e2a; }
+    .summary td { padding: 0.6mm 0 0.6mm 4mm; }
+    .summary td.value { text-align: right; white-space: nowrap; }
+    .summary .strong td { font-weight: bold; border-top: 0.5pt solid #000; }
+    table.columns { width: 100%; border-collapse: collapse; }
+    .columns > tbody > tr > td, .columns > tr > td { vertical-align: top; padding: 0 4mm 0 0; width: 50%; }
+    table.facts { border-collapse: collapse; margin: 1mm 0 3mm; }
+    .facts td, .facts th { padding: 0.8mm 4mm 0.8mm 0; text-align: left; vertical-align: top; }
+    .facts .value, .facts .num { text-align: right; white-space: nowrap; }
+    table.positions { width: 100%; border-collapse: collapse; margin: 3mm 0; font-size: 8.5pt;
+      -fs-table-paginate: paginate; }
+    .positions thead { display: table-header-group; }
+    .positions tr { page-break-inside: avoid; }
+    .positions th, .positions td { padding: 1.2mm 1.2mm; text-align: left; vertical-align: top;
+      border-bottom: 0.5pt solid #999; }
+    .positions th { font-weight: bold; }
+    .positions .num { text-align: right; white-space: nowrap; }
+    .positions .your { background: #eeeeee; font-weight: bold; }
+    .positions .key { display: block; font-size: 7.5pt; color: #444; font-weight: normal; }
+    .positions .total td { font-weight: bold; border-top: 1pt solid #000; border-bottom: none; }
+    .positions .position td { font-weight: bold; border-bottom: none; }
+    .positions .detail td { font-size: 7.5pt; color: #333; }
+    .positions .detail td.first { padding-left: 4mm; }
+    .positions .change { display: block; font-size: 7.5pt; }
+    .box { border: 0.5pt solid #999; padding: 2mm 3mm; margin: 2mm 0 3mm; page-break-inside: avoid; }
+    .box table { width: 100%; border-collapse: collapse; }
+    .box td { padding: 0.6mm 0; }
+    .box td.value { text-align: right; white-space: nowrap; }
+    .box .sum td { font-weight: bold; border-top: 0.5pt solid #000; }
+    .contents { margin: 0 0 2mm; font-size: 8pt; color: #444; }
+  </style>
+</head>
+<body>
+  <!-- Page 1: letter and result -->
+  <h1 th:text="${heading}">Ihre Nebenkostenabrechnung 2026</h1>
+  <p class="muted"><span th:text="${billingPeriod}">01.01.2026 – 31.12.2026</span> · <span th:text="${property}">Lindenhof 12, Köln</span> · <span th:text="${units}">Wohnung 3</span></p>
+  <p class="contents" th:text="${contents}">Inhalt: 1 Ergebnis · 2 Betriebskosten · 3 Heizung und Warmwasser · 4 Erklärungen</p>
+
+  <div class="result">
+    <table>
+      <tr>
+        <td th:class="${result.style}">
+          <div class="result-label" th:text="${result.label}">Nachzahlung</div>
+          <div class="result-amount" th:text="${result.amount}">196,69 €</div>
+          <div th:text="${result.instruction}">bitte bis zum 16.03.2027 überweisen</div>
+        </td>
+        <td>
+          <table class="summary">
+            <tr><td th:text="${summary.costs}">Ihre Kosten 2026</td><td class="value" th:text="${totalCosts}">3.436,69 €</td></tr>
+            <tr><td th:text="${summary.prepayments}">Ihre Vorauszahlungen</td><td class="value">− <span th:text="${prepayments}">3.240,00 €</span></td></tr>
+            <tr class="strong"><td th:text="${summary.result}">Nachzahlung</td><td class="value" th:text="${balance}">196,69 €</td></tr>
+            <tr th:if="${summary.previous}"><td th:text="${summary.previous}">Vorjahr 2025 (Kosten)</td><td class="value" th:text="${summary.previousCosts}">3.301,20 €</td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <p th:text="${text.salutation}">Sehr geehrte Damen und Herren,</p>
+  <p><span th:text="${greeting}">wir haben die Nebenkosten für 2026 abgerechnet.</span> <span th:text="${change}">Ihre Kosten waren um 4,1 % höher als im Vorjahr.</span></p>
+
+  <table class="columns">
+    <tr>
+      <td th:if="${payment}">
+        <h3 th:text="${text.layout_heading_payment}">So zahlen Sie</h3>
+        <table class="facts">
+          <tr><td th:text="${text.layout_recipient}">Empfänger</td><td th:text="${payment.recipient}">Hausverwaltung</td></tr>
+          <tr><td th:text="${text.layout_iban}">IBAN</td><td th:text="${payment.iban}">DE12 3704 0044 0532 0130 00</td></tr>
+          <tr><td th:text="${text.layout_referenceLabel}">Verwendungszweck</td><td th:text="${payment.reference}">NK 2026 M-000014</td></tr>
+        </table>
+      </td>
+      <td th:if="${newPrepayment}">
+        <h3><span th:text="${text.layout_heading_prepayment}">Ihre neue Vorauszahlung ab</span> <span th:text="${newPrepayment.from}">01.04.2027</span></h3>
+        <table class="facts">
+          <tr><th></th><th class="num" th:text="${text.layout_before}">bisher</th><th class="num" th:text="${text.layout_after}">neu</th></tr>
+          <tr th:each="row : ${newPrepayment.rows}">
+            <td th:text="${row.label}">Monatlich</td>
+            <td class="num" th:text="${row.before}">270,00 €</td>
+            <td class="num" th:text="${row.after}">287,00 €</td>
+          </tr>
+        </table>
+        <p class="small" th:text="${newPrepayment.note}">Die neue Vorauszahlung ist ein Zwölftel Ihrer Kosten.</p>
+      </td>
+    </tr>
+  </table>
+
+  <p th:text="${text.layout_closing}">Auf den nächsten Seiten sehen Sie, wie sich Ihre Kosten zusammensetzen.</p>
+  <p th:if="${portalHelp}" th:text="${portalHelp}">Wie Ihre Abrechnung zustande kommt, erklärt die Hilfe im Mieterportal: https://hausverwaltung.example/portal/help/portal-utility-statement</p>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+
+  <!-- Page 2: operating costs -->
+  <div class="page">
+    <h2 th:text="${text.layout_heading_operating}">Betriebskosten</h2>
+    <p class="muted" th:text="${text.layout_operatingIntro}">So wird gerechnet: Gesamtkosten des Hauses ÷ alle Anteile × Ihre Anteile.</p>
+    <table class="positions">
+      <thead>
+        <tr>
+          <th th:text="${text.layout_col_position}">Position und Verteilung</th>
+          <th class="num" th:text="${text.layout_col_houseCosts}">Kosten des Hauses</th>
+          <th class="num" th:text="${text.layout_col_houseShares}">Anteile des Hauses</th>
+          <th class="num" th:text="${text.layout_col_yourShares}">Ihre Anteile</th>
+          <th class="num your" th:text="${text.layout_col_yourAmount}">Ihr Betrag</th>
+          <th class="num" th:if="${hasPrevious}" th:text="${text.layout_col_previous}">Vorjahr</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="row : ${rows}" th:if="${row.operating}" th:class="${row.style}">
+          <td class="first"><span th:text="${row.costType}">Wasser und Abwasser</span>
+            <span class="key" th:text="${row.key}">nach Personen</span>
+            <span class="key" th:text="${row.detail}">Wasserversorgung 1.825,00 € + Entwässerung 1.460,00 €</span></td>
+          <td class="num" th:text="${row.total}">3.285,00 €</td>
+          <td class="num" th:text="${row.houseShares}">5.110 Pers.-Tage</td>
+          <td class="num" th:text="${row.yourShares}">730 Pers.-Tage</td>
+          <td class="num your" th:text="${row.amount}">469,29 €</td>
+          <td class="num" th:if="${hasPrevious}"><span th:text="${row.previous}">451,80 €</span>
+            <span class="change" th:text="${row.change}">+ 3,9 %</span></td>
+        </tr>
+        <tr class="total">
+          <td th:text="${text.layout_operatingTotal}">Betriebskosten gesamt</td>
+          <td class="num" th:text="${operatingHouseTotal}">12.186,00 €</td>
+          <td></td>
+          <td></td>
+          <td class="num your" th:text="${operatingTotal}">1.949,69 €</td>
+          <td class="num" th:if="${hasPrevious}" th:text="${operatingPrevious}">1.902,10 €</td>
+        </tr>
+      </tbody>
+    </table>
+    <h3 th:text="${text.layout_heading_keys}">Was die Verteilungen bedeuten</h3>
+    <p th:each="sentence : ${keys}" th:text="${sentence}">Nach Wohnfläche: Ihre Wohnung hat 72,00 m² von 420,00 m² im Haus.</p>
+    <h3 th:text="${text.layout_heading_yourData}">Ihre Daten in dieser Abrechnung</h3>
+    <table class="facts">
+      <tr th:each="row : ${yourData}"><td th:text="${row.label}">Wohnfläche</td><td th:text="${row.value}">72,00 m²</td></tr>
+    </table>
+    <p class="small" th:text="${text.layout_rounding}">Rundung je Zeile auf den Cent · die Summe ist die Summe der Zeilen</p>
+  </div>
+
+  <!-- Page 3: heating and hot water -->
+  <div class="page" th:if="${heatingPage}">
+    <h2 th:text="${text.layout_heading_heating}">Heizung und Warmwasser</h2>
+    <p th:text="${heatingPage.direct}">Ihre Heiz- und Warmwasserkosten hat der Messdienst berechnet.</p>
+    <div th:if="${heatingPage.calculation}">
+      <p th:text="${heatingPage.calculation.intro}">30 % nach Wohnfläche, 70 % nach Ihrem gemessenen Verbrauch.</p>
+      <h3 th:text="${text.layout_heading_system}">Kosten der Heizanlage</h3>
+      <table class="facts">
+        <tr th:each="row : ${heatingPage.calculation.costs}"><td th:text="${row.label}">Gas</td><td class="value" th:text="${row.value}">8.900,00 €</td></tr>
+        <tr><td><strong th:text="${text.layout_systemTotal}">Gesamt</strong></td><td class="value"><strong th:text="${heatingPage.calculation.systemTotal}">9.800,00 €</strong></td></tr>
+        <tr><td th:text="${heatingPage.calculation.hotWaterShare}">davon Warmwasser (22 %)</td><td class="value" th:text="${heatingPage.calculation.hotWaterCosts}">2.156,00 €</td></tr>
+        <tr><td th:text="${text.layout_heatingOf}">davon Heizung</td><td class="value" th:text="${heatingPage.calculation.heatingCosts}">7.644,00 €</td></tr>
+      </table>
+      <div class="box" th:if="${heatingPage.calculation.heating}">
+        <h3 th:text="${heatingPage.calculation.heating.title}">Heizung</h3>
+        <table>
+          <tr th:each="row : ${heatingPage.calculation.heating.rows}"><td th:text="${row.label}">30 % Fläche: 2.293,20 € ÷ 420 m² × 72 m²</td><td class="value" th:text="${row.value}">393,12 €</td></tr>
+          <tr class="sum"><td th:text="${heatingPage.calculation.heating.title}">Heizung</td><td class="value" th:text="${heatingPage.calculation.heating.total}">1.191,42 €</td></tr>
+        </table>
+      </div>
+      <div class="box" th:if="${heatingPage.calculation.hotWater}">
+        <h3 th:text="${heatingPage.calculation.hotWater.title}">Warmwasser</h3>
+        <table>
+          <tr th:each="row : ${heatingPage.calculation.hotWater.rows}"><td th:text="${row.label}">30 % Fläche</td><td class="value" th:text="${row.value}">110,88 €</td></tr>
+          <tr class="sum"><td th:text="${heatingPage.calculation.hotWater.title}">Warmwasser</td><td class="value" th:text="${heatingPage.calculation.hotWater.total}">334,18 €</td></tr>
+        </table>
+      </div>
+      <div th:if="${heatingPage.calculation.co2}">
+        <h3 th:text="${text.layout_heading_co2}">CO2-Kosten</h3>
+        <p th:text="${heatingPage.calculation.co2}">Das Haus stößt 25,0 kg CO₂ pro m² und Jahr aus.</p>
+      </div>
+      <div class="box">
+        <table>
+          <tr th:each="row : ${heatingPage.calculation.sum}"><td th:text="${row.label}">Heizung</td><td class="value" th:text="${row.value}">1.191,42 €</td></tr>
+          <tr class="sum"><td th:text="${text.layout_heatingTotal}">Ihre Heiz- und Warmwasserkosten</td><td class="value" th:text="${heatingPage.calculation.amount}">1.487,00 €</td></tr>
+        </table>
+      </div>
+      <div th:if="${heatingPage.calculation.meters}">
+        <h3 th:text="${text.layout_heading_meters}">Ihr Verbrauch</h3>
+        <table class="facts">
+          <tr><th th:text="${text.layout_col_meter}">Zähler</th><th class="num" th:text="${text.layout_col_start}">Anfang</th><th class="num" th:text="${text.layout_col_end}">Ende</th><th class="num" th:text="${text.layout_col_consumption}">Verbrauch</th></tr>
+          <tr th:each="m : ${heatingPage.calculation.meters}">
+            <td th:text="${m.name}">Heizkostenverteiler Wohnzimmer</td>
+            <td class="num" th:text="${m.start}">0</td>
+            <td class="num" th:text="${m.end}">1.020</td>
+            <td class="num" th:text="${m.consumption}">1.020</td>
+          </tr>
+        </table>
+      </div>
+      <p class="small" th:text="${heatingPage.calculation.section12}">§ 12 HeizkostenV</p>
+    </div>
+  </div>
+
+  <!-- Page 4: tax certificate and explanations -->
+  <div class="page">
+    <div th:if="${taxPage}">
+      <h2 th:text="${text.layout_heading_tax}">Bescheinigung für Ihre Steuererklärung</h2>
+      <p th:text="${taxPage.intro}">Arbeitskosten nach § 35a EStG.</p>
+      <div class="box" th:if="${taxPage.household}">
+        <h3 th:text="${taxPage.household.title}">Haushaltsnahe Dienstleistungen</h3>
+        <table>
+          <tr th:each="row : ${taxPage.household.rows}"><td th:text="${row.label}">Hausreinigung</td><td class="value" th:text="${row.value}">360,00 €</td></tr>
+          <tr class="sum"><td th:text="${text.layout_sum}">Summe</td><td class="value" th:text="${taxPage.household.sum}">475,20 €</td></tr>
+        </table>
+      </div>
+      <div class="box" th:if="${taxPage.craftsmen}">
+        <h3 th:text="${taxPage.craftsmen.title}">Handwerkerleistungen</h3>
+        <table>
+          <tr th:each="row : ${taxPage.craftsmen.rows}"><td th:text="${row.label}">Schornsteinfeger</td><td class="value" th:text="${row.value}">24,60 €</td></tr>
+          <tr class="sum"><td th:text="${text.layout_sum}">Summe</td><td class="value" th:text="${taxPage.craftsmen.sum}">68,33 €</td></tr>
+        </table>
+      </div>
+    </div>
+    <h2 th:text="${text.layout_heading_good}">Gut zu wissen</h2>
+    <p th:each="item : ${goodToKnow}"><strong th:text="${item.label}">Abrechnungszeitraum</strong>: <span th:text="${item.value}">Die Kosten eines Abrechnungsjahres.</span></p>
+    <h3 th:text="${text.layout_heading_questions}">Fragen?</h3>
+    <p th:text="${contact}">Frau Lehmann · abrechnung@example.org</p>
+  </div>
+</body>
+</html>

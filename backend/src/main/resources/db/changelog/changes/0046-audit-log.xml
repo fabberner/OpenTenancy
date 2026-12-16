@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0046-audit-log" author="opentenancy">
+        <comment>
+            Audit log (requirement 025, decisions 84-86, ADR-017): every insert, update and delete of the business
+            tables with the changed columns, written by a generic row trigger; masked values; monthly partitions with a
+            retention of ten years; insert-only for the application role.
+        </comment>
+        <!-- How a column is shown in the log: MASK ("changed"), LAST4 (IBANs), LENGTH (long texts), EXCLUDE (not logged). -->
+        <createTable tableName="audit_column_rule">
+            <column name="table_name" type="varchar(63)">
+                <constraints primaryKey="true" primaryKeyName="audit_column_rule_pkey"/>
+            </column>
+            <column name="column_name" type="varchar(63)">
+                <constraints primaryKey="true" primaryKeyName="audit_column_rule_pkey"/>
+            </column>
+            <column name="rule" type="varchar(7)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE audit_column_rule ADD CONSTRAINT audit_column_rule_rule_check
+    CHECK (rule IN ('MASK', 'LAST4', 'LENGTH', 'EXCLUDE'));
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES
+    ('contact', 'date_of_birth', 'MASK'),
+    ('contact', 'place_of_birth', 'MASK'),
+    ('contact', 'nationality', 'MASK'),
+    ('contact', 'id_card_number', 'MASK'),
+    ('contact', 'display_name', 'EXCLUDE'),
+    ('bank_account', 'iban', 'LAST4'),
+    ('managed_bank_account', 'iban', 'LAST4'),
+    ('managed_bank_account', 'csv_mapping', 'EXCLUDE'),
+    ('payment', 'counterparty_iban', 'LAST4'),
+    ('payment', 'purpose', 'LENGTH'),
+    ('letter_template', 'body', 'LENGTH'),
+    ('letter', 'body', 'LENGTH'),
+    ('outgoing_email', 'recipients', 'MASK'),
+    ('outgoing_email', 'subject', 'LENGTH'),
+    ('outgoing_email', 'text', 'LENGTH'),
+    ('outgoing_email', 'attempts', 'EXCLUDE'),
+    ('outgoing_email', 'next_attempt_at', 'EXCLUDE'),
+    ('handover_protocol', 'remarks', 'LENGTH'),
+    ('handover_participant', 'signature', 'MASK'),
+    ('ticket_event', 'text', 'LENGTH'),
+    ('app_user', 'last_login_at', 'EXCLUDE'),
+    ('app_user', 'subject', 'MASK'),
+    ('invitation', 'token_hash', 'EXCLUDE'),
+    ('document', 'storage_key', 'EXCLUDE'),
+    ('document', 'sha256', 'EXCLUDE'),
+    ('owner_statement', 'warnings', 'EXCLUDE'),
+    ('utility_statement_run', 'warnings', 'EXCLUDE');
+REVOKE ALL ON audit_column_rule FROM app_rw;
+        ]]></sql>
+        <!-- The record a child row belongs to, for the history of a lease, contact, property or payment. -->
+        <createTable tableName="audit_parent">
+            <column name="table_name" type="varchar(63)">
+                <constraints primaryKey="true" primaryKeyName="audit_parent_pkey"/>
+            </column>
+            <column name="parent_column" type="varchar(63)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="parent_table" type="varchar(63)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('lease_party', 'lease_id', 'lease'),
+    ('lease_unit', 'lease_id', 'lease'),
+    ('rent_term', 'lease_id', 'lease'),
+    ('occupancy_period', 'lease_id', 'lease'),
+    ('deposit', 'lease_id', 'lease'),
+    ('charge', 'lease_id', 'lease'),
+    ('rent_increase', 'lease_id', 'lease'),
+    ('contact_address', 'contact_id', 'contact'),
+    ('bank_account', 'contact_id', 'contact'),
+    ('building', 'property_id', 'property'),
+    ('ownership', 'property_id', 'property'),
+    ('management_fee', 'property_id', 'property'),
+    ('payment_allocation', 'payment_id', 'payment'),
+    ('user_role', 'user_id', 'app_user');
+REVOKE ALL ON audit_parent FROM app_rw;
+CREATE TABLE audit_entry (
+    id             bigint GENERATED ALWAYS AS IDENTITY,
+    tenant_id      bigint      NOT NULL DEFAULT current_tenant_id(),
+    occurred_at    timestamptz NOT NULL DEFAULT now(),
+    -- The acting user (ADR-013); empty for jobs and migrations.
+    user_id        bigint,
+    action         varchar(6)  NOT NULL CHECK (action IN ('INSERT', 'UPDATE', 'DELETE')),
+    table_name     varchar(63) NOT NULL,
+    record_id      bigint,
+    parent_table   varchar(63),
+    parent_id      bigint,
+    -- Changed columns: {"column": [old, new]}; masked values are objects {"masked": rule, ...}.
+    changes        jsonb       NOT NULL,
+    transaction_id bigint      NOT NULL DEFAULT txid_current(),
+    PRIMARY KEY (id, occurred_at)
+) PARTITION BY RANGE (occurred_at);
+CREATE INDEX audit_entry_tenant_time_idx ON audit_entry (tenant_id, occurred_at DESC);
+        ]]></sql>
+        <createIndex indexName="audit_entry_record_idx" tableName="audit_entry">
+            <column name="table_name"/>
+            <column name="record_id"/>
+        </createIndex>
+        <createIndex indexName="audit_entry_parent_idx" tableName="audit_entry">
+            <column name="parent_table"/>
+            <column name="parent_id"/>
+        </createIndex>
+        <createIndex indexName="audit_entry_user_idx" tableName="audit_entry">
+            <column name="user_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE audit_entry ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_entry FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON audit_entry
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+-- Insert-only for the application (the trigger writes as owner); nobody changes or deletes entries.
+REVOKE UPDATE, DELETE, TRUNCATE ON audit_entry FROM app_rw;
+-- A partition per month, with row-level security like the parent table.
+CREATE FUNCTION audit_create_partition(p_month date) RETURNS void
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+DECLARE
+    first date := date_trunc('month', p_month)::date;
+    name  text := 'audit_entry_' || to_char(p_month, 'YYYYMM');
+BEGIN
+    IF to_regclass(name) IS NOT NULL THEN
+        RETURN;
+    END IF;
+    EXECUTE format('CREATE TABLE %I PARTITION OF audit_entry FOR VALUES FROM (%L) TO (%L)', name, first,
+                   (first + interval '1 month')::date);
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', name);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', name);
+    EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id()) '
+                   'WITH CHECK (tenant_id = current_tenant_id())', name);
+    EXECUTE format('REVOKE ALL ON %I FROM app_rw', name);
+END
+$$;
+-- Creates the partitions of the next three months and drops those older than ten years (decision 86).
+CREATE FUNCTION audit_maintain() RETURNS void
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+DECLARE
+    month date;
+    part  record;
+BEGIN
+    FOR i IN 0..3 LOOP
+        month := (date_trunc('month', now()) + make_interval(months => i))::date;
+        PERFORM audit_create_partition(month);
+    END LOOP;
+    FOR part IN SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+                WHERE i.inhparent = 'audit_entry'::regclass AND c.relname ~ '^audit_entry_[0-9]{6}$' LOOP
+        IF to_date(right(part.relname, 6), 'YYYYMM') < date_trunc('month', now() - interval '10 years') THEN
+            EXECUTE format('DROP TABLE %I', part.relname);
+        END IF;
+    END LOOP;
+END
+$$;
+REVOKE ALL ON FUNCTION audit_create_partition(date) FROM PUBLIC;
+REVOKE ALL ON FUNCTION audit_maintain() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION audit_maintain() TO app_rw;
+-- Rows outside the prepared months are not lost.
+CREATE TABLE audit_entry_default PARTITION OF audit_entry DEFAULT;
+ALTER TABLE audit_entry_default ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_entry_default FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON audit_entry_default
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+REVOKE ALL ON audit_entry_default FROM app_rw;
+SELECT audit_maintain();
+CREATE FUNCTION audit_mask(p_value jsonb, p_rule text) RETURNS jsonb
+    LANGUAGE sql
+    IMMUTABLE
+AS $$
+    SELECT CASE
+        WHEN p_value IS NULL OR p_value = 'null'::jsonb THEN p_value
+        WHEN p_rule = 'MASK' THEN jsonb_build_object('masked', 'MASK')
+        WHEN p_rule = 'LAST4' THEN jsonb_build_object('masked', 'LAST4', 'last4', right(p_value #>> '{}', 4))
+        WHEN p_rule = 'LENGTH' THEN jsonb_build_object('masked', 'LENGTH', 'length', length(p_value #>> '{}'))
+        ELSE p_value
+    END
+$$;
+-- The generic row trigger (ADR-017): changed columns only, without audit fields and version; masked by the rules.
+CREATE FUNCTION audit_log_row() RETURNS trigger
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+DECLARE
+    old_row  jsonb;
+    new_row  jsonb;
+    row_data jsonb;
+    changes  jsonb := '{}';
+    col      text;
+    rule     text;
+    old_val  jsonb;
+    new_val  jsonb;
+    tenant   bigint;
+    p_column text;
+    p_table  text;
+BEGIN
+    IF TG_OP <> 'INSERT' THEN
+        old_row := to_jsonb(OLD);
+    END IF;
+    IF TG_OP <> 'DELETE' THEN
+        new_row := to_jsonb(NEW);
+    END IF;
+    row_data := coalesce(new_row, old_row);
+    FOR col IN SELECT jsonb_object_keys(row_data) LOOP
+        CONTINUE WHEN col IN ('created_at', 'created_by', 'updated_at', 'updated_by', 'version', 'tenant_id');
+        old_val := old_row -> col;
+        new_val := new_row -> col;
+        CONTINUE WHEN TG_OP = 'UPDATE' AND old_val IS NOT DISTINCT FROM new_val;
+        CONTINUE WHEN TG_OP <> 'UPDATE' AND coalesce(old_val, new_val) = 'null'::jsonb;
+        SELECT r.rule INTO rule FROM audit_column_rule r WHERE r.table_name = TG_TABLE_NAME AND r.column_name = col;
+        CONTINUE WHEN rule = 'EXCLUDE';
+        IF rule IS NOT NULL THEN
+            old_val := audit_mask(old_val, rule);
+            new_val := audit_mask(new_val, rule);
+        END IF;
+        changes := changes || jsonb_build_object(col, jsonb_build_array(old_val, new_val));
+    END LOOP;
+    IF TG_OP = 'UPDATE' AND changes = '{}'::jsonb THEN
+        RETURN NULL;
+    END IF;
+    tenant := coalesce((row_data ->> 'tenant_id')::bigint,
+                       CASE WHEN TG_TABLE_NAME = 'organization' THEN (row_data ->> 'id')::bigint END);
+    SELECT p.parent_column, p.parent_table INTO p_column, p_table FROM audit_parent p
+    WHERE p.table_name = TG_TABLE_NAME;
+    INSERT INTO audit_entry (tenant_id, user_id, action, table_name, record_id, parent_table, parent_id, changes)
+    VALUES (tenant, current_app_user_id(), TG_OP, TG_TABLE_NAME, (row_data ->> 'id')::bigint, p_table,
+            CASE WHEN p_column IS NOT NULL THEN (row_data ->> p_column)::bigint END, changes);
+    RETURN NULL;
+END
+$$;
+-- Every business table gets the trigger; derived tables (calculation results) and technical tables do not
+-- (AuditLogCoverageTest keeps this list complete).
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOR t IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'public' AND c.relkind = 'r'
+               AND (c.relname = 'organization' OR EXISTS (
+                    SELECT 1 FROM information_schema.columns k
+                    WHERE k.table_schema = 'public' AND k.table_name = c.relname AND k.column_name = 'tenant_id'))
+               AND c.relname NOT LIKE 'audit\_entry%'
+               AND c.relname NOT IN ('owner_statement_line', 'owner_statement_item', 'utility_statement_line')
+    LOOP
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I '
+                       'FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+    END LOOP;
+END $$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DO $$ DECLARE t text;
+BEGIN FOR t IN SELECT event_object_table FROM information_schema.triggers WHERE trigger_name = 'audit_log' LOOP EXECUTE format('DROP TRIGGER audit_log ON %I', t);
+END LOOP;
+END $$;
+DROP FUNCTION audit_log_row();
+DROP FUNCTION audit_mask(jsonb, text);
+DROP TABLE audit_entry;
+DROP FUNCTION audit_maintain();
+DROP FUNCTION audit_create_partition(date);
+DROP TABLE audit_parent, audit_column_rule;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

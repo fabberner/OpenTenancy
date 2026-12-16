@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0058-dev-seed-meetings" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 031 (local development only): the held ordinary meeting of "WEG Ahornweg 5" on 5
+            December of the previous year with all owners present, the resolutions on the budget of the current year
+            (applied), the roof repair from the reserve and the election of the advisory board (chair Olivia Ahorn).
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO meeting (tenant_id, community_id, kind, starts_at, place, status, invitation_sent_at, chair_name,
+                     minutes_writer, held_at)
+SELECT c.tenant_id, c.id, 'ORDINARY',
+       make_timestamptz(extract(year FROM CURRENT_DATE)::int - 1, 12, 5, 18, 0, 0, 'Europe/Berlin'),
+       'Gemeinschaftsraum, Ahornweg 5', 'HELD',
+       make_timestamptz(extract(year FROM CURRENT_DATE)::int - 1, 11, 7, 10, 0, 0, 'Europe/Berlin'),
+       'Mia Manager', 'Mia Manager',
+       make_timestamptz(extract(year FROM CURRENT_DATE)::int - 1, 12, 5, 20, 0, 0, 'Europe/Berlin')
+FROM community c WHERE c.name = 'WEG Ahornweg 5';
+INSERT INTO agenda_item (tenant_id, meeting_id, position, title, proposal, kind, majority, budget_id, totals_yes,
+                         totals_no, totals_abstain)
+SELECT m.tenant_id, m.id, i.position, i.title, i.proposal, 'RESOLUTION', 'SIMPLE',
+       CASE WHEN i.position = 1 THEN b.id END, 4, 0, 0
+FROM meeting m
+JOIN community c ON c.id = m.community_id
+JOIN budget b ON b.community_id = c.id AND b.year = extract(year FROM CURRENT_DATE)::int
+CROSS JOIN (VALUES (1, 'Wirtschaftsplan ' || extract(year FROM CURRENT_DATE)::int,
+                    'Der Wirtschaftsplan ' || extract(year FROM CURRENT_DATE)::int
+                        || ' wird beschlossen; er gilt fort, bis ein neuer beschlossen ist.'),
+                   (2, 'Dachreparatur', 'Das Dach wird repariert; die Kosten bis 5.000 € werden der '
+                        || 'Erhaltungsrücklage entnommen.'),
+                   (3, 'Wahl des Verwaltungsbeirats', 'Frau Olivia Ahorn wird zur Vorsitzenden des '
+                        || 'Verwaltungsbeirats gewählt.'))
+     AS i (position, title, proposal)
+WHERE c.name = 'WEG Ahornweg 5';
+INSERT INTO attendance (tenant_id, meeting_id, unit_id, mode)
+SELECT m.tenant_id, m.id, u.id, 'PRESENT'
+FROM meeting m JOIN community c ON c.id = m.community_id
+JOIN building b ON b.property_id = c.property_id JOIN unit u ON u.building_id = b.id
+WHERE c.name = 'WEG Ahornweg 5';
+INSERT INTO resolution (tenant_id, community_id, number, resolved_on, kind, meeting_id, agenda_item_id, title,
+                        wording, result, vote_summary, applied_at)
+SELECT a.tenant_id, m.community_id, a.position, m.starts_at::date, 'MEETING', m.id, a.id, a.title, a.proposal,
+       'ACCEPTED', 'Ja 4, Nein 0, Enthaltungen 0 (Kopfprinzip, einfache Mehrheit) – als Summen erfasst',
+       CASE WHEN a.position = 1 THEN m.held_at END
+FROM agenda_item a JOIN meeting m ON m.id = a.meeting_id JOIN community c ON c.id = m.community_id
+WHERE c.name = 'WEG Ahornweg 5';
+INSERT INTO advisory_board_member (tenant_id, community_id, contact_id, chair, valid_from, resolution_id)
+SELECT r.tenant_id, r.community_id, ct.id, true, r.resolved_on, r.id
+FROM resolution r JOIN community c ON c.id = r.community_id
+JOIN contact ct ON ct.tenant_id = r.tenant_id AND ct.display_name = 'Ahorn, Olivia'
+WHERE c.name = 'WEG Ahornweg 5' AND r.number = 3;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM advisory_board_member;
+ALTER TABLE resolution DISABLE TRIGGER resolution_keep;
+DELETE FROM resolution;
+ALTER TABLE resolution ENABLE TRIGGER resolution_keep;
+DELETE FROM attendance;
+DELETE FROM agenda_item;
+DELETE FROM meeting;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

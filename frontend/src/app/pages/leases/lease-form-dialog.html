@@ -1,0 +1,385 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <h2 mat-dialog-title>{{ t(editing ? 'leases.form.editTitle' : 'leases.form.createTitle') }}</h2>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-dialog-content class="content">
+      <!-- Requirement 138: a new lease in four steps. -->
+      @if (!editing) {
+        <ol class="steps" data-testid="lease-steps">
+          @for (s of steps; track s; let i = $index) {
+            <li
+              [class.current]="i === step()"
+              [class.done]="i < step()"
+              [attr.aria-current]="i === step() ? 'step' : null"
+            >
+              <span class="number">{{ i + 1 }}</span>{{ t('leases.form.steps.' + s) }}
+            </li>
+          }
+        </ol>
+      }
+      @if (!editing) {
+        <div [hidden]="!show(0)">
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.property') }}</mat-label>
+            <mat-select formControlName="propertyId" data-testid="lease-property">
+              @if (properties.hasValue()) {
+                @for (p of properties.value().items; track p.id) {
+                  @if (!p.archived) {
+                    <mat-option [value]="p.id" [attr.data-testid]="'lease-property-' + p.id">
+                      {{ p.name }}
+                    </mat-option>
+                  }
+                }
+              }
+            </mat-select>
+            @if (message('propertyId'); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      }
+      <div [hidden]="!show(0)">
+        <mat-form-field>
+          <mat-label>{{ t('leases.fields.units') }}</mat-label>
+          <mat-select formControlName="unitIds" multiple data-testid="lease-units">
+            @for (u of unitOptions(); track u.id) {
+              <mat-option [value]="u.id" [attr.data-testid]="'lease-unit-' + u.id">
+                {{ u.name }} ({{ t('units.types.' + u.type) }})
+              </mat-option>
+            }
+          </mat-select>
+          @if (message('unitIds'); as m) {
+            <mat-error data-testid="lease-units-error">{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <div [hidden]="!show(1)">
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.startDate') }}</mat-label>
+            <input
+              [matDatepicker]="pickerStartdate"
+              matInput
+              formControlName="startDate"
+              data-testid="lease-start"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerStartdate" />
+            <mat-datepicker #pickerStartdate />
+            @if (message('startDate'); as m) {
+              <mat-error data-testid="lease-start-error">{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.endDate') }}</mat-label>
+            <input
+              [matDatepicker]="pickerEnddate"
+              matInput
+              formControlName="endDate"
+              data-testid="lease-end"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerEnddate" />
+            <mat-datepicker #pickerEnddate />
+            @if (message('endDate'); as m) {
+              <mat-error data-testid="lease-end-error">{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.usage') }}</mat-label>
+            <mat-select formControlName="usage" data-testid="lease-usage">
+              @for (u of usages; track u) {
+                <mat-option [value]="u">{{ t('leases.usages.' + u) }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.rentType') }}</mat-label>
+            <mat-select formControlName="rentType" data-testid="lease-rent-type">
+              @for (r of rentTypes; track r) {
+                <mat-option [value]="r" [attr.data-testid]="'lease-rent-type-' + r">{{
+                  t('leases.rentTypes.' + r)
+                }}</mat-option>
+              }
+            </mat-select>
+            @if (stepsRemoved()) {
+              <mat-hint data-testid="lease-steps-removed">{{ t('leases.steps.removed') }}</mat-hint>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.noticePeriodMonths') }}</mat-label>
+            <input matInput type="number" min="0" max="24" formControlName="noticePeriodMonths" />
+            @if (message('noticePeriodMonths'); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('leases.rentDue.label') }}</mat-label>
+            <mat-select formControlName="rentDue" data-testid="lease-rent-due">
+              @for (c of rentDueChoices; track c) {
+                <mat-option [value]="c" [attr.data-testid]="'lease-rent-due-' + c">
+                  {{ t('leases.rentDue.choices.' + c) }}
+                </mat-option>
+              }
+            </mat-select>
+            <mat-hint>{{ t('leases.rentDue.hint') }}</mat-hint>
+          </mat-form-field>
+          @if (maxRentDueDay(form.controls.rentDue.value) > 0) {
+            <mat-form-field>
+              <mat-label>{{ t('leases.rentDue.day') }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="1"
+                [max]="maxRentDueDay(form.controls.rentDue.value)"
+                formControlName="rentDueDay"
+                data-testid="lease-rent-due-day"
+              />
+              @if (
+                form.hasError('rentDueDay') && (submitted() || form.controls.rentDueDay.touched)
+              ) {
+                <mat-error data-testid="lease-rent-due-day-error">
+                  {{
+                    t('leases.rentDue.dayError', {
+                      max: maxRentDueDay(form.controls.rentDue.value),
+                    })
+                  }}
+                </mat-error>
+              }
+            </mat-form-field>
+          }
+        </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.contractDate') }}</mat-label>
+            <input [matDatepicker]="pickerContractdate" matInput formControlName="contractDate" />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerContractdate" />
+            <mat-datepicker #pickerContractdate />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.handoverOfKeysDate') }}</mat-label>
+            <input
+              [matDatepicker]="pickerHandoverofkeysdate"
+              matInput
+              formControlName="handoverOfKeysDate"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerHandoverofkeysdate" />
+            <mat-datepicker #pickerHandoverofkeysdate />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.moveInDate') }}</mat-label>
+            <input [matDatepicker]="pickerMoveindate" matInput formControlName="moveInDate" />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerMoveindate" />
+            <mat-datepicker #pickerMoveindate />
+          </mat-form-field>
+        </div>
+        @if (form.controls.rentType.value === 'INDEX') {
+          <div class="row">
+            <mat-form-field otMonthField>
+              <mat-label>{{ t('leases.fields.indexBaseMonth') }}</mat-label>
+              <input
+                [matDatepicker]="pickerIndexbasemonth"
+                matInput
+                formControlName="indexBaseMonth"
+                data-testid="lease-index-month"
+              />
+              <mat-datepicker-toggle matIconSuffix [for]="pickerIndexbasemonth" />
+              <mat-datepicker #pickerIndexbasemonth otMonthPicker />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('leases.fields.indexBaseValue') }}</mat-label>
+              <input
+                matInput
+                type="number"
+                step="0.1"
+                formControlName="indexBaseValue"
+                data-testid="lease-index-value"
+              />
+              @if (message('indexBaseValue'); as m) {
+                <mat-error>{{ t(m.key, m.params) }}</mat-error>
+              }
+            </mat-form-field>
+          </div>
+        }
+      </div>
+      @if (editing) {
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.moveOutDate') }}</mat-label>
+            <input [matDatepicker]="pickerMoveoutdate" matInput formControlName="moveOutDate" />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerMoveoutdate" />
+            <mat-datepicker #pickerMoveoutdate />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('leases.fields.keyReturnDate') }}</mat-label>
+            <input [matDatepicker]="pickerKeyreturndate" matInput formControlName="keyReturnDate" />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerKeyreturndate" />
+            <mat-datepicker #pickerKeyreturndate />
+          </mat-form-field>
+        </div>
+        <!-- Requirement 222: the steps of a stepped rent; past ones read-only (decision 642). -->
+        @if (rentType() === 'STEPPED') {
+          <ot-rent-steps-editor [steps]="form.controls.steps" [past]="pastSteps" />
+        }
+      } @else {
+        <!-- The steps stay in place and are only hidden, so fields keep their (server) errors. -->
+        <div [hidden]="step() !== 2">
+          <h3>{{ t('leases.tenants') }}</h3>
+          <mat-chip-set>
+            @for (tenant of tenants(); track tenant.id) {
+              <mat-chip [attr.data-testid]="'lease-tenant-' + tenant.id">
+                {{ tenant.displayName }}
+                <button matChipRemove type="button" (click)="removeTenant(tenant)">
+                  <mat-icon>cancel</mat-icon>
+                </button>
+              </mat-chip>
+            }
+          </mat-chip-set>
+          <!-- The hint takes the room it needs, so it never runs into the next heading. -->
+          <mat-form-field class="tenant-search" subscriptSizing="dynamic">
+            <mat-label>{{ t('leases.addTenant') }}</mat-label>
+            <input
+              matInput
+              formControlName="tenantSearch"
+              data-testid="lease-tenant-search"
+              [matAutocomplete]="tenantSuggestions"
+            />
+            <mat-autocomplete
+              #tenantSuggestions="matAutocomplete"
+              [displayWith]="contactName"
+              (optionSelected)="addTenant($event.option.value)"
+            >
+              @for (contact of suggestions(); track contact.id) {
+                <mat-option
+                  [value]="contact"
+                  [attr.data-testid]="'lease-tenant-option-' + contact.id"
+                >
+                  {{ contact.displayName }}
+                </mat-option>
+              }
+            </mat-autocomplete>
+            <mat-hint>{{ t('ownerships.form.ownerHint') }}</mat-hint>
+          </mat-form-field>
+          @if (submitted() && tenantMissing()) {
+            <ot-notice tone="error" data-testid="lease-tenant-required">
+              {{ t('leases.tenantRequired') }}
+            </ot-notice>
+          }
+
+          <h3>{{ t('leases.rent') }}</h3>
+          <ot-rent-components-editor [components]="form.controls.rentComponents" />
+          @if (rentType() === 'STEPPED') {
+            <ot-rent-steps-editor [steps]="form.controls.steps" />
+          }
+
+          <h3>{{ t('leases.deposit') }}</h3>
+          <div class="row">
+            <mat-form-field>
+              <mat-label>{{ t('leases.fields.depositType') }}</mat-label>
+              <mat-select formControlName="depositType" data-testid="lease-deposit-type">
+                <mat-option [value]="null">{{ t('leases.noDeposit') }}</mat-option>
+                @for (d of depositTypes; track d) {
+                  <mat-option [value]="d" [attr.data-testid]="'lease-deposit-type-' + d">
+                    {{ t('leases.depositTypes.' + d) }}
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('leases.fields.amount') }}</mat-label>
+              <input
+                matInput
+                type="number"
+                step="0.01"
+                formControlName="depositAmount"
+                data-testid="lease-deposit-amount"
+              />
+              <span matTextSuffix>€</span>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('leases.fields.numberOfPersons') }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0"
+                max="20"
+                formControlName="numberOfPersons"
+                data-testid="lease-persons"
+              />
+            </mat-form-field>
+          </div>
+          @if (submitted() && depositIncomplete()) {
+            <ot-notice tone="error" data-testid="lease-deposit-incomplete">
+              {{ t('leases.form.depositIncomplete') }}
+            </ot-notice>
+          }
+        </div>
+        <div [hidden]="step() !== 3">
+          @let s = summary();
+          <dl class="facts summary" data-testid="lease-summary">
+            <dt>{{ t('leases.fields.property') }}</dt>
+            <dd>{{ s.property }}</dd>
+            <dt>{{ t('leases.fields.units') }}</dt>
+            <dd>{{ s.units }}</dd>
+            <dt>{{ t('leases.fields.startDate') }}</dt>
+            <dd>
+              {{ formatDate(s.startDate, lang)
+              }}{{ s.endDate ? ' – ' + formatDate(s.endDate, lang) : '' }}
+            </dd>
+            <dt>{{ t('leases.tenants') }}</dt>
+            <dd>{{ s.tenants || '–' }}</dd>
+            <dt>{{ t('leases.rent') }}</dt>
+            <dd>{{ formatMoney(s.rent, lang) }}</dd>
+            @if (s.steps.length > 0) {
+              <dt>{{ t('leases.steps.title') }}</dt>
+              <dd data-testid="lease-summary-steps">
+                @for (step of s.steps; track $index) {
+                  <div>
+                    {{
+                      t('leases.steps.line', {
+                        date: formatDate(step.validFrom, lang),
+                        amount: formatMoney(step.baseRent, lang),
+                      })
+                    }}
+                  </div>
+                }
+              </dd>
+            }
+            <dt>{{ t('leases.deposit') }}</dt>
+            <dd>{{ s.deposit === null ? '–' : formatMoney(s.deposit, lang) }}</dd>
+          </dl>
+          <mat-checkbox formControlName="activate" data-testid="lease-activate">
+            {{ t('leases.activateNow') }}
+          </mat-checkbox>
+          @if (submitted() && tenantMissing()) {
+            <ot-notice tone="error">{{ t('leases.tenantRequired') }}</ot-notice>
+          }
+        </div>
+      }
+      <div [hidden]="!show(3)">
+        <mat-form-field>
+          <mat-label>{{ t('leases.fields.description') }}</mat-label>
+          <textarea matInput rows="2" formControlName="description"></textarea>
+        </mat-form-field>
+      </div>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" mat-dialog-close>{{ t('common.cancel') }}</button>
+      @if (!editing && step() > 0) {
+        <button matButton type="button" data-testid="lease-back" (click)="back()">
+          {{ t('leases.form.back') }}
+        </button>
+      }
+      @if (!editing && step() < steps.length - 1) {
+        <button matButton="filled" type="button" data-testid="lease-next" (click)="next()">
+          {{ t('leases.form.next') }}
+        </button>
+      } @else {
+        <button matButton="filled" type="submit" data-testid="lease-save" [disabled]="saving()">
+          {{ t(editing ? 'common.save' : 'leases.form.create') }}
+        </button>
+      }
+    </mat-dialog-actions>
+  </form>
+</ng-container>

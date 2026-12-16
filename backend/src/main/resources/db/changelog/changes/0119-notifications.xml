@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0119-notifications" author="opentenancy">
+        <comment>
+            Notifications of staff (requirement 143, ADR-047): one row per recipient and occasion, written in the
+            transaction of the event and delivered by jobs (bell, immediate email, daily summary). Parameters hold ids
+            and numbers only, never names or texts. Daily occasions carry their date, so a job notifies once per record
+            and day (requirement 144). Preferences: per user, or the organization's default (user_id null).
+            Notifications are delivery state, not business data: no audit log; preferences are logged.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE notification (
+    id            bigint       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id     bigint       NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    user_id       bigint       NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
+    kind          varchar(30)  NOT NULL CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY',
+                                   'TASK_DUE', 'TASK_OVERDUE', 'STATEMENT_DEADLINE', 'RENT_ARREARS')),
+    record_table  varchar(40)  NOT NULL,
+    record_id     bigint       NOT NULL,
+    params        jsonb        NOT NULL DEFAULT '{}'::jsonb,
+    occasion_date date,
+    read_at       timestamptz,
+    emailed_at    timestamptz,
+    created_at    timestamptz  NOT NULL,
+    created_by    bigint       REFERENCES app_user (id),
+    updated_at    timestamptz  NOT NULL,
+    updated_by    bigint       REFERENCES app_user (id),
+    version       integer      NOT NULL DEFAULT 0
+);
+CREATE INDEX notification_tenant_id_idx ON notification (tenant_id);
+CREATE INDEX notification_user_id_idx ON notification (user_id, created_at DESC);
+CREATE INDEX notification_unread_idx ON notification (user_id) WHERE read_at IS NULL;
+CREATE INDEX notification_pending_email_idx ON notification (created_at) WHERE emailed_at IS NULL AND read_at IS NULL;
+-- Daily occasions once per recipient, record and day.
+CREATE UNIQUE INDEX notification_occasion_key ON notification (user_id, kind, record_table, record_id, occasion_date)
+    WHERE occasion_date IS NOT NULL;
+
+CREATE TABLE notification_preference (
+    id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id  bigint      NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    user_id    bigint      REFERENCES app_user (id) ON DELETE CASCADE,
+    kind       varchar(30) NOT NULL CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY',
+                               'TASK_DUE', 'TASK_OVERDUE', 'STATEMENT_DEADLINE', 'RENT_ARREARS')),
+    delivery   varchar(10) NOT NULL CHECK (delivery IN ('IMMEDIATE', 'DAILY', 'OFF')),
+    created_at timestamptz NOT NULL,
+    created_by bigint      REFERENCES app_user (id),
+    updated_at timestamptz NOT NULL,
+    updated_by bigint      REFERENCES app_user (id),
+    version    integer     NOT NULL DEFAULT 0
+);
+CREATE INDEX notification_preference_tenant_id_idx ON notification_preference (tenant_id);
+CREATE UNIQUE INDEX notification_preference_user_kind_key ON notification_preference (user_id, kind)
+    WHERE user_id IS NOT NULL;
+CREATE UNIQUE INDEX notification_preference_default_kind_key ON notification_preference (tenant_id, kind)
+    WHERE user_id IS NULL;
+
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION'));
+
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON notification
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON notification_preference
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON notification_preference
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+
+ALTER TABLE notification ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notification FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON notification
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+ALTER TABLE notification_preference ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notification_preference FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON notification_preference
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM outgoing_email WHERE source = 'NOTIFICATION';
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION'));
+DROP TABLE notification_preference;
+DROP TABLE notification;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

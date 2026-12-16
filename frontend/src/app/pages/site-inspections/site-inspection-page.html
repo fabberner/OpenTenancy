@@ -1,0 +1,425 @@
+<ng-container *transloco="let t">
+  @switch (mode()) {
+    @case ('loading') {
+      <mat-progress-bar mode="indeterminate" />
+    }
+    @case ('missing') {
+      <section class="notice" data-testid="site-inspection-missing">
+        <mat-icon aria-hidden="true">cloud_off</mat-icon>
+        <h1>{{ t('siteInspections.walk.missing') }}</h1>
+        <p>{{ t('siteInspections.walk.missingText') }}</p>
+        <button matButton="filled" type="button" (click)="reload()">
+          {{ t('siteInspections.walk.retry') }}
+        </button>
+      </section>
+    }
+    @case ('closed') {
+      <section class="notice" data-testid="site-inspection-closed">
+        <mat-icon aria-hidden="true">task_alt</mat-icon>
+        <h1>{{ t('siteInspections.statuses.' + remote()?.status) }}</h1>
+        <p>
+          {{ remote()?.propertyName }} · {{ format(remote()?.completedAt ?? remote()?.createdAt) }}
+        </p>
+        <a
+          matButton="filled"
+          [routerLink]="['/properties', remote()?.propertyId]"
+          [queryParams]="{ tab: 'inspections' }"
+          >{{ t('siteInspections.walk.toProperty') }}</a
+        >
+      </section>
+    }
+    @case ('otherDevice') {
+      <section class="notice" data-testid="site-inspection-other-device">
+        <mat-icon aria-hidden="true">devices</mat-icon>
+        <h1>{{ remote()?.propertyName }}</h1>
+        <p>
+          {{
+            t('siteInspections.device.elsewhere', {
+              device: remote()?.deviceName,
+              user: remote()?.deviceUserName ?? '–',
+              since: format(remote()?.deviceSince),
+            })
+          }}
+        </p>
+        <div class="actions">
+          <a
+            matButton
+            [routerLink]="['/properties', remote()?.propertyId]"
+            [queryParams]="{ tab: 'inspections' }"
+            >{{ t('siteInspections.walk.toProperty') }}</a
+          >
+          @if (!offlineStart()) {
+            <button
+              matButton="filled"
+              type="button"
+              [disabled]="busy()"
+              (click)="takeOver()"
+              data-testid="site-inspection-take-over"
+            >
+              {{ t('siteInspections.device.takeOver') }}
+            </button>
+          }
+        </div>
+      </section>
+    }
+    @case ('walk') {
+      @let s = state()!;
+      <header class="head">
+        <div class="title">
+          <h1 data-testid="site-inspection-title">{{ s.propertyName }}</h1>
+          <span class="sub">{{ s.templateName }}</span>
+        </div>
+        <ot-help-link chapter="site-inspection" anchor="walk" />
+        <button
+          matIconButton
+          type="button"
+          [matMenuTriggerFor]="menu"
+          [attr.aria-label]="t('siteInspections.walk.more')"
+          [matTooltip]="t('siteInspections.walk.more')"
+          data-testid="site-inspection-menu"
+        >
+          <mat-icon>more_vert</mat-icon>
+        </button>
+        <mat-menu #menu="matMenu">
+          <button
+            mat-menu-item
+            type="button"
+            (click)="download()"
+            data-testid="site-inspection-download"
+          >
+            <mat-icon>download</mat-icon>{{ t('siteInspections.walk.download') }}
+          </button>
+          @if (!s.takenOver && !offlineStart()) {
+            <button
+              mat-menu-item
+              type="button"
+              (click)="cancel()"
+              data-testid="site-inspection-cancel"
+            >
+              <mat-icon>delete</mat-icon>{{ t('siteInspections.walk.cancel') }}
+            </button>
+          }
+        </mat-menu>
+      </header>
+      <div class="progress" data-testid="site-inspection-progress">
+        <div
+          class="bar"
+          role="progressbar"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="total()"
+          [attr.aria-valuenow]="answered()"
+        >
+          <div class="fill" [style.width.%]="total() ? (answered() / total()) * 100 : 0"></div>
+        </div>
+        <span>{{ t('siteInspections.progress', { answered: answered(), total: total() }) }}</span>
+      </div>
+
+      <!-- ADR-053: what happens to the entries; always visible, so nobody closes the app with unsent photos unaware. -->
+      @switch (syncState()) {
+        @case ('takenOver') {
+          <div class="banner error" role="alert" data-testid="site-inspection-taken-over">
+            <mat-icon aria-hidden="true">devices</mat-icon>
+            <span>{{ t('siteInspections.sync.takenOver') }}</span>
+            <button matButton type="button" (click)="download()">
+              {{ t('siteInspections.walk.download') }}
+            </button>
+            <button matButton type="button" (click)="discard()">
+              {{ t('siteInspections.walk.discard') }}
+            </button>
+          </div>
+        }
+        @case ('failed') {
+          <div class="banner error" role="alert" data-testid="site-inspection-sync-failed">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            <span>{{ t('siteInspections.sync.failed') }}</span>
+            <button matButton type="button" (click)="download()">
+              {{ t('siteInspections.walk.download') }}
+            </button>
+            <button matButton type="button" (click)="discard()">
+              {{ t('siteInspections.walk.discard') }}
+            </button>
+          </div>
+        }
+        @default {
+          @if (!online() || syncState() === 'offline') {
+            <div class="banner offline" role="status" data-testid="site-inspection-offline">
+              <mat-icon aria-hidden="true">cloud_off</mat-icon>
+              <span>
+                {{ t('siteInspections.sync.offline') }}
+                @if (waitingPhotos() > 0) {
+                  · {{ t('siteInspections.sync.photos', { count: waitingPhotos() }) }}
+                }
+              </span>
+              @if (offlineStart()) {
+                <button matButton type="button" (click)="reload()">
+                  {{ t('siteInspections.walk.retry') }}
+                </button>
+              }
+            </div>
+          } @else if (syncState() === 'synced' && !unsent()) {
+            <div class="banner ok" role="status" data-testid="site-inspection-synced">
+              <mat-icon aria-hidden="true">cloud_done</mat-icon>
+              <span>{{ t('siteInspections.sync.synced') }}</span>
+            </div>
+          } @else {
+            <div class="banner pending" role="status" data-testid="site-inspection-syncing">
+              <mat-icon aria-hidden="true">cloud_upload</mat-icon>
+              <span>
+                {{ t('siteInspections.sync.syncing') }}
+                @if (waitingPhotos() > 0) {
+                  · {{ t('siteInspections.sync.photos', { count: waitingPhotos() }) }}
+                }
+              </span>
+            </div>
+          }
+        }
+      }
+
+      <mat-form-field class="section-select" subscriptSizing="dynamic">
+        <mat-label>{{ t('siteInspections.walk.section') }}</mat-label>
+        <mat-select
+          [value]="sectionIndex()"
+          (valueChange)="goTo($event)"
+          data-testid="site-inspection-section-select"
+        >
+          @for (sec of sections(); track sec.title; let i = $index) {
+            <mat-option [value]="i">
+              {{ sectionTitle(sec.title) }} ({{ sec.answered }}/{{ sec.items.length }})
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      @let sec = current();
+      <h2 class="section-title" data-testid="site-inspection-section">
+        {{ sectionTitle(sec.title) }}
+      </h2>
+      @if (sec.items.length === 0) {
+        <ot-empty-state [text]="t('siteInspections.walk.noExtra')" />
+      }
+      <ol class="items">
+        @for (item of sec.items; track item.clientId) {
+          <li
+            class="item"
+            [class.defect]="item.result === 'DEFECT'"
+            [attr.data-testid]="'site-inspection-item'"
+          >
+            @if (item.extra) {
+              <mat-form-field class="full" subscriptSizing="dynamic">
+                <mat-label>{{ t('siteInspections.walk.defectText') }}</mat-label>
+                <input
+                  matInput
+                  [ngModel]="item.text"
+                  (ngModelChange)="setExtraText(item, $event)"
+                  maxlength="500"
+                  data-testid="site-inspection-extra-text"
+                />
+              </mat-form-field>
+            } @else {
+              <p class="point">{{ item.text }}</p>
+              @if (item.hint) {
+                <p class="hint">{{ item.hint }}</p>
+              }
+            }
+            <div class="results" role="group" [attr.aria-label]="t('siteInspections.walk.result')">
+              @for (r of results; track r) {
+                <button
+                  type="button"
+                  class="result result-{{ r }}"
+                  [class.selected]="item.result === r"
+                  [attr.aria-pressed]="item.result === r"
+                  (click)="setResult(item, r)"
+                  [attr.data-testid]="'site-inspection-result-' + r"
+                >
+                  <mat-icon aria-hidden="true">{{
+                    r === 'OK' ? 'check_circle' : r === 'DEFECT' ? 'report' : 'block'
+                  }}</mat-icon>
+                  <span>{{ t('siteInspections.results.' + r) }}</span>
+                </button>
+              }
+            </div>
+            <div class="item-tools">
+              <button
+                matButton
+                type="button"
+                (click)="toggle(item)"
+                [attr.aria-expanded]="open() === item.clientId"
+                data-testid="site-inspection-details"
+              >
+                <mat-icon>{{ open() === item.clientId ? 'expand_less' : 'edit_note' }}</mat-icon>
+                {{ t('siteInspections.walk.details') }}
+              </button>
+              <label class="photo-button" [attr.data-testid]="'site-inspection-photo-add'">
+                <mat-icon aria-hidden="true">photo_camera</mat-icon>
+                <span>{{ t('siteInspections.walk.photo') }}</span>
+                <input
+                  #file
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  (change)="addPhoto(item, file)"
+                  data-testid="site-inspection-photo-input"
+                />
+              </label>
+            </div>
+            @if (item.note && open() !== item.clientId) {
+              <p class="note-preview">{{ item.note }}</p>
+            }
+            @if (item.photos.length) {
+              <div class="photos">
+                @for (photo of item.photos; track photo.clientId) {
+                  <div class="photo">
+                    @if (photoUrls()[photo.clientId]; as url) {
+                      <img [src]="url" alt="" />
+                    } @else {
+                      <mat-icon aria-hidden="true">image</mat-icon>
+                    }
+                    @if (!photo.uploaded) {
+                      <mat-icon
+                        class="waiting"
+                        [attr.aria-label]="t('siteInspections.sync.waiting')"
+                        >cloud_upload</mat-icon
+                      >
+                    }
+                    <button
+                      matIconButton
+                      type="button"
+                      class="remove"
+                      (click)="removePhoto(item, photo.clientId)"
+                      [attr.aria-label]="t('siteInspections.walk.removePhoto')"
+                      [matTooltip]="t('siteInspections.walk.removePhoto')"
+                    >
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+            @if (open() === item.clientId) {
+              <div class="details">
+                <mat-form-field class="full" subscriptSizing="dynamic">
+                  <mat-label>{{ t('siteInspections.walk.note') }}</mat-label>
+                  <textarea
+                    matInput
+                    rows="2"
+                    maxlength="2000"
+                    [ngModel]="item.note"
+                    (ngModelChange)="change(item.clientId, { note: $event })"
+                    data-testid="site-inspection-note"
+                  ></textarea>
+                </mat-form-field>
+                @if (item.result === 'DEFECT') {
+                  <div class="place">
+                    @if (s.buildings.length > 1) {
+                      <mat-form-field subscriptSizing="dynamic">
+                        <mat-label>{{ t('siteInspections.walk.building') }}</mat-label>
+                        <mat-select
+                          [value]="item.buildingId"
+                          (valueChange)="
+                            change(item.clientId, { buildingId: $event, unitId: undefined })
+                          "
+                        >
+                          <mat-option [value]="undefined">–</mat-option>
+                          @for (b of s.buildings; track b.id) {
+                            <mat-option [value]="b.id">{{ b.name }}</mat-option>
+                          }
+                        </mat-select>
+                      </mat-form-field>
+                    }
+                    <mat-form-field subscriptSizing="dynamic">
+                      <mat-label>{{ t('siteInspections.walk.unit') }}</mat-label>
+                      <mat-select
+                        [value]="item.unitId"
+                        (valueChange)="change(item.clientId, { unitId: $event })"
+                        data-testid="site-inspection-unit"
+                      >
+                        <mat-option [value]="undefined">–</mat-option>
+                        @for (u of unitsOf(item.buildingId); track u.id) {
+                          <mat-option [value]="u.id">{{ u.name }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                    <mat-form-field subscriptSizing="dynamic">
+                      <mat-label>{{ t('siteInspections.walk.place') }}</mat-label>
+                      <input
+                        matInput
+                        maxlength="200"
+                        [ngModel]="item.place"
+                        (ngModelChange)="change(item.clientId, { place: $event })"
+                        data-testid="site-inspection-place"
+                      />
+                    </mat-form-field>
+                    <mat-form-field subscriptSizing="dynamic">
+                      <mat-label>{{ t('siteInspections.walk.priority') }}</mat-label>
+                      <mat-select
+                        [value]="item.priority ?? 'NORMAL'"
+                        (valueChange)="change(item.clientId, { priority: $event })"
+                        data-testid="site-inspection-priority"
+                      >
+                        @for (p of priorities; track p) {
+                          <mat-option [value]="p">{{ t('tickets.priorities.' + p) }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                  </div>
+                }
+                @if (item.extra) {
+                  <button matButton type="button" (click)="removeExtra(item)">
+                    <mat-icon>delete</mat-icon>{{ t('siteInspections.walk.removeDefect') }}
+                  </button>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ol>
+
+      <button
+        matButton="tonal"
+        type="button"
+        class="add-defect"
+        (click)="addDefect()"
+        [disabled]="s.takenOver"
+        data-testid="site-inspection-add-defect"
+      >
+        <mat-icon>add</mat-icon>{{ t('siteInspections.walk.addDefect') }}
+      </button>
+
+      <nav class="bottom" [attr.aria-label]="t('siteInspections.walk.section')">
+        <button
+          matButton
+          type="button"
+          [disabled]="sectionIndex() === 0"
+          (click)="previous()"
+          data-testid="site-inspection-previous"
+        >
+          <mat-icon>chevron_left</mat-icon>{{ t('siteInspections.walk.previous') }}
+        </button>
+        <span class="position">{{ sectionIndex() + 1 }} / {{ sections().length }}</span>
+        @if (sectionIndex() < sections().length - 1) {
+          <button
+            matButton="filled"
+            type="button"
+            (click)="next()"
+            data-testid="site-inspection-next"
+          >
+            {{ t('siteInspections.walk.next') }}<mat-icon iconPositionEnd>chevron_right</mat-icon>
+          </button>
+        } @else {
+          <button
+            matButton="filled"
+            type="button"
+            [disabled]="busy() || !online() || s.takenOver || !!s.failed || offlineStart()"
+            (click)="complete()"
+            data-testid="site-inspection-complete"
+          >
+            <mat-icon>task_alt</mat-icon>{{ t('siteInspections.walk.complete') }}
+          </button>
+        }
+      </nav>
+      @if (!online() && sectionIndex() === sections().length - 1) {
+        <p class="hint center">{{ t('siteInspections.walk.completeOffline') }}</p>
+      }
+    }
+  }
+</ng-container>

@@ -1,0 +1,47 @@
+#!/bin/sh
+# Entry of the database image (requirement 082). Writes the pgBackRest configuration from the environment and then
+#   - OT_ROLE=db (default): starts PostgreSQL with WAL archiving to the backup target (off with BACKUP_TARGET=none);
+#   - OT_ROLE=backup: prepares the repository and runs the job schedule (supercronic) as user postgres.
+# Any other command (e.g. "ot-backup restore-db ...") runs after the configuration is written.
+set -eu
+
+# shellcheck source=images/postgres/bin/ot-backup-env.sh
+. /usr/local/lib/ot-backup/ot-backup-env.sh
+
+write_pgbackrest_conf
+prepare_state
+
+role=${OT_ROLE:-db}
+if [ $# -gt 0 ] && [ "$1" != postgres ]; then
+    exec "$@"
+fi
+# The default command "postgres" of the image; the settings follow below.
+if [ $# -gt 0 ]; then
+    shift
+fi
+
+case "$role" in
+    db)
+        if [ "$BACKUP_TARGET" = none ]; then
+            set -- postgres -c archive_mode=off "$@"
+        else
+            set -- postgres -c wal_level=replica -c archive_mode=on \
+                -c "archive_command=pgbackrest --stanza=ot archive-push %p" -c archive_timeout=60 "$@"
+        fi
+        # A cluster of the previous major version is upgraded first (requirement 102).
+        /usr/local/lib/ot-backup/ot-upgrade
+        # The official entrypoint initializes the cluster on the first start and drops root itself.
+        exec docker-entrypoint.sh "$@"
+        ;;
+    backup)
+        render_crontab > "$OT_BACKUP_STATE/crontab"
+        chown postgres:postgres "$OT_BACKUP_STATE/crontab"
+        # shellcheck disable=SC2016 # $0 is expanded by the inner shell
+        exec gosu postgres sh -c 'ot-backup init || true; exec supercronic -quiet -json "$0"' \
+            "$OT_BACKUP_STATE/crontab"
+        ;;
+    *)
+        echo "unknown OT_ROLE $role" >&2
+        exit 1
+        ;;
+esac

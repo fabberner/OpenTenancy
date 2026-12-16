@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Prüfplan</title>
+  <style>
+    @page { size: A4 landscape; margin: 15mm 15mm 18mm 15mm; }
+    body { font-family: 'Liberation Sans'; font-size: 9pt; color: #000; line-height: 1.35; }
+    h1 { font-size: 14pt; margin: 0 0 1mm; }
+    .meta { color: #444; margin: 0 0 5mm; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; vertical-align: top; padding: 1.5mm 2mm; border-bottom: 0.3pt solid #999; }
+    th { font-weight: bold; border-bottom: 0.8pt solid #000; }
+    .overdue td.due { font-weight: bold; }
+    .note { margin-top: 5mm; color: #444; font-size: 8pt; }
+  </style>
+</head>
+<body>
+  <!-- Inspection plan of a property (requirement 175, decision 470); not a customizable document template. -->
+  <h1 th:text="${title}">Prüfplan Wohnanlage Lindenhof</h1>
+  <p class="meta"><span th:text="${organization}">Organisation</span> · <span th:text="${date}">Gedruckt am</span></p>
+  <p th:if="${#lists.isEmpty(rows)}" th:text="${empty}">Keine Prüfungen geplant.</p>
+  <table th:unless="${#lists.isEmpty(rows)}">
+    <thead>
+      <tr>
+        <th th:text="${head.name}">Prüfung</th>
+        <th th:text="${head.place}">Ort</th>
+        <th th:text="${head.interval}">Intervall</th>
+        <th th:text="${head.legalBasis}">Grundlage</th>
+        <th th:text="${head.last}">Letzte Prüfung</th>
+        <th th:text="${head.proof}">Nachweis</th>
+        <th th:text="${head.due}">Nächste Fälligkeit</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="row : ${rows}" th:classappend="${row.overdue} ? 'overdue'">
+        <td th:text="${row.name}">Rauchwarnmelder</td>
+        <td th:text="${row.place}">Haus A</td>
+        <td th:text="${row.interval}">alle 12 Monate</td>
+        <td th:text="${row.legalBasis}">DIN 14676</td>
+        <td th:text="${row.last}">01.03.2026</td>
+        <td th:text="${row.proof}">ja</td>
+        <td class="due" th:text="${row.due}">01.03.2027</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note" th:text="${note}">Hinweis</p>
+</body>
+</html>

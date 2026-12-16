@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">OpenTenancy</string>
+    <string name="title_activity_main">OpenTenancy</string>
+    <string name="package_name">org.opentenancy.app</string>
+    <string name="custom_url_scheme">org.opentenancy.app</string>
+    <!-- Files in the app (decision 353). -->
+    <string name="file_too_large">\"%1$s\" is larger than 50 MB and cannot be opened in the app. Download it in the browser.</string>
+    <string name="file_failed">The file could not be opened.</string>
+    <string name="file_share">Open or share</string>
+</resources>

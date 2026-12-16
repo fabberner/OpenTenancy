@@ -1,0 +1,9 @@
+# Backup target "share" (requirement 082): a mounted network share outside the data disk, for the database
+# (WAL archiving) and the backup service. setup.sh adds this file to COMPOSE_FILE.
+services:
+  db:
+    volumes:
+      - ${BACKUP_SHARE_PATH:?BACKUP_SHARE_PATH is missing in .env}:/backup-share
+  backup:
+    volumes:
+      - ${BACKUP_SHARE_PATH}:/backup-share

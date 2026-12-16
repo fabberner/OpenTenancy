@@ -1,0 +1,592 @@
+<ng-container *transloco="let t; currentLang as lang">
+  @if (lease.isLoading() || busy()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (lease.error()) {
+    <ot-page-header [crumbs]="[{ label: t('leases.title'), link: '/leases' }]" />
+    <ot-notice tone="error" role="alert" data-testid="load-error">{{
+      t('leases.notFound')
+    }}</ot-notice>
+  } @else if (lease.hasValue()) {
+    @let l = lease.value();
+    <!-- Requirement 133: the common page header. -->
+    <ot-page-header [crumbs]="[{ label: t('leases.title'), link: '/leases' }]">
+      <div class="ot-title">
+        <h1 data-testid="lease-title">
+          {{ tenantLine(l) || t('leases.untitled') }}
+        </h1>
+        <ot-help-link chapter="leases" anchor="detail" />
+      </div>
+      <ot-status
+        [value]="l.status"
+        [hint]="t('leases.statusHints.' + l.status)"
+        data-testid="lease-status"
+      >
+        {{ t('leases.statuses.' + l.status) }}
+      </ot-status>
+      <ng-container ngProjectAs="[pageHeaderActions]">
+        @if (currentUser.canWriteLetters() && !l.propertyArchived) {
+          <button
+            matButton
+            type="button"
+            data-testid="lease-write-letter"
+            (click)="writeLetter(l.id)"
+          >
+            <mat-icon>mail</mat-icon>
+            {{ t('letters.write.action') }}
+          </button>
+        }
+        @if (canEdit()) {
+          @if (l.status === 'DRAFT') {
+            <button
+              matButton="filled"
+              type="button"
+              data-testid="lease-activate-button"
+              [disabled]="busy()"
+              (click)="activate(l)"
+            >
+              <mat-icon>play_arrow</mat-icon>
+              {{ t('leases.activate') }}
+            </button>
+          }
+          <button matButton type="button" data-testid="lease-edit" (click)="edit(l)">
+            <mat-icon>edit</mat-icon>
+            {{ t('common.edit') }}
+          </button>
+        }
+        @if (canEdit() || canPlan()) {
+          <button
+            matIconButton
+            type="button"
+            data-testid="page-more"
+            [matMenuTriggerFor]="more"
+            [attr.aria-label]="t('common.more')"
+            [matTooltip]="t('common.more')"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #more="matMenu">
+            @if (canPlan()) {
+              <button
+                mat-menu-item
+                type="button"
+                data-testid="lease-plan-appointment"
+                (click)="planAppointment(l)"
+              >
+                <mat-icon>event</mat-icon>
+                {{ t('appointments.plan') }}
+              </button>
+            }
+            @if (canEdit()) {
+              <button
+                mat-menu-item
+                type="button"
+                data-testid="lease-delete"
+                [disabled]="busy()"
+                (click)="delete(l)"
+              >
+                <mat-icon>delete</mat-icon>
+                {{ t('common.delete') }}
+              </button>
+            }
+          </mat-menu>
+        }
+      </ng-container>
+      <ot-change-info pageHeaderInfo table="lease" [recordId]="l.id" />
+    </ot-page-header>
+    <ot-jurisdiction [jurisdiction]="l.jurisdiction" mode="hint" />
+
+    @if (l.noCurrentTenant) {
+      <ot-notice tone="warning" data-testid="warning-no-tenant"
+        >{{ t('leases.warnings.noCurrentTenant') }}
+      </ot-notice>
+    }
+    @if (l.depositAboveLimit) {
+      <ot-notice tone="warning" data-testid="warning-deposit"
+        >{{ t('leases.warnings.depositAboveLimit') }}
+      </ot-notice>
+    }
+    @if (keysIssued() > 0 && l.endDate) {
+      <!-- Requirement 216: keys of the register still issued to a lease that ends. -->
+      <ot-notice tone="warning" data-testid="warning-keys-issued">
+        {{
+          t(l.endDate < today ? 'leases.warnings.keysIssuedEnded' : 'leases.warnings.keysIssued', {
+            count: keysIssued(),
+            date: formatDate(l.endDate, lang),
+          })
+        }}
+        <a
+          [routerLink]="[]"
+          [queryParams]="{ tab: 'meters' }"
+          queryParamsHandling="merge"
+          data-testid="warning-keys-link"
+          >{{ t('leases.warnings.keysLink') }}</a
+        >
+      </ot-notice>
+    }
+    <ot-subsidy-check [leaseId]="l.id" [leaseVersion]="l.version" [canEdit]="canEdit()" />
+
+    <ot-tab-groups [state]="tabs" [groups]="tabGroups" prefix="lease" testId="lease-tabs">
+      @switch (tabs.current()) {
+        @case ('overview') {
+          <!-- Requirement 133: the cards of the overview side by side, the notes among them. -->
+          <div class="tiles">
+            <mat-card appearance="outlined" class="card">
+              <mat-card-content>
+                <dl class="facts">
+                  @if (l.reference) {
+                    <dt>{{ t('leases.fields.reference') }}</dt>
+                    <dd data-testid="lease-reference">{{ l.reference }}</dd>
+                  }
+                  <dt>{{ t('leases.fields.property') }}</dt>
+                  <dd>
+                    <a [routerLink]="['/properties', l.propertyId]">{{ l.propertyName }}</a>
+                  </dd>
+                  <dt>{{ t('leases.fields.units') }}</dt>
+                  <dd data-testid="lease-units-value">
+                    @for (u of l.units; track u.id; let last = $last) {
+                      <a
+                        [routerLink]="['/units', u.id]"
+                        [attr.data-testid]="'lease-unit-link-' + u.id"
+                        >{{ u.name }}</a
+                      >
+                      ({{ t('units.types.' + u.type) }}){{ last ? '' : ', ' }}
+                    }
+                  </dd>
+                  <dt>{{ t('leases.fields.period') }}</dt>
+                  <dd data-testid="lease-period">
+                    {{ formatPeriod(l.startDate, l.endDate, lang) }}
+                  </dd>
+                  <dt>{{ t('leases.fields.usage') }}</dt>
+                  <dd>
+                    {{ t('leases.usages.' + l.usage) }} · {{ t('leases.rentTypes.' + l.rentType) }}
+                  </dd>
+                  @if (l.noticePeriodMonths !== undefined) {
+                    <dt>{{ t('leases.fields.noticePeriodMonths') }}</dt>
+                    <dd>{{ l.noticePeriodMonths }}</dd>
+                  }
+                  <dt>{{ t('leases.rentDue.label') }}</dt>
+                  <dd data-testid="lease-rent-due-show">
+                    @let due = rentDueText(l);
+                    {{ t(due.key, due.params) }}
+                  </dd>
+                  @if (l.contractDate) {
+                    <dt>{{ t('leases.fields.contractDate') }}</dt>
+                    <dd>{{ formatDate(l.contractDate, lang) }}</dd>
+                  }
+                  @if (l.handoverOfKeysDate || l.moveInDate) {
+                    <dt>{{ t('leases.fields.moveIn') }}</dt>
+                    <dd>
+                      {{ formatDate(l.handoverOfKeysDate, lang) || '–' }} /
+                      {{ formatDate(l.moveInDate, lang) || '–' }}
+                    </dd>
+                  }
+                  @if (l.moveOutDate || l.keyReturnDate) {
+                    <dt>{{ t('leases.fields.moveOut') }}</dt>
+                    <dd>
+                      {{ formatDate(l.moveOutDate, lang) || '–' }} /
+                      {{ formatDate(l.keyReturnDate, lang) || '–' }}
+                    </dd>
+                  }
+                  @if (l.baseRentPerSqm !== undefined) {
+                    <dt>{{ t('leases.fields.baseRentPerSqm') }}</dt>
+                    <dd>{{ formatMoney(l.baseRentPerSqm, lang) }}</dd>
+                  }
+                  @if (l.description) {
+                    <dt>{{ t('leases.fields.description') }}</dt>
+                    <dd class="description">{{ l.description }}</dd>
+                  }
+                </dl>
+              </mat-card-content>
+            </mat-card>
+            <mat-card appearance="outlined" class="card" data-testid="deposit-card">
+              <mat-card-header>
+                <mat-card-title>{{ t('leases.deposit') }}</mat-card-title>
+              </mat-card-header>
+              <mat-card-content>
+                @if (l.deposit; as d) {
+                  <dl class="facts">
+                    <dt>{{ t('leases.fields.depositType') }}</dt>
+                    <dd>{{ t('leases.depositTypes.' + d.type) }}</dd>
+                    <dt>{{ t('leases.fields.amount') }}</dt>
+                    <dd data-testid="deposit-amount-value">{{ formatMoney(d.amount, lang) }}</dd>
+                    @if (d.institute) {
+                      <dt>{{ t('leases.fields.institute') }}</dt>
+                      <dd>{{ d.institute }}</dd>
+                    }
+                    @if (d.accountIban) {
+                      <dt>{{ t('leases.fields.accountIban') }}</dt>
+                      <dd>{{ formatIban(d.accountIban) }}</dd>
+                    }
+                    <dt>{{ t('leases.fields.receivedDate') }}</dt>
+                    <dd>{{ formatDate(d.receivedDate, lang) || '–' }}</dd>
+                    @if (d.returnedDate) {
+                      <dt>{{ t('leases.fields.returned') }}</dt>
+                      <dd>
+                        {{ formatDate(d.returnedDate, lang) }}
+                        @if (d.returnedAmount !== undefined) {
+                          · {{ formatMoney(d.returnedAmount, lang) }}
+                        }
+                      </dd>
+                    }
+                  </dl>
+                  @if (l.status !== 'DRAFT') {
+                    <ot-deposit-account [leaseId]="l.id" [depositVersion]="d.version" />
+                  }
+                } @else {
+                  <ot-empty-state [text]="t('leases.noDeposit')" />
+                }
+              </mat-card-content>
+              @if (canEdit()) {
+                <mat-card-actions>
+                  <button
+                    matButton
+                    type="button"
+                    data-testid="deposit-edit"
+                    (click)="editDeposit(l)"
+                  >
+                    <mat-icon>edit</mat-icon>
+                    {{ t(l.deposit ? 'common.edit' : 'leases.recordDeposit') }}
+                  </button>
+                  @if (l.deposit) {
+                    <button matButton type="button" [disabled]="busy()" (click)="deleteDeposit(l)">
+                      <mat-icon>delete</mat-icon>
+                      {{ t('common.delete') }}
+                    </button>
+                  }
+                </mat-card-actions>
+              }
+            </mat-card>
+
+            <section class="card" data-testid="occupancy-section">
+              <ot-section-header>
+                <h2>{{ t('leases.occupancy') }}</h2>
+                @if (canEdit()) {
+                  <button
+                    matButton
+                    type="button"
+                    data-testid="occupancy-add"
+                    (click)="editOccupancy(l)"
+                  >
+                    <mat-icon>add</mat-icon>
+                    {{ t('leases.occupancyAdd') }}
+                  </button>
+                }
+              </ot-section-header>
+              <table
+                mat-table
+                class="table"
+                [dataSource]="l.occupancy"
+                data-testid="occupancy-table"
+              >
+                <ng-container matColumnDef="period">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.period') }}</th>
+                  <td mat-cell *matCellDef="let o">
+                    {{ formatPeriod(o.validFrom, o.validTo, lang) }}
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="persons">
+                  <th mat-header-cell *matHeaderCellDef class="number">
+                    {{ t('leases.fields.numberOfPersons') }}
+                  </th>
+                  <td mat-cell *matCellDef="let o" class="number">{{ o.numberOfPersons }}</td>
+                </ng-container>
+                <ng-container matColumnDef="actions">
+                  <th mat-header-cell *matHeaderCellDef></th>
+                  <td mat-cell *matCellDef="let o" class="row-actions">
+                    @if (canEdit()) {
+                      <button
+                        matIconButton
+                        type="button"
+                        [attr.aria-label]="t('common.edit')"
+                        [matTooltip]="t('common.edit')"
+                        (click)="editOccupancy(l, o)"
+                      >
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        matIconButton
+                        type="button"
+                        [matMenuTriggerFor]="rowMenu0"
+                        [attr.aria-label]="t('common.more')"
+                        [matTooltip]="t('common.more')"
+                      >
+                        <mat-icon>more_vert</mat-icon>
+                      </button>
+                      <mat-menu #rowMenu0="matMenu">
+                        <button
+                          mat-menu-item
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="deleteOccupancy(l, o)"
+                        >
+                          <mat-icon>delete</mat-icon>{{ t('common.delete') }}
+                        </button>
+                      </mat-menu>
+                    }
+                  </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="occupancyColumns"></tr>
+                <tr mat-row *matRowDef="let o; columns: occupancyColumns"></tr>
+                <tr class="mat-row" *matNoDataRow>
+                  <td class="mat-cell empty" [attr.colspan]="occupancyColumns.length">
+                    {{ t('leases.noOccupancy') }}
+                  </td>
+                </tr>
+              </table>
+            </section>
+            <!-- Requirement 125: the notes of the record, pinned ones first. -->
+            @if (currentUser.canSeePersonalData()) {
+              <ot-notes-card
+                [scope]="{ leaseId: l.id }"
+                [self]="{ link: { leaseId: l.id }, label: l.reference ?? '#' + l.id }"
+                [proposals]="leaseProposals()"
+              />
+            }
+          </div>
+        }
+        @case ('parties') {
+          <section class="card" data-testid="party-section">
+            <ot-section-header>
+              <h2>{{ t('leases.parties') }}</h2>
+              @if (canEdit()) {
+                <button matButton type="button" data-testid="party-add" (click)="editParty(l)">
+                  <mat-icon>person_add</mat-icon>
+                  {{ t('leases.party.add') }}
+                </button>
+              }
+            </ot-section-header>
+            <table mat-table class="table" [dataSource]="l.parties" data-testid="party-table">
+              <ng-container matColumnDef="name">
+                <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.contact') }}</th>
+                <td mat-cell *matCellDef="let p">
+                  <a [routerLink]="['/contacts', p.contactId]">{{ p.contactName }}</a>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="role">
+                <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.role') }}</th>
+                <td mat-cell *matCellDef="let p">{{ t('leases.roles.' + p.role) }}</td>
+              </ng-container>
+              <ng-container matColumnDef="period">
+                <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.period') }}</th>
+                <td mat-cell *matCellDef="let p">
+                  {{ formatPeriod(p.validFrom, p.validTo, lang) }}
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="actions">
+                <th mat-header-cell *matHeaderCellDef></th>
+                <td mat-cell *matCellDef="let p" class="row-actions">
+                  @if (canEdit()) {
+                    <button
+                      matIconButton
+                      type="button"
+                      [attr.data-testid]="'party-edit-' + p.id"
+                      [attr.aria-label]="t('common.edit')"
+                      [matTooltip]="t('common.edit')"
+                      (click)="editParty(l, p)"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button
+                      matIconButton
+                      type="button"
+                      [matMenuTriggerFor]="rowMenu1"
+                      [attr.aria-label]="t('common.more')"
+                      [matTooltip]="t('common.more')"
+                    >
+                      <mat-icon>more_vert</mat-icon>
+                    </button>
+                    <mat-menu #rowMenu1="matMenu">
+                      <button
+                        mat-menu-item
+                        type="button"
+                        [attr.data-testid]="'party-delete-' + p.id"
+                        [disabled]="busy()"
+                        (click)="deleteParty(l, p)"
+                      >
+                        <mat-icon>delete</mat-icon>{{ t('common.delete') }}
+                      </button>
+                    </mat-menu>
+                  }
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="partyColumns"></tr>
+              <tr
+                mat-row
+                *matRowDef="let p; columns: partyColumns"
+                [attr.data-testid]="'party-row-' + p.id"
+              ></tr>
+              <tr class="mat-row" *matNoDataRow>
+                <td class="mat-cell empty" [attr.colspan]="partyColumns.length">
+                  {{ t('leases.noParties') }}
+                </td>
+              </tr>
+            </table>
+          </section>
+          <ot-occupant-section
+            [leaseId]="l.id"
+            [landlordConfirmation]="l.jurisdiction === 'DE'"
+            [canEdit]="canEdit()"
+            [canWriteLetters]="currentUser.canWriteLetters() && !l.propertyArchived"
+          />
+        }
+        @case ('rent') {
+          <section class="card" data-testid="rent-section">
+            <ot-section-header>
+              <h2>{{ t('leases.rent') }}</h2>
+              @if (canEdit()) {
+                <button matButton type="button" data-testid="term-add" (click)="editTerm(l)">
+                  <mat-icon>add</mat-icon>
+                  {{ t('leases.term.add') }}
+                </button>
+              }
+            </ot-section-header>
+            <table mat-table class="table" [dataSource]="l.rentTerms" data-testid="term-table">
+              <ng-container matColumnDef="period">
+                <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.period') }}</th>
+                <td mat-cell *matCellDef="let r">
+                  {{ formatPeriod(r.validFrom, r.validTo, lang) }}
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="reason">
+                <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.reason') }}</th>
+                <td mat-cell *matCellDef="let r">{{ t('leases.reasons.' + r.reason) }}</td>
+              </ng-container>
+              <ng-container matColumnDef="components">
+                <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.components') }}</th>
+                <td mat-cell *matCellDef="let r">
+                  @for (c of r.components; track $index) {
+                    <div class="component">
+                      <span>{{ c.description || t('leases.components.' + c.type) }}</span>
+                      <span class="amount">{{ formatMoney(c.amount, lang) }}</span>
+                    </div>
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="total">
+                <th mat-header-cell *matHeaderCellDef class="number">
+                  {{ t('leases.fields.total') }}
+                </th>
+                <td mat-cell *matCellDef="let r" class="number total">
+                  {{ formatMoney(r.total, lang) }}
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="actions">
+                <th mat-header-cell *matHeaderCellDef></th>
+                <td mat-cell *matCellDef="let r" class="row-actions">
+                  @if (canEdit()) {
+                    <button
+                      matIconButton
+                      type="button"
+                      [attr.data-testid]="'term-edit-' + r.id"
+                      [attr.aria-label]="t('common.edit')"
+                      [matTooltip]="t('common.edit')"
+                      (click)="editTerm(l, r)"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button
+                      matIconButton
+                      type="button"
+                      [matMenuTriggerFor]="rowMenu2"
+                      [attr.aria-label]="t('common.more')"
+                      [matTooltip]="t('common.more')"
+                    >
+                      <mat-icon>more_vert</mat-icon>
+                    </button>
+                    <mat-menu #rowMenu2="matMenu">
+                      @if (r.reason !== 'INITIAL') {
+                        <button
+                          mat-menu-item
+                          type="button"
+                          [attr.data-testid]="'term-delete-' + r.id"
+                          [disabled]="busy()"
+                          (click)="deleteTerm(l, r)"
+                        >
+                          <mat-icon>delete</mat-icon>{{ t('common.delete') }}
+                        </button>
+                      }
+                    </mat-menu>
+                  }
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="termColumns"></tr>
+              <tr
+                mat-row
+                *matRowDef="let r; columns: termColumns"
+                [class.current]="r.current"
+                [attr.data-testid]="'term-row-' + r.id"
+              ></tr>
+            </table>
+          </section>
+          @if (l.status !== 'DRAFT' && l.jurisdiction !== 'DE') {
+            <p class="hint" data-testid="rent-increase-jurisdiction">
+              {{ t('jurisdictions.rentIncrease') }}
+            </p>
+          } @else if (l.status !== 'DRAFT') {
+            <ot-rent-increase-section
+              [lease]="l"
+              [canEdit]="canEdit()"
+              [canApprove]="canApproveIncreases()"
+              (changed)="lease.reload()"
+            />
+          }
+        }
+        @case ('account') {
+          <ot-lease-account-section [lease]="l" [canEdit]="currentUser.canEditAccounting()" />
+          @if (l.status !== 'DRAFT') {
+            <ot-sepa-mandates-section
+              [leaseId]="l.id"
+              [lease]="l"
+              [debtorName]="tenantNames(l)"
+              [canEdit]="currentUser.canEditAccounting()"
+            />
+          }
+        }
+        @case ('meters') {
+          <ot-lease-meter-section [lease]="l" [canRecord]="canRecord()" />
+          @if (l.status !== 'DRAFT') {
+            <ot-handover-section [lease]="l" [canEdit]="canEdit()" />
+          }
+          <ot-held-keys [leaseId]="l.id" />
+          @if (l.status !== 'DRAFT') {
+            <ot-lease-offers [leaseId]="l.id" />
+          }
+        }
+        @case ('tasks') {
+          <ot-task-section [context]="{ leaseId: l.id }" />
+          <ot-request-section [source]="{ leaseId: l.id }" />
+        }
+        @case ('processes') {
+          <ot-process-section
+            [object]="{ type: 'LEASE', id: l.id }"
+            [archived]="l.propertyArchived"
+            [suggestion]="processSuggestion()"
+          />
+        }
+        @case ('documents') {
+          @if (l.usage === 'RESIDENTIAL' && l.status !== 'ENDED') {
+            <ot-lease-contract-section [leaseId]="l.id" (changed)="lease.reload()" />
+          }
+          @if (l.status !== 'DRAFT') {
+            <ot-confirmation-section
+              [leaseId]="l.id"
+              [propertyId]="l.propertyId"
+              [parties]="l.parties"
+              [canEdit]="!l.propertyArchived"
+            />
+          }
+          <ot-document-section [owner]="documentOwner()" [canEdit]="canEdit()" />
+        }
+        @case ('communication') {
+          <ot-communication-timeline
+            [scope]="{ leaseId: l.id }"
+            [self]="{ link: { leaseId: l.id }, label: l.reference ?? '#' + l.id }"
+            [proposals]="leaseProposals()"
+          />
+        }
+      }
+    </ot-tab-groups>
+  }
+</ng-container>

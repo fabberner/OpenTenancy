@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0012-dev-seed-contacts" author="opentenancy" context="dev">
+        <comment>
+            Fictitious demo contacts for local development only (Liquibase context "dev"). IBANs are the official
+            example IBANs with valid checksums, not real accounts.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO contact (tenant_id, kind, salutation, academic_title, first_name, last_name, company_name, email,
+                     phone_landline, phone_mobile, date_of_birth, nationality)
+SELECT o.id, c.kind, c.salutation, c.title, c.first_name, c.last_name, c.company, c.email, c.landline, c.mobile,
+       c.birth, c.nationality
+FROM (VALUES
+        ('Demo Property Management A', 'PERSON', 'MR', NULL, 'Max', 'Mustermann', NULL, 'max.mustermann@example.com',
+         '030 1234567', '0170 1234567', DATE '1980-05-17', 'DE'),
+        ('Demo Property Management A', 'PERSON', 'MS', 'Dr.', 'Erika', 'Musterfrau', NULL, 'erika.musterfrau@example.com',
+         NULL, '0171 7654321', NULL, NULL),
+        ('Demo Property Management A', 'PERSON', 'NONE', NULL, 'Kim', 'Beispiel', NULL, NULL, NULL, '0172 5550000',
+         NULL, NULL),
+        ('Demo Property Management A', 'COMPANY', NULL, NULL, NULL, NULL, 'Hausmeisterservice Schmidt GmbH',
+         'info@hausmeister-schmidt.example', '030 9876543', NULL, NULL, NULL),
+        ('Demo Property Management A', 'COMPANY', NULL, NULL, NULL, NULL, 'Elektro Weber KG', NULL, '030 4445566',
+         NULL, NULL, NULL),
+        ('Demo Landlord B', 'PERSON', 'MR', NULL, 'Bernd', 'Beispielmann', NULL, 'bernd@example.com', NULL, NULL,
+         NULL, NULL))
+     AS c (org, kind, salutation, title, first_name, last_name, company, email, landline, mobile, birth, nationality)
+JOIN organization o ON o.name = c.org;
+INSERT INTO contact_address (tenant_id, contact_id, type, street, house_number, zip_code, city, valid_from, valid_to)
+SELECT c.tenant_id, c.id, a.type, a.street, a.house_number, a.zip_code, a.city, a.valid_from, a.valid_to
+FROM (VALUES
+        ('Mustermann, Max', 'CURRENT', 'Lindenstraße', '12', '10969', 'Berlin', DATE '2019-04-01', NULL::date),
+        ('Mustermann, Max', 'PREVIOUS', 'Hauptstraße', '3', '14467', 'Potsdam', NULL, DATE '2019-03-31'),
+        ('Musterfrau, Erika', 'CURRENT', 'Gartenstraße', '5', '04107', 'Leipzig', NULL, NULL),
+        ('Hausmeisterservice Schmidt GmbH', 'CURRENT', 'Werkstraße', '8', '12347', 'Berlin', NULL, NULL),
+        ('Beispielmann, Bernd', 'CURRENT', 'Birkenweg', '3', '50667', 'Köln', NULL, NULL))
+     AS a (contact, type, street, house_number, zip_code, city, valid_from, valid_to)
+JOIN contact c ON c.display_name = a.contact;
+INSERT INTO bank_account (tenant_id, contact_id, iban, bic)
+SELECT c.tenant_id, c.id, b.iban, b.bic
+FROM (VALUES
+        ('Mustermann, Max', 'DE89370400440532013000', 'COBADEFFXXX'),
+        ('Hausmeisterservice Schmidt GmbH', 'DE02120300000000202051', 'BYLADEM1001'))
+     AS b (contact, iban, bic)
+JOIN contact c ON c.display_name = b.contact;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM contact WHERE display_name IN ('Mustermann, Max', 'Musterfrau, Erika', 'Beispiel, Kim', 'Hausmeisterservice Schmidt GmbH', 'Elektro Weber KG', 'Beispielmann, Bernd');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

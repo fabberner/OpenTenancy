@@ -1,0 +1,234 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <!-- Decision 541: the pages of the menu entry as tabs. -->
+  <ot-area-tabs area="tasks" />
+  <ot-page-header>
+    <div class="ot-title">
+      <h1>{{ t('tasks.title') }}</h1>
+      <ot-help-link chapter="tasks" anchor="list" />
+    </div>
+    <ng-container ngProjectAs="[pageHeaderActions]">
+      @if (currentUser.canEditTasks()) {
+        <button matButton="filled" type="button" data-testid="task-add" (click)="edit()">
+          <mat-icon>add_task</mat-icon>
+          {{ t('tasks.add') }}
+        </button>
+      }
+    </ng-container>
+  </ot-page-header>
+
+  <ot-list-toolbar [list]="tasks" [searchLabel]="t('tasks.search')" searchTestId="task-search">
+    <ot-filter-chip
+      [list]="tasks"
+      name="scope"
+      [label]="t('tasks.scope')"
+      [options]="scopeOptions()"
+      testId="task-scope"
+    />
+    <ot-filter-chip
+      [list]="tasks"
+      name="due"
+      [label]="t('tasks.fields.dueDate')"
+      [options]="dueOptions()"
+      testId="task-due"
+    />
+    <ot-filter-chip
+      [list]="tasks"
+      name="type"
+      [label]="t('tasks.fields.type')"
+      [options]="typeOptions()"
+      testId="task-type"
+    />
+    <ot-view-switch
+      [options]="[
+        { value: 'list', icon: 'list', label: t('board.list'), testId: 'task-view-list' },
+        { value: 'board', icon: 'view_kanban', label: t('board.board'), testId: 'task-view-board' },
+      ]"
+      [value]="view()"
+      (valueChange)="view.set($any($event))"
+      [label]="t('board.view')"
+      testId="task-view"
+    />
+  </ot-list-toolbar>
+
+  @if (view() === 'board') {
+    <ot-task-board [filter]="boardFilter()" />
+  } @else {
+    <mat-tab-group
+      mat-stretch-tabs="false"
+      [selectedIndex]="closed() ? 1 : 0"
+      (selectedIndexChange)="tab($event)"
+      data-testid="task-tabs"
+      class="ot-segment-tabs"
+    >
+      <mat-tab>
+        <ng-template mat-tab-label
+          ><mat-icon class="ot-tab-icon">radio_button_unchecked</mat-icon
+          >{{ t('tasks.tabs.open') }}</ng-template
+        ></mat-tab
+      >
+      <mat-tab>
+        <ng-template mat-tab-label
+          ><mat-icon class="ot-tab-icon">task_alt</mat-icon
+          >{{ t('tasks.tabs.closed') }}</ng-template
+        ></mat-tab
+      >
+    </mat-tab-group>
+
+    <table
+      mat-table
+      otPhoneCards="title"
+      [phoneHidden]="['assignee', 'doneAt']"
+      matSort
+      [matSortActive]="tasks.sortActive()"
+      [matSortDirection]="tasks.sortDirection()"
+      (matSortChange)="tasks.onSort($event)"
+      class="table"
+      [dataSource]="tasks.items()"
+      [trackBy]="trackById"
+      data-testid="tasks"
+    >
+      <ng-container matColumnDef="dueDate">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('tasks.fields.dueDate') }}</th>
+        <td mat-cell *matCellDef="let task" [class.overdue]="task.dueDate < today">
+          {{ formatDate(task.dueDate, lang) }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="doneAt">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('tasks.fields.doneAt') }}</th>
+        <td mat-cell *matCellDef="let task">{{ formatDate(task.doneAt?.slice(0, 10), lang) }}</td>
+      </ng-container>
+      <ng-container matColumnDef="title">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('tasks.fields.title') }}</th>
+        <td mat-cell *matCellDef="let task">
+          @if (taskTitle(task); as g) {
+            {{ t(g.key, g.params) }}
+          } @else {
+            {{ task.title }}
+          }
+          <div class="hint">
+            {{ t('tasks.types.' + task.type) }}
+            @if (task.generated) {
+              · {{ t('tasks.automatic') }}
+            }
+            @if (task.status === 'IN_PROGRESS' || task.status === 'WAITING') {
+              ·
+              <span [attr.data-testid]="'task-status-' + task.id">{{
+                t('tasks.statuses.' + task.status)
+              }}</span>
+            }
+          </div>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="object">
+        <th mat-header-cell *matHeaderCellDef>{{ t('tasks.fields.object') }}</th>
+        <td mat-cell *matCellDef="let task">
+          @if (taskLink(task); as link) {
+            <a [routerLink]="link">
+              {{
+                task.leaseReference ?? task.contactName ?? task.ticketReference ?? task.propertyName
+              }}
+            </a>
+          }
+          @if (task.unitName || task.componentName) {
+            <div class="hint">{{ task.componentName ?? task.unitName }}</div>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="assignee">
+        <th mat-header-cell *matHeaderCellDef>{{ t('tasks.fields.assignee') }}</th>
+        <td mat-cell *matCellDef="let task">
+          @if (task.assigneeId) {
+            <span class="person">
+              <ot-avatar [userId]="task.assigneeId" [name]="task.assigneeName" [size]="24" />
+              {{ task.assigneeName }}
+            </span>
+          } @else {
+            {{ t('tasks.unassigned') }}
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>{{ t('tasks.fields.status') }}</th>
+        <td mat-cell *matCellDef="let task">
+          {{ t('tasks.statuses.' + task.status) }}
+          @if (task.autoClosed) {
+            <div class="hint">{{ t('tasks.autoClosed') }}</div>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let task" class="row-actions">
+          @if (currentUser.canEditTasks()) {
+            @if (task.status !== 'DONE' && task.status !== 'CANCELLED') {
+              <button
+                matIconButton
+                type="button"
+                [attr.data-testid]="'task-complete-' + task.id"
+                [attr.aria-label]="t('tasks.complete')"
+                [matTooltip]="t('tasks.complete')"
+                (click)="complete(task)"
+              >
+                <mat-icon>check_circle</mat-icon>
+              </button>
+              <!-- Requirement 194: the most frequent action as icon, the others in the menu. -->
+              <button
+                matIconButton
+                type="button"
+                [attr.data-testid]="'task-more-' + task.id"
+                [matMenuTriggerFor]="taskMenu"
+                [attr.aria-label]="t('common.more')"
+                [matTooltip]="t('common.more')"
+              >
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              <mat-menu #taskMenu="matMenu">
+                <button
+                  mat-menu-item
+                  type="button"
+                  [attr.data-testid]="'task-edit-' + task.id"
+                  (click)="edit(task)"
+                >
+                  <mat-icon>edit</mat-icon>{{ t('common.edit') }}
+                </button>
+                <button
+                  mat-menu-item
+                  type="button"
+                  [attr.data-testid]="'task-cancel-' + task.id"
+                  (click)="cancel(task)"
+                >
+                  <mat-icon>block</mat-icon>{{ t('tasks.cancel') }}
+                </button>
+              </mat-menu>
+            } @else {
+              <button
+                matButton
+                type="button"
+                [attr.data-testid]="'task-reopen-' + task.id"
+                (click)="reopen(task)"
+              >
+                {{ t('tasks.reopen') }}
+              </button>
+            }
+          }
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="closed() ? closedColumns : openColumns"></tr>
+      <tr
+        mat-row
+        *matRowDef="let task; columns: closed() ? closedColumns : openColumns"
+        [attr.data-testid]="'task-' + task.id"
+      ></tr>
+      <tr class="mat-row" *matNoDataRow>
+        <td class="mat-cell empty" [attr.colspan]="openColumns.length">{{ t('tasks.empty') }}</td>
+      </tr>
+    </table>
+    <mat-paginator
+      [length]="tasks.totalItems()"
+      [pageIndex]="tasks.pageIndex()"
+      [pageSize]="tasks.pageSize()"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="tasks.onPage($event)"
+    />
+  }
+</ng-container>

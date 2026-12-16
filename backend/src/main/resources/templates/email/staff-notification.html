@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${text.subject}">Neue Benachrichtigungen</title>
+</head>
+<body>
+  <p th:text="${text.greeting}">Guten Tag,</p>
+  <p th:text="${text.intro}">es gibt Neues für Sie:</p>
+  <div th:each="line : ${lines}">
+    <p th:text="${line.text}">Neues Ticket T-000002</p>
+    <p th:text="${line.link}">https://hausverwaltung.example/tickets/2</p>
+  </div>
+  <p th:text="${text.outro}">Alle Benachrichtigungen finden Sie hier:</p>
+  <p th:text="${link}">https://hausverwaltung.example/notifications</p>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+</body>
+</html>

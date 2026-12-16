@@ -1,0 +1,41 @@
+Seite 1 von 2
+Monatsbericht November 2026
+Hier ist der Überblick über Ihre von uns verwalteten Immobilien im November 2026.
+Sollmiete 1.100,00 €
+Eingegangen 800,00 €
+Rückstände zum Monatsende 300,00 €
+Leerstandstage 15
+Kosten der Tickets 238,00 €
+Rechnungen 178,50 €
+Auszahlungen an Sie 400,00 €
+Ahornhof
+Ihr Anteil 1/2
+Miete
+Mietvertrag Einheiten Sollmiete Eingegangen Rückstände zum Monatsende
+{leaseA} WE 1 800,00 € 500,00 € 300,00 €
+{leaseB} WE 2 300,00 € 300,00 €
+Leerstand
+WE 2 15 Tage
+Tickets
+Ticket Status Kosten
+T-000001 Heizung kalt erledigt 238,00 €
+{organization}
+{organization}
+Olga Eigner
+Datum {today}
+{organization}
+Seite 2 von 2
+Rechnungen
+Datum Kostenart Beschreibung Betrag
+12.11.2026 Grundsteuer und öffentliche Lasten 119,00 €
+21.11.2026 Grundsteuer und öffentliche Lasten 238,00 €
+Summe 357,00 €
+Ihr Anteil 178,50 €
+Anstehende Prüfungen
+Keine anstehenden Prüfungen.
+Wiedervermietung
+Keine Inserate.
+Auszahlungen an Sie
+25.11.2026 400,00 €
+Die Zahlen geben den Stand bei Erstellung des Berichts wieder; Mieter erscheinen nur mit ihrer
+Vertragsnummer.

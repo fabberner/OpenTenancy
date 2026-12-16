@@ -1,0 +1,142 @@
+// Requirement 180: the public pages – readable on a phone, without the application shell.
+:host {
+  display: block;
+}
+
+.public {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: var(--ot-space-4) var(--ot-space-4) 48px;
+  box-sizing: border-box;
+}
+
+h1 {
+  font: var(--mat-sys-headline-medium);
+  margin: 0;
+}
+
+h2 {
+  font: var(--mat-sys-title-large);
+  margin: var(--ot-space-5) 0 var(--ot-space-2);
+}
+
+.organization,
+.address,
+.hint,
+.privacy {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.organization {
+  font: var(--mat-sys-label-large);
+  margin: 0 0 var(--ot-space-1);
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--ot-space-2);
+  margin: var(--ot-space-4) 0;
+
+  img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 12px;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--ot-space-1) var(--ot-space-4);
+  margin: 0;
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.text {
+  white-space: pre-line;
+}
+
+.contact {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-2);
+  margin-top: var(--ot-space-5);
+}
+
+.form,
+.card {
+  margin-top: var(--ot-space-5);
+  padding: var(--ot-space-4);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 16px;
+  background: var(--mat-sys-surface-container-low);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  column-gap: var(--ot-space-3);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+// Spam protection: off screen for people, visible to bots.
+.hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-2);
+  justify-content: flex-end;
+  margin-top: var(--ot-space-4);
+}
+
+.sent,
+.gone,
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-2);
+}
+
+.gone {
+  flex-direction: column;
+  text-align: center;
+  padding: 48px var(--ot-space-4);
+
+  mat-icon {
+    font-size: 48px;
+    width: 48px;
+    height: 48px;
+  }
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+.slots {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ot-space-2);
+}

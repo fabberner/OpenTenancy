@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Jahresabrechnung</title>
+  <style>
+    @page { size: A4; margin: 20mm 18mm 20mm 22mm; }
+    body { font-family: 'Liberation Sans'; font-size: 9.5pt; color: #000; line-height: 1.35; }
+    h1 { font-size: 13pt; font-weight: bold; margin: 0 0 2mm; }
+    h2 { font-size: 11pt; font-weight: bold; margin: 6mm 0 2mm; }
+    table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9pt; }
+    th, td { padding: 1.1mm 1.4mm; text-align: left; border-bottom: 0.5pt solid #999; vertical-align: top; }
+    th { font-weight: bold; }
+    .amount { text-align: right; white-space: nowrap; }
+    .total td { font-weight: bold; border-top: 1pt solid #000; }
+    .muted { color: #555; }
+    .draft { color: #b00; font-weight: bold; }
+    .report { page-break-before: always; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${title}">Jahresabrechnung 2027</h1>
+  <p><strong th:text="${community}">WEG</strong>, <span th:text="${propertyAddress}">Adresse</span><br />
+    <span th:text="${text.period}">Abrechnungszeitraum</span>: <span th:text="${period}">01.01.–31.12.</span>
+    · <span th:text="${date}">01.03.2028</span></p>
+  <p th:if="${draft}" class="draft" th:text="${text.draft}">Entwurf</p>
+  <p th:if="${resolution}" th:text="${resolution}">Beschluss</p>
+
+  <h2 th:text="${text.lines}">Kosten und Verteilung</h2>
+  <table>
+    <thead><tr><th th:text="${text.line}">Position</th><th th:text="${text.kindLabel}">Art</th>
+      <th th:text="${text.keyLabel}">Schlüssel</th><th class="amount" th:text="${text.amount}">Betrag</th>
+      <th class="amount" th:text="${text.apportionableLabel}">umlagefähig</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${lines}"><td th:text="${row.label}">Versicherung</td><td th:text="${row.kind}">Kosten</td>
+        <td th:text="${row.key}">MEA</td><td class="amount" th:text="${row.amount}">0,00 €</td>
+        <td class="amount" th:text="${row.apportionable}">0,00 €</td></tr>
+      <tr class="total"><td colspan="3" th:text="${text.allocatedTotal}">Summe</td>
+        <td class="amount" th:text="${allocatedTotal}">0,00 €</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <h2 th:text="${text.expenses}">Ausgaben des Jahres</h2>
+  <p class="muted" th:text="${text.expensesHint}">Zahlungen von den Konten der Gemeinschaft.</p>
+  <table>
+    <thead><tr><th th:text="${text.costType}">Kostenart</th><th class="amount" th:text="${text.amount}">Betrag</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${expenses}"><td th:text="${row.costType}">Versicherung</td>
+        <td class="amount" th:text="${row.amount}">0,00 €</td></tr>
+      <tr class="total"><td th:text="${text.total}">Summe</td><td class="amount" th:text="${expensesTotal}">0,00 €</td></tr>
+    </tbody>
+  </table>
+  <h2 th:if="${withdrawals}" th:text="${text.withdrawals}">Entnahmen aus Rücklagen</h2>
+  <table th:if="${withdrawals}">
+    <thead><tr><th th:text="${text.reserve}">Rücklage</th><th th:text="${text.costType}">Kostenart</th>
+      <th th:text="${text.date}">Datum</th><th class="amount" th:text="${text.amount}">Betrag</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${withdrawals}"><td th:text="${row.reserve}">Rücklage</td><td th:text="${row.costType}">Dach</td>
+        <td th:text="${row.date}">01.05.</td><td class="amount" th:text="${row.amount}">0,00 €</td></tr>
+    </tbody>
+  </table>
+
+  <h2 th:text="${text.settlements}">Abrechnungsspitzen</h2>
+  <table>
+    <thead><tr><th th:text="${text.unitLabel}">Einheit</th><th th:text="${text.reference}">Referenz</th>
+      <th class="amount" th:text="${text.allocated}">Kosten</th><th class="amount" th:text="${text.due}">Soll</th>
+      <th class="amount" th:text="${text.settlementLabel}">Spitze</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${units}"><td th:text="${row.unit}">W1</td><td th:text="${row.reference}">W-000001</td>
+        <td class="amount" th:text="${row.allocated}">0,00 €</td><td class="amount" th:text="${row.due}">0,00 €</td>
+        <td class="amount" th:text="${row.settlement}">0,00 €</td></tr>
+      <tr class="total"><td colspan="2" th:text="${text.total}">Summe</td>
+        <td class="amount" th:text="${allocatedTotal}">0,00 €</td><td class="amount" th:text="${advancesDue}">0,00 €</td>
+        <td class="amount" th:text="${settlement}">0,00 €</td></tr>
+    </tbody>
+  </table>
+
+  <div class="report">
+    <h1 th:text="${text.assets}">Vermögensbericht</h1>
+    <h2 th:text="${text.reserves}">Rücklagen</h2>
+    <table>
+      <thead><tr><th th:text="${text.reserve}">Rücklage</th><th class="amount" th:text="${text.opening}">Anfang</th>
+        <th class="amount" th:text="${text.contributions}">Zuführung</th><th class="amount" th:text="${text.withdrawn}">Entnahme</th>
+        <th class="amount" th:text="${text.closing}">Ende</th></tr></thead>
+      <tbody>
+        <tr th:each="row : ${reserves}"><td th:text="${row.name}">Rücklage</td>
+          <td class="amount" th:text="${row.opening}">0,00 €</td><td class="amount" th:text="${row.contributions}">0,00 €</td>
+          <td class="amount" th:text="${row.withdrawals}">0,00 €</td><td class="amount" th:text="${row.closing}">0,00 €</td></tr>
+      </tbody>
+    </table>
+    <h2 th:text="${text.bank}">Bankkonten</h2>
+    <table>
+      <thead><tr><th th:text="${text.bank}">Konto</th><th class="amount" th:text="${text.opening}">Anfang</th>
+        <th class="amount" th:text="${text.receipts}">Einnahmen</th><th class="amount" th:text="${text.payments}">Ausgaben</th>
+        <th class="amount" th:text="${text.closing}">Ende</th></tr></thead>
+      <tbody>
+        <tr th:each="row : ${bank}"><td><span th:text="${row.name}">Konto</span><br /><span class="muted" th:text="${row.iban}">DE…</span></td>
+          <td class="amount" th:text="${row.opening}">0,00 €</td><td class="amount" th:text="${row.receipts}">0,00 €</td>
+          <td class="amount" th:text="${row.payments}">0,00 €</td><td class="amount" th:text="${row.closing}">0,00 €</td></tr>
+        <tr class="total"><td colspan="4" th:text="${text.total}">Summe</td><td class="amount" th:text="${bankTotal}">0,00 €</td></tr>
+      </tbody>
+    </table>
+    <h2 th:text="${text.claims}">Offene Forderungen</h2>
+    <p class="muted" th:text="${text.claimsHint}">Nicht von den Rücklagen abgezogen.</p>
+    <table>
+      <tbody>
+        <tr th:each="row : ${claims}"><td th:text="${row.reference}">W-000004</td><td th:text="${row.unit}">W4</td>
+          <td class="amount" th:text="${row.amount}">0,00 €</td></tr>
+        <tr class="total"><td colspan="2" th:text="${text.total}">Summe</td><td class="amount" th:text="${claimsTotal}">0,00 €</td></tr>
+      </tbody>
+    </table>
+    <h2 th:text="${text.liabilities}">Offene Verbindlichkeiten</h2>
+    <table>
+      <tbody>
+        <tr th:each="row : ${liabilities}"><td th:text="${row.costType}">Kostenart</td><td th:text="${row.vendor}">Firma</td>
+          <td th:text="${row.date}">01.12.</td><td class="amount" th:text="${row.amount}">0,00 €</td></tr>
+        <tr class="total"><td colspan="3" th:text="${text.total}">Summe</td><td class="amount" th:text="${liabilitiesTotal}">0,00 €</td></tr>
+      </tbody>
+    </table>
+    <div th:if="${warnings}">
+      <h2 th:text="${text.warnings}">Hinweise</h2>
+      <ul><li th:each="w : ${warnings}" th:text="${w}">Hinweis</li></ul>
+    </div>
+  </div>
+</body>
+</html>

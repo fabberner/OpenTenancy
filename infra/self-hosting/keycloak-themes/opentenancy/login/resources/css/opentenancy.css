@@ -1,0 +1,206 @@
+/* OpenTenancy login theme (requirement 086): the OpenTenancy colours (docs/brand/README.md) and the Roboto of the application on top
+   of keycloak.v2. Light by day; .pf-v5-theme-dark is set by js/daytime.js at night (requirement 149). */
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/roboto-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/roboto-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('../fonts/roboto-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('../fonts/roboto-latin-ext-500-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --ot-primary: #2f4db3;
+  --ot-primary-hover: #22398a;
+  --ot-on-primary: #ffffff;
+  --ot-primary-container: #dde3ff;
+  --ot-surface: #f9f9ff;
+  --ot-surface-container: #ffffff;
+  --ot-on-surface: #191c20;
+  --ot-on-surface-variant: #44474e;
+  --ot-outline: #74777f;
+  --ot-outline-variant: #c4c6d0;
+
+  --pf-v5-global--FontFamily--text: Roboto, system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: Roboto, system-ui, sans-serif;
+  --pf-v5-global--FontFamily--redhat-updatedfont--text: Roboto, system-ui, sans-serif;
+  --pf-v5-global--FontFamily--redhat-updatedfont--heading: Roboto, system-ui, sans-serif;
+  --keycloak-card-top-color: transparent;
+}
+
+.pf-v5-theme-dark {
+  --ot-primary: #afc0ff;
+  --ot-primary-hover: #dde3ff;
+  --ot-on-primary: #102466;
+  --ot-primary-container: #22398a;
+  --ot-surface: #111318;
+  --ot-surface-container: #1d2024;
+  --ot-on-surface: #e2e2e9;
+  --ot-on-surface-variant: #c4c6d0;
+  --ot-outline: #8e9099;
+  --ot-outline-variant: #44474e;
+}
+
+:root,
+.pf-v5-theme-dark {
+  --pf-v5-global--primary-color--100: var(--ot-primary);
+  --pf-v5-global--primary-color--200: var(--ot-primary-hover);
+  --pf-v5-global--link--Color: var(--ot-primary);
+  --pf-v5-global--link--Color--hover: var(--ot-primary-hover);
+  --pf-v5-global--BackgroundColor--100: var(--ot-surface-container);
+  --pf-v5-global--Color--100: var(--ot-on-surface);
+  --pf-v5-global--Color--200: var(--ot-on-surface-variant);
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--ot-primary);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--ot-primary-hover);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--ot-primary-hover);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--ot-primary-hover);
+  --pf-v5-c-button--m-primary--Color: var(--ot-on-primary);
+  --pf-v5-c-button--m-primary--hover--Color: var(--ot-on-primary);
+  --pf-v5-c-button--BorderRadius: 999px;
+  --pf-v5-c-form-control--BorderRadius: 4px;
+  --pf-v5-c-login__main--BackgroundColor: var(--ot-surface-container);
+}
+
+/*
+ * The page: a street scene instead of the Keycloak background picture (requirements 139 and 149) – the sky with sun
+ * and clouds by day, moon and stars at night, and a row of houses along the bottom; our own drawings, no external
+ * resource. js/daytime.js sets data-daytime and the dark class by the sun.
+ */
+.login-pf body,
+body#keycloak-bg {
+  background:
+    url('../img/login-sky-day.svg') no-repeat center top / 1600px auto,
+    url('../img/login-street-day.svg') repeat-x center bottom / auto 300px,
+    linear-gradient(#e6ebff, var(--ot-surface) 70%);
+  background-color: var(--ot-surface);
+  color: var(--ot-on-surface);
+  font-family: Roboto, system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+[data-daytime='night'].login-pf body,
+[data-daytime='night'] body#keycloak-bg {
+  background:
+    url('../img/login-sky-night.svg') no-repeat center top / 1600px auto,
+    url('../img/login-street-night.svg') repeat-x center bottom / auto 300px,
+    linear-gradient(#1b2340, var(--ot-surface) 75%);
+  background-color: var(--ot-surface);
+}
+
+/* Room for the houses below the card. */
+.pf-v5-c-login {
+  padding-bottom: 220px;
+}
+
+@media (max-width: 600px) {
+  .login-pf body,
+  body#keycloak-bg,
+  [data-daytime='night'].login-pf body,
+  [data-daytime='night'] body#keycloak-bg {
+    background-size: 900px auto, auto 150px, auto;
+  }
+
+  .pf-v5-c-login {
+    padding-bottom: 120px;
+  }
+}
+
+/* High contrast (forced colours): no picture. */
+@media (forced-colors: active) {
+  .login-pf body,
+  body#keycloak-bg,
+  [data-daytime='night'].login-pf body,
+  [data-daytime='night'] body#keycloak-bg {
+    background: Canvas;
+  }
+}
+
+.pf-v5-c-login__main {
+  border-radius: 28px;
+  border: 1px solid var(--ot-outline-variant);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 27 63 / 0.08);
+  overflow: hidden;
+}
+
+.pf-v5-c-login__main-header {
+  border-top: 0;
+}
+
+.pf-v5-c-button.pf-m-primary {
+  min-height: 44px;
+  font-weight: 500;
+  background-color: var(--ot-primary);
+  color: var(--ot-on-primary);
+}
+
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus {
+  background-color: var(--ot-primary-hover);
+  color: var(--ot-on-primary);
+}
+
+/* The brand above the card: the mark of the application and the name of the realm. */
+.pf-v5-c-login__header {
+  --pf-v5-c-login__header--Color: var(--ot-on-surface);
+  color: var(--ot-on-surface);
+}
+
+.pf-v5-c-login__header #kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  /* keycloak.v2 sets white with !important for its dark background picture. */
+  color: var(--ot-on-surface) !important;
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.pf-v5-c-login__header #kc-header-wrapper::before {
+  content: '';
+  width: 44px;
+  height: 44px;
+  flex: none;
+  background: url('../img/logo.svg') no-repeat center / contain;
+}
+
+.pf-v5-theme-dark .pf-v5-c-login__header #kc-header-wrapper::before {
+  filter: brightness(1.25);
+}
+
+@media (max-width: 600px) {
+  .pf-v5-c-login__main {
+    margin-inline: 16px;
+    border-radius: 20px;
+  }
+}

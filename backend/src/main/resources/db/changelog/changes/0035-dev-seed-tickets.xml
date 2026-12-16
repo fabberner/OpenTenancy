@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0035-dev-seed-tickets" author="opentenancy" context="dev">
+        <comment>
+            Demo tickets in Wohnanlage Lindenhof (local development only): a dripping tap reported by a tenant (NEW) and
+            a heating failure ordered from a fictitious heating contractor (IN_PROGRESS), each with its history.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO contact (tenant_id, kind, company_name)
+SELECT o.id, 'COMPANY', 'Heizungsbau Krüger GmbH'
+FROM organization o WHERE o.name = 'Demo Property Management A';
+INSERT INTO ticket (tenant_id, number, property_id, unit_id, title, description, priority, status,
+                    reported_by_contact_id, reported_at)
+SELECT p.tenant_id, 1, p.id, u.id, 'Wasserhahn in der Küche tropft',
+       'Der Mieter meldet telefonisch einen tropfenden Wasserhahn in der Küche.', 'NORMAL', 'NEW', c.id,
+       CURRENT_DATE - 2
+FROM property p
+JOIN building b ON b.property_id = p.id AND b.name = 'Haus A'
+JOIN unit u ON u.building_id = b.id AND u.name = 'WE 01'
+JOIN contact c ON c.tenant_id = p.tenant_id AND c.display_name = 'Schulz, Jonas'
+WHERE p.name = 'Wohnanlage Lindenhof';
+INSERT INTO ticket (tenant_id, number, property_id, building_id, component_id, title, description, priority, status,
+                    reported_at, assignee_id, vendor_contact_id, cost_limit, ordered_at)
+SELECT p.tenant_id, 2, p.id, b.id, k.id, 'Heizung in Haus A ausgefallen',
+       'Mehrere Mieter melden kalte Heizkörper; der Kessel zeigt eine Störung.', 'URGENT', 'IN_PROGRESS',
+       CURRENT_DATE - 1, (SELECT id FROM app_user WHERE subject = '55555555-5555-4555-8555-555555555555'), v.id,
+       800.00, now() - interval '20 hours'
+FROM property p
+JOIN building b ON b.property_id = p.id AND b.name = 'Haus A'
+JOIN component k ON k.building_id = b.id AND k.type = 'HEATING_SYSTEM'
+JOIN contact v ON v.tenant_id = p.tenant_id AND v.display_name = 'Heizungsbau Krüger GmbH'
+WHERE p.name = 'Wohnanlage Lindenhof';
+INSERT INTO ticket_event (tenant_id, ticket_id, type, text, old_value, new_value)
+SELECT t.tenant_id, t.id, e.type, e.text, e.old_value, e.new_value
+FROM ticket t
+JOIN (VALUES
+        (1, 'CREATED', NULL, NULL, NULL),
+        (2, 'CREATED', NULL, NULL, NULL),
+        (2, 'ASSIGNED', NULL, NULL, 'Mia Manager'),
+        (2, 'VENDOR', NULL, NULL, 'Heizungsbau Krüger GmbH'),
+        (2, 'ORDERED', 'Zugang über den Hausmeister, Schlüssel im Büro.', NULL, '800.00'),
+        (2, 'STATUS', NULL, 'NEW', 'IN_PROGRESS'),
+        (2, 'COMMENT', 'Monteur kommt morgen zwischen 8 und 10 Uhr.', NULL, NULL))
+     AS e (number, type, text, old_value, new_value) ON e.number = t.number
+JOIN property p ON p.id = t.property_id AND p.name = 'Wohnanlage Lindenhof';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM ticket;
+DELETE FROM contact WHERE display_name = 'Heizungsbau Krüger GmbH';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

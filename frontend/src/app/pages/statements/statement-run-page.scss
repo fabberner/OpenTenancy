@@ -1,0 +1,172 @@
+@use 'breakpoints' as bp;
+
+.warnings {
+  list-style: none;
+  padding: 0;
+}
+
+.warnings li {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-2);
+  margin: var(--ot-space-2) 0;
+}
+
+.warning-icon {
+  color: var(--mat-sys-error);
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.credit {
+  color: var(--mat-sys-primary);
+}
+
+.tabs {
+  margin-top: var(--ot-space-4);
+}
+
+.late {
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-small);
+}
+
+.heating-steps .facts {
+  display: grid;
+  grid-template-columns: max-content auto;
+  column-gap: var(--ot-space-5);
+  row-gap: var(--ot-space-1);
+}
+
+.heating-steps dd {
+  margin: 0;
+}
+
+// Requirement 147: the flow of six steps.
+.flow {
+  margin: var(--ot-space-2) 0 var(--ot-space-4);
+}
+.flow-steps {
+  display: flex;
+  gap: var(--ot-space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: none;
+}
+.flow-steps li {
+  flex: 1 1 0;
+  min-width: 0;
+  // Every step fills the row, so the underlines line up when some names take two lines.
+  display: flex;
+}
+.flow-step {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-2);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--ot-space-2);
+  border: 0;
+  border-bottom: 3px solid var(--mat-sys-outline-variant);
+  background: transparent;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+  text-align: left;
+  cursor: pointer;
+}
+.flow-step:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+.flow-step.active {
+  border-bottom-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-surface);
+}
+.flow-number {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--mat-sys-surface-container-highest);
+  font: var(--mat-sys-label-medium);
+}
+.flow-number mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+.flow-step[data-state='done'] .flow-number,
+.flow-step.active .flow-number {
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}
+.flow-step[data-state='warning'] .flow-number,
+.flow-step[data-state='recalculate'] .flow-number {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+.flow-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flow-compact {
+  display: none;
+}
+.flow-explanation {
+  color: var(--mat-sys-on-surface-variant);
+}
+.flow-actions,
+.flow-next {
+  display: flex;
+  gap: var(--ot-space-3);
+  margin: var(--ot-space-4) 0;
+}
+.flow-next {
+  justify-content: flex-end;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  padding-top: var(--ot-space-4);
+}
+.flow-subtitle {
+  font: var(--mat-sys-title-medium);
+  margin: var(--ot-space-5) 0 var(--ot-space-2);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@include bp.tablet {
+  .flow-steps {
+    display: none;
+  }
+  .flow-compact {
+    display: inline-flex;
+  }
+}
+
+// Requirement 148: the groups of the completeness check.
+.completeness-group .flow-subtitle {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-2);
+}
+.warnings li {
+  align-items: center;
+}
+.finding-actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--ot-space-1);
+  flex-wrap: wrap;
+}
+.warning-text {
+  color: var(--mat-sys-error);
+}

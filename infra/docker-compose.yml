@@ -1,0 +1,218 @@
+# Local stack. All credentials are for local use only (ADR-009). The ports are published on 127.0.0.1 only, so other
+# machines in the network cannot use the development passwords; OT_DEV_BIND=0.0.0.0 opens them, e.g. to test from a
+# phone in the same network.
+#   Infrastructure for development:  docker compose -f infra/docker-compose.yml up -d
+#   Emails sent locally: http://localhost:8025 (Mailpit)
+#   Complete application (profile "app", http://localhost:8000):
+#     (cd backend && ./gradlew bootJar)
+#     docker compose -f infra/docker-compose.yml --profile app up -d --build --wait
+services:
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_DB: opentenancy
+      POSTGRES_USER: ot
+      POSTGRES_PASSWORD: ot_dev_only
+    ports:
+      - "${OT_DEV_BIND:-127.0.0.1}:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+      # Creates the application role ot_app (ADR-002) and the owner role ot_owner (ADR-061) on first start.
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./postgres/owner-role.sql:/ot/owner-role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ot -d opentenancy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2-4
+    # Dev mode with its own embedded database; the realm is imported on start (ADR-003).
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin_dev_only
+      KC_HEALTH_ENABLED: "true"
+      # Fixed public URL, so the token issuer is the same for the browser and for the backend
+      # container, which fetches the signing keys internally via http://keycloak:8080.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports:
+      - "${OT_DEV_BIND:-127.0.0.1}:8180:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+      # Login theme of the application (requirement 086); the self-hosting package has the same.
+      - ./self-hosting/keycloak-themes:/opt/keycloak/themes:ro
+    healthcheck:
+      # The image has no curl; query the management port (9000) with bash.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/localhost/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  # S3-compatible document storage (ADR-004). Keep the image in sync with TestcontainersConfiguration.
+  storage:
+    image: chrislusf/seaweedfs:4.57
+    command:
+      - server
+      - -s3
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -dir=/data
+      - -volume.max=0
+      - -master.volumeSizeLimitMB=64
+    ports:
+      - "${OT_DEV_BIND:-127.0.0.1}:8333:8333"
+    volumes:
+      - storage-data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Catches all emails (ADR-014): SMTP on :1025, web UI and API on http://localhost:8025.
+  mail:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "${OT_DEV_BIND:-127.0.0.1}:1025:1025"
+      - "${OT_DEV_BIND:-127.0.0.1}:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # GreenMail (Apache 2.0) as IMAP and SMTP server of the end-to-end tests of the inbox (requirement 218, decision 623):
+  # IMAP 3143 and SMTP 3025 without TLS, accounts are created on their first login (any password). Development stack
+  # only; the self-hosting package does not get it.
+  greenmail:
+    image: greenmail/standalone:2.1.17
+    ports:
+      - "${OT_DEV_BIND:-127.0.0.1}:3025:3025"
+      - "${OT_DEV_BIND:-127.0.0.1}:3143:3143"
+
+  # Paperless-ngx stand-in (requirement 163, ADR-050): the demo connection of organization A, end-to-end tests and help
+  # screenshots; see infra/paperless-stand-in/README.md.
+  paperless-stand-in:
+    build:
+      context: paperless-stand-in
+    image: opentenancy/paperless-stand-in:local
+    ports:
+      - "${OT_DEV_BIND:-127.0.0.1}:8010:8010"
+
+  # Text recognition for scans and photos (requirement 168, ADR-051); the backend of "bootRun" uses
+  # http://localhost:8090 (profile dev), the backend container http://ocr:8090.
+  ocr:
+    build:
+      context: ..
+      dockerfile: infra/images/ocr/Dockerfile
+    image: opentenancy/ocr:local
+    ports:
+      - "${OT_DEV_BIND:-127.0.0.1}:8090:8090"
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  # A real Paperless-ngx 3.x for manual tests (profile "paperless"): web UI on http://localhost:8011, admin / admin.
+  paperless-broker:
+    profiles: [paperless]
+    image: valkey/valkey:9-alpine
+  paperless:
+    profiles: [paperless]
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0
+    ports:
+      - "${OT_DEV_BIND:-127.0.0.1}:8011:8000"
+    environment:
+      PAPERLESS_REDIS: redis://paperless-broker:6379
+      PAPERLESS_DBENGINE: sqlite
+      PAPERLESS_SECRET_KEY: local-development-only-paperless
+      PAPERLESS_ADMIN_USER: admin
+      PAPERLESS_ADMIN_PASSWORD: admin
+      PAPERLESS_URL: http://localhost:8011
+    volumes:
+      - paperless-data:/usr/src/paperless/data
+      - paperless-media:/usr/src/paperless/media
+    depends_on:
+      - paperless-broker
+
+  backend:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    image: opentenancy/backend:local
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/opentenancy
+      # Demo organizations matching the Keycloak dev realm.
+      MIGRATION_CONTEXTS: main,dev
+      OIDC_ISSUER_URI: http://localhost:8180/realms/opentenancy
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/opentenancy/protocol/openid-connect/certs
+      DOCUMENT_STORAGE_ENDPOINT: http://storage:8333
+      DOCUMENT_STORAGE_CREATE_BUCKET: "true"
+      # Demo charges reach the current month right after the start (requirement 007).
+      APP_CHARGES_GENERATE_ON_START: "true"
+      # Demo WEG house money reaches the current month right after the start (requirement 029).
+      APP_CONDOMINIUM_GENERATE_ON_START: "true"
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+      SMTP_FROM: noreply@opentenancy.local
+      # Mailbox passwords (requirement 158); local use only.
+      APP_SECRET_KEY: local-development-only
+      # The local stack reaches the Paperless-ngx stand-in, Mailpit and GreenMail in its own network (requirement 188).
+      APP_OUTBOUND_CHECK: "false"
+      # The demo connection of organization A reaches the Paperless-ngx stand-in by its service name (requirement 163).
+      PAPERLESS_DEMO_URL: http://paperless-stand-in:8010
+      APP_OCR_URL: http://ocr:8090
+      # Emails leave the outbox within seconds in the local stack (end-to-end tests check them in Mailpit).
+      APP_MAIL_DISPATCH_DELAY: PT5S
+      # Links in invitation emails point to the app served by the frontend container.
+      APP_PUBLIC_URL: http://localhost:8000
+      # The backup status page reads the status file the end-to-end tests write (requirement 083); the monitor job is
+      # off, so no task or email is created.
+      APP_BACKUP_STATUS_FILE: /run/ot-e2e/backup-status.json
+      APP_BACKUP_CRON: "-"
+    volumes:
+      - ../frontend/e2e/runtime:/run/ot-e2e:ro
+    depends_on:
+      mail:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      paperless-stand-in:
+        condition: service_healthy
+
+  frontend:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    image: opentenancy/frontend:local
+    environment:
+      OIDC_AUTHORITY: http://localhost:8180/realms/opentenancy
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "${OT_DEV_BIND:-127.0.0.1}:8000:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  storage-data:
+  paperless-data:
+  paperless-media:

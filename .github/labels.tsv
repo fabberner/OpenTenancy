@@ -1,0 +1,14 @@
+# Labels of the repository (requirement 106): name<TAB>color<TAB>description; set by scripts/github-settings.sh.
+area:backend	1d76db	Spring Boot backend, database, API
+area:frontend	5319e7	Angular application, help
+area:desktop	0e8a16	Electron desktop app
+area:docs	0075ca	Documentation
+area:infra	fbca04	Self-hosting package, images, workflows
+type:bug	d73a4a	Something does not work as described
+type:feature	a2eeef	A new function or an improvement
+type:chore	ededed	Maintenance without visible change
+good first issue	7057ff	Small and well described, good for a first contribution
+help wanted	008672	Contributions welcome
+no-docs	cfd3d7	No visible change: help and What's new stay
+no-website	cfd3d7	No change of the website needed
+dependencies	0366d6	Dependency updates (Dependabot)

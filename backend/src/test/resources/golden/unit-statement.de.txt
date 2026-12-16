@@ -1,0 +1,24 @@
+Seite 1 von 1
+Einzelabrechnung {year}
+WEG Ahornweg 5, Ahornweg 5, 10115 Berlin
+:  ( ) · : Einheit W1 W-000001 Eigentümer Co, Carla
+:  · Abrechnungszeitraum 01.01.{year} – 31.12.{year} {today}
+Beschlossen am {today} TOP 3
+Position Schlüssel Summe Ihr Anteil / Gesamt Ihr Betrag
+Beleuchtung Miteigentumsanteile 1.400,00 € 300 / 1.000 420,00 €
+Sach- und Haftpflichtversicherung Miteigentumsanteile 2.400,00 € 300 / 1.000 720,00 €
+Hauswart Miteigentumsanteile 4.000,00 € 300 / 1.000 1.200,00 €
+Verwaltervergütung Einheiten 1.200,00 € 1 / 4 300,00 €
+Erhaltungsrücklage Miteigentumsanteile 3.600,00 € 300 / 1.000 1.080,00 €
+Ihre anteiligen Kosten 3.720,00 €
+Hausgeld-Vorschüsse laut Wirtschaftsplan (Soll) 3.540,00 €
+Nachzahlung (Abrechnungsspitze) 180,00 €
+Fällig am {resolved}; der Betrag wird Ihrem Hausgeldkonto belastet bzw. gutgeschrieben.
+Gezahlte Vorschüsse: . 3.540,00 € Rückstände sind nicht Teil der Abrechnungsspitze und bleiben als
+Hausgeldforderung offen.
+Für Ihre Betriebskostenabrechnung und Steuererklärung
+Davon auf Mieter umlagefähig (BetrKV) 2.340,00 €
+Lohnkosten für haushaltsnahe Dienstleistungen und Handwerkerleistungen (§ 35a EStG) 1.200,00 €
+Mit freundlichen Grüßen
+{organization}
+{organization}

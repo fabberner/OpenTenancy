@@ -1,0 +1,297 @@
+<ng-container *transloco="let t">
+  <ot-page-header
+    ><div class="ot-title">
+      <h1>{{ t('templates.layout.title') }}</h1>
+      <ot-help-link chapter="templates" anchor="layout" /></div
+  ></ot-page-header>
+  <p class="hint">{{ t('templates.layout.hint') }}</p>
+  @if (!canEdit()) {
+    <p class="hint" data-testid="layout-read-only">{{ t('templates.layout.readOnly') }}</p>
+  }
+
+  @if (layout.isLoading() || saving()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <div class="layout">
+    <form data-unsaved class="settings" [formGroup]="form" (ngSubmit)="save()">
+      <mat-tab-group
+        [selectedIndex]="tab()"
+        (selectedIndexChange)="selectTab($event)"
+        mat-stretch-tabs="false"
+        class="ot-segment-tabs"
+      >
+        <mat-tab>
+          <ng-template mat-tab-label
+            ><mat-icon class="ot-tab-icon">edit</mat-icon
+            >{{ t('templates.layout.tabs.form') }}</ng-template
+          >
+          <div class="tab">
+            <div class="row">
+              <mat-form-field>
+                <mat-label>{{ t('templates.layout.logo') }}</mat-label>
+                <mat-select formControlName="logoImageId" data-testid="layout-logo">
+                  <mat-option [value]="null">{{ t('templates.layout.noLogo') }}</mat-option>
+                  @for (image of images.hasValue() ? images.value() : []; track image.id) {
+                    <mat-option [value]="image.id">{{ image.name }}</mat-option>
+                  }
+                </mat-select>
+                <mat-hint>{{ t('templates.layout.logoHint') }}</mat-hint>
+              </mat-form-field>
+              <mat-radio-group
+                formControlName="logoPosition"
+                class="position"
+                [attr.aria-label]="t('templates.layout.logoPosition')"
+              >
+                <mat-radio-button value="LEFT">{{ t('templates.layout.left') }}</mat-radio-button>
+                <mat-radio-button value="RIGHT">{{ t('templates.layout.right') }}</mat-radio-button>
+              </mat-radio-group>
+            </div>
+            <mat-form-field>
+              <mat-label>{{ t('templates.layout.senderLine') }}</mat-label>
+              <input matInput formControlName="senderLine" data-testid="layout-sender-line" />
+              <mat-hint>{{ t('templates.layout.senderLineHint') }}</mat-hint>
+              <ot-field-info
+                matSuffix
+                [text]="t('templates.layout.senderLineInfo')"
+                [label]="t('fieldInfo.label', { field: t('templates.layout.senderLine') })"
+              />
+            </mat-form-field>
+            <h2>{{ t('templates.layout.footer') }}</h2>
+            <p class="hint">{{ t('templates.layout.footerHint') }}</p>
+            <div class="columns">
+              @for (control of footerControls; track $index) {
+                <mat-form-field>
+                  <mat-label>{{ t('templates.layout.column', { number: $index + 1 }) }}</mat-label>
+                  <textarea
+                    matInput
+                    rows="4"
+                    [formControl]="control"
+                    [attr.data-testid]="'layout-footer-' + $index"
+                  ></textarea>
+                </mat-form-field>
+              }
+            </div>
+            <div class="row">
+              <mat-form-field class="color">
+                <mat-label>{{ t('templates.layout.accentColor') }}</mat-label>
+                <span
+                  matTextPrefix
+                  class="swatch"
+                  [style.background]="form.controls.accentColor.value"
+                ></span>
+                <input matInput formControlName="accentColor" data-testid="layout-accent-color" />
+                <mat-hint>{{ t('templates.layout.accentColorHint') }}</mat-hint>
+                @if (form.controls.accentColor.invalid) {
+                  <mat-error>{{ t('templates.layout.accentColorHint') }}</mat-error>
+                }
+              </mat-form-field>
+            </div>
+            <mat-checkbox formControlName="foldMarks" data-testid="layout-fold-marks">
+              {{ t('templates.layout.foldMarks') }}
+            </mat-checkbox>
+            <mat-checkbox formControlName="pageNumbers" data-testid="layout-page-numbers">
+              {{ t('templates.layout.pageNumbers') }}
+            </mat-checkbox>
+          </div>
+        </mat-tab>
+
+        <mat-tab>
+          <ng-template mat-tab-label
+            ><mat-icon class="ot-tab-icon">code</mat-icon
+            >{{ t('templates.layout.tabs.advanced') }}</ng-template
+          >
+          <div class="tab">
+            <p class="hint">{{ t('templates.layout.advancedHint') }}</p>
+            @if (errorCount() > 0) {
+              <p class="errors" role="alert" data-testid="layout-errors">
+                {{ t('templates.layout.errors', { count: errorCount() }) }}
+              </p>
+            }
+            @for (part of parts; track part) {
+              <section class="part" [attr.data-testid]="'layout-part-' + part">
+                <div class="part-title">
+                  <h2>{{ t('templates.layout.parts.' + part) }}</h2>
+                  @if (canEdit()) {
+                    @if (own()[part]) {
+                      <button
+                        matButton
+                        type="button"
+                        (click)="useForm(part)"
+                        [attr.data-testid]="'layout-use-form-' + part"
+                      >
+                        {{
+                          t(
+                            part === 'css'
+                              ? 'templates.layout.removeCss'
+                              : 'templates.layout.useForm'
+                          )
+                        }}
+                      </button>
+                    } @else if (part !== 'css') {
+                      <button
+                        matButton="tonal"
+                        type="button"
+                        (click)="customize(part)"
+                        [attr.data-testid]="'layout-customize-' + part"
+                      >
+                        {{ t('templates.layout.customize') }}
+                      </button>
+                    }
+                  }
+                </div>
+                @if (own()[part] || part === 'css') {
+                  @switch (part) {
+                    @case ('letterhead') {
+                      <ot-template-editor
+                        formControlName="letterheadHtml"
+                        mode="html"
+                        testId="layout-letterhead-html"
+                        [label]="t('templates.layout.parts.letterhead')"
+                        [variables]="variables()"
+                        [findings]="findings().letterhead"
+                      />
+                    }
+                    @case ('followHeader') {
+                      <ot-template-editor
+                        formControlName="followHeaderHtml"
+                        mode="html"
+                        testId="layout-follow-header-html"
+                        [label]="t('templates.layout.parts.followHeader')"
+                        [variables]="variables()"
+                        [findings]="findings().followHeader"
+                      />
+                    }
+                    @case ('footer') {
+                      <ot-template-editor
+                        formControlName="footerHtml"
+                        mode="html"
+                        testId="layout-footer-html"
+                        [label]="t('templates.layout.parts.footer')"
+                        [variables]="variables()"
+                        [findings]="findings().footer"
+                      />
+                    }
+                    @case ('css') {
+                      <ot-template-editor
+                        formControlName="css"
+                        mode="css"
+                        testId="layout-css"
+                        [label]="t('templates.layout.parts.css')"
+                        [findings]="findings().css"
+                      />
+                    }
+                  }
+                } @else {
+                  <p class="hint">{{ t('templates.layout.generated') }}</p>
+                }
+              </section>
+            }
+          </div>
+        </mat-tab>
+
+        <mat-tab>
+          <ng-template mat-tab-label
+            ><mat-icon class="ot-tab-icon">image</mat-icon
+            >{{ t('templates.layout.tabs.images') }}</ng-template
+          >
+          <div class="tab">
+            <ot-template-image-library
+              [images]="images.hasValue() ? images.value() : []"
+              [canEdit]="canEdit()"
+              (changed)="imagesChanged()"
+            />
+          </div>
+        </mat-tab>
+      </mat-tab-group>
+
+      @if (canEdit()) {
+        <div class="actions">
+          @if (hasVersion()) {
+            <button matButton type="button" (click)="reset()" data-testid="layout-reset">
+              {{ t('templates.layout.reset') }}
+            </button>
+          }
+          <button
+            matButton="tonal"
+            type="button"
+            (click)="preview()"
+            [disabled]="previewing()"
+            data-testid="layout-preview"
+          >
+            <mat-icon>visibility</mat-icon>
+            {{ t('templates.layout.preview') }}
+          </button>
+          <button
+            matButton="filled"
+            type="submit"
+            [disabled]="saving() || form.pristine"
+            data-testid="layout-save"
+          >
+            {{ t('common.save') }}
+          </button>
+        </div>
+      }
+    </form>
+
+    <aside class="preview" [attr.aria-label]="t('templates.layout.preview')">
+      @if (canEdit()) {
+        <div class="preview-with">
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>{{ t('templates.layout.previewWith') }}</mat-label>
+            <mat-select
+              [value]="previewSample()"
+              (valueChange)="choosePreviewSample($event)"
+              data-testid="layout-preview-sample"
+            >
+              @for (sample of previewSamples; track sample) {
+                <mat-option [value]="sample">{{
+                  t('templates.layout.samples.' + sample)
+                }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          @if (previewSample() !== 'LETTER' && sampleRecords(); as records) {
+            @if (records.length) {
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>{{ t('templates.layout.record') }}</mat-label>
+                <mat-select
+                  [value]="recordId()"
+                  (valueChange)="chooseRecord($event)"
+                  data-testid="layout-preview-record"
+                >
+                  @for (record of records; track record.id) {
+                    <mat-option [value]="record.id">{{ record.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            } @else {
+              <p class="hint" data-testid="layout-preview-no-records">
+                {{ t('templates.layout.noRecords.' + previewSample()) }}
+              </p>
+            }
+          }
+        </div>
+      }
+      @if (previewing()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+      @if (previewError(); as message) {
+        <ot-notice tone="error" role="alert" data-testid="layout-preview-error">{{
+          message
+        }}</ot-notice>
+      }
+      @for (page of pages(); track $index) {
+        <img
+          [src]="page"
+          [alt]="t('templates.layout.page', { number: $index + 1 })"
+          [attr.data-testid]="'layout-preview-page-' + $index"
+        />
+      } @empty {
+        @if (canEdit() && !previewError()) {
+          <p class="hint">{{ t('templates.layout.previewHint') }}</p>
+        }
+      }
+    </aside>
+  </div>
+</ng-container>

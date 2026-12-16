@@ -1,0 +1,7 @@
+# TLS mode "lan": a certificate of Caddy's own authority for the address in the local network (name or IP). No HSTS:
+# the certificate is not publicly trusted.
+{$OT_LAN_ADDRESS} {
+	tls internal
+	import device-setup
+	import app
+}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Nachweis der Bestätigung</title>
+  <style>
+    @page { size: A4; margin: 25mm 20mm 25mm 25mm; }
+    body { font-family: 'Liberation Sans'; font-size: 10pt; color: #000; line-height: 1.4; }
+    h1 { font-size: 14pt; margin: 0 0 2mm; }
+    .organization { color: #444; margin: 0 0 8mm; }
+    table.facts { width: 100%; border-collapse: collapse; }
+    table.facts td { padding: 1.2mm 2mm 1.2mm 0; border-bottom: 0.3pt solid #bbb; vertical-align: top; }
+    table.facts td.label { width: 48mm; color: #444; }
+    td.value { word-break: break-all; }
+    h2 { font-size: 11pt; margin: 8mm 0 2mm; }
+    .statement { border-left: 1.5pt solid #000; padding: 1mm 0 1mm 4mm; }
+    .signature img { height: 22mm; border-bottom: 0.5pt solid #000; }
+    .note { margin-top: 10mm; color: #444; font-size: 8.5pt; }
+  </style>
+</head>
+<body>
+  <!-- Proof page appended to a document confirmed by link (requirement 185, decision 533); not customizable. -->
+  <h1 th:text="${title}">Nachweis der Bestätigung</h1>
+  <p class="organization" th:text="${organization}">Organisation</p>
+  <table class="facts">
+    <tr th:each="row : ${rows}">
+      <td class="label" th:text="${row.key}">Art</td>
+      <td class="value" th:text="${row.value}">Übergabeprotokoll</td>
+    </tr>
+  </table>
+  <h2 th:text="${statementLabel}">Bestätigter Text</h2>
+  <p class="statement" th:text="${statement}">Ich bestätige …</p>
+  <div class="signature" th:if="${signature}">
+    <h2 th:text="${signatureLabel}">Unterschrift</h2>
+    <img th:src="${signature}" alt="" />
+  </div>
+  <p class="note" th:text="${note}">Hinweis</p>
+</body>
+</html>

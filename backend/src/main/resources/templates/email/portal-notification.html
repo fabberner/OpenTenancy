@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>[[${heading}]]: [[${organization}]]</title>
+</head>
+<body>
+  <p th:text="${text.greeting}">Guten Tag,</p>
+  <p th:text="${message}">im Portal liegt ein neues Dokument für Sie bereit.</p>
+  <p th:text="${link}">https://hausverwaltung.example/portal/documents</p>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+</body>
+</html>

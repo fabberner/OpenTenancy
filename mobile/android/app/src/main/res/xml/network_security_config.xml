@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Requirement 119/120: HTTPS only; certificates of public authorities and authorities the user installed on the
+     device, such as the root of an installation in TLS mode lan (page /device-setup). No trust on first use. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

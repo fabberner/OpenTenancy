@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0031-statement-sending" author="opentenancy">
+        <comment>
+            Sending and correcting utility statements (requirement 016): rent terms for prepayment adjustments (§ 560
+            BGB), negative balance charges for credits, the deadline flag and the link of a correction to the statement
+            it replaces.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE rent_term DROP CONSTRAINT rent_term_reason_check;
+ALTER TABLE rent_term ADD CONSTRAINT rent_term_reason_check
+    CHECK (reason IN
+    ('INITIAL', 'AGREEMENT', 'INDEX', 'STEP', 'COMPARATIVE_RENT', 'MODERNIZATION', 'PREPAYMENT_ADJUSTMENT'));
+-- A credit of a statement is a negative balance charge (decision 44).
+ALTER TABLE charge DROP CONSTRAINT charge_amount;
+ALTER TABLE charge ADD CONSTRAINT charge_amount
+    CHECK (amount > 0 OR (origin = 'CORRECTION' AND amount <> 0) OR (type = 'STATEMENT_BALANCE' AND amount <> 0));
+        ]]></sql>
+        <addColumn tableName="utility_statement">
+            <column name="deadline_missed" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="utility_statement">
+            <column name="corrects_statement_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="utility_statement"
+                                 baseColumnNames="corrects_statement_id, tenant_id"
+                                 constraintName="utility_statement_corrects_statement_id_tenant_id_fkey"
+                                 referencedTableName="utility_statement"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="utility_statement_corrects_idx" tableName="utility_statement">
+            <column name="corrects_statement_id"/>
+        </createIndex>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP INDEX utility_statement_corrects_idx;
+ALTER TABLE utility_statement DROP COLUMN corrects_statement_id, DROP COLUMN deadline_missed;
+ALTER TABLE charge DROP CONSTRAINT charge_amount;
+ALTER TABLE charge ADD CONSTRAINT charge_amount CHECK (amount > 0 OR (origin = 'CORRECTION' AND amount <> 0));
+ALTER TABLE rent_term DROP CONSTRAINT rent_term_reason_check;
+ALTER TABLE rent_term ADD CONSTRAINT rent_term_reason_check CHECK (reason IN ('INITIAL', 'AGREEMENT', 'INDEX', 'STEP', 'COMPARATIVE_RENT', 'MODERNIZATION'));
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

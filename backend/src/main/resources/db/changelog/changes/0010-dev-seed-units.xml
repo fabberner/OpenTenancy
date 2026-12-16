@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0010-dev-seed-units" author="opentenancy" context="dev">
+        <comment>Demo units for the demo properties (local development only, Liquibase context "dev").</comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO unit (tenant_id, building_id, type, name, floor, area_sqm, number_of_rooms, number_of_bathrooms,
+                  number_of_balconies, has_kitchen_room, has_built_in_kitchen, subsidized_housing,
+                  subsidy_binding_until)
+SELECT b.tenant_id, b.id, u.type, u.name, u.floor, u.area_sqm, u.rooms, u.bathrooms, u.balconies,
+       u.kitchen_room, u.built_in_kitchen, u.subsidy_until IS NOT NULL, u.subsidy_until
+FROM (VALUES
+        ('Haus A', 'APARTMENT', 'WE 01', 'EG links', 72.50, 3.0, 1, 1, true, true, NULL::date),
+        ('Haus A', 'APARTMENT', 'WE 02', 'EG rechts', 58.25, 2.5, 1, 1, true, false, DATE '2031-12-31'),
+        ('Haus A', 'APARTMENT', 'WE 03', '1. OG links', 72.50, 3.0, 1, 1, true, true, NULL),
+        ('Haus A', 'PARKING_SPACE', 'TG 01', 'UG', NULL, NULL, NULL, NULL, false, false, NULL),
+        ('Haus A', 'PARKING_SPACE', 'TG 02', 'UG', NULL, NULL, NULL, NULL, false, false, NULL),
+        ('Haus B', 'APARTMENT', 'WE 11', 'EG', 95.00, 4.0, 2, 1, true, true, NULL),
+        ('Haus B', 'COMMERCIAL', 'Laden 1', 'EG', 120.00, NULL, 1, NULL, false, false, NULL),
+        ('Altbau Gartenstraße', 'APARTMENT', 'Wohnung 1', 'Hochparterre', 110.30, 4.5, 1, 1, true, false, NULL),
+        ('Altbau Gartenstraße', 'APARTMENT', 'Wohnung 2', '1. OG', 110.30, 4.5, 1, 1, true, false, NULL),
+        ('Altbau Gartenstraße', 'CELLAR', 'Keller 1', 'UG', 8.00, NULL, NULL, NULL, false, false, NULL),
+        ('Geschäftshaus am Markt', 'COMMERCIAL', 'Büro 1', '1. OG', 425.00, NULL, 2, NULL, false, false, NULL),
+        ('Geschäftshaus am Markt', 'COMMERCIAL', 'Büro 2', '2. OG', 425.00, NULL, 2, NULL, false, false, NULL),
+        ('Einfamilienhaus Birkenweg', 'APARTMENT', 'Haus', 'EG/OG', 145.00, 5.0, 2, 1, true, true, NULL),
+        ('Einfamilienhaus Birkenweg', 'GARAGE', 'Garage', 'EG', 18.00, NULL, NULL, NULL, false, false, NULL))
+     AS u (building, type, name, floor, area_sqm, rooms, bathrooms, balconies, kitchen_room, built_in_kitchen,
+           subsidy_until)
+JOIN building b ON b.name = u.building;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM unit WHERE building_id IN (SELECT id FROM building WHERE name IN ('Haus A', 'Haus B', 'Altbau Gartenstraße', 'Geschäftshaus am Markt', 'Einfamilienhaus Birkenweg'));
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

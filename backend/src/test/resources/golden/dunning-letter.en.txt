@@ -1,0 +1,25 @@
+Page 1 of 1
+Zahlungserinnerung
+Dear Sir or Madam,
+according to our records, the following amounts are overdue:
+Item Period Due Open
+Base rent 01/01/2025 – 31/01/2025 03/01/2025 €750.00
+Utility prepayment 01/01/2025 – 31/01/2025 04/01/2025 €200.00
+Base rent 01/02/2025 – 28/02/2025 03/02/2025 €750.00
+Utility prepayment 01/02/2025 – 28/02/2025 04/02/2025 €200.00
+Base rent 01/03/2025 – 31/03/2025 03/03/2025 €750.00
+Utility prepayment 01/03/2025 – 31/03/2025 04/03/2025 €200.00
+Total €2,850.00
+Please transfer the amount by .{deadline}
+: , IBAN Bank account Mietkonto DE02 1203 0000 0000 2020 51,  Payment reference {reference}
+If you have already paid in the meantime, please disregard this letter.
+Kind regards
+{organization}
+{organization}
+{organization}
+Schulz, Jonas
+Lindenstraße 12
+10969 Berlin
+Date {today}
+Payment reference {reference}
+Rented property WE 01

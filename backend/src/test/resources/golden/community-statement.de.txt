@@ -1,0 +1,59 @@
+Seite 1 von 3
+Jahresabrechnung {year}
+WEG Ahornweg 5, Ahornweg 5, 10115 Berlin
+:  · Abrechnungszeitraum 01.01.{year} – 31.12.{year} {today}
+Entwurf – noch nicht beschlossen
+Kosten und Verteilung
+Position Art Schlüssel Betrag davon umlagefähig
+Beleuchtung Kosten Miteigentumsanteile 1.400,00 € 1.400,00 €
+Sach- und Haftpflichtversicherung Kosten Miteigentumsanteile 2.400,00 € 2.400,00 €
+Hauswart Kosten Miteigentumsanteile 4.000,00 € 4.000,00 €
+Verwaltervergütung Verwaltervergütung Einheiten 1.200,00 € 0,00 €
+Erhaltungsrücklage Rücklagenzuführung Miteigentumsanteile 3.600,00 € 0,00 €
+Summe der verteilten Kosten 12.600,00 €
+Ausgaben des Jahres
+Zahlungen von den Konten der Gemeinschaft im Kalenderjahr (Zufluss-/Abflussprinzip); Heizung und
+Warmwasser werden nach HeizkostenV für den Verbrauchszeitraum verteilt.
+Kostenart Betrag
+Beleuchtung 1.400,00 €
+Sach- und Haftpflichtversicherung 2.400,00 €
+Hauswart 4.000,00 €
+Summe 7.800,00 €
+Entnahmen aus Rücklagen (nicht verteilt)
+Rücklage Kostenart Datum Betrag
+Erhaltungsrücklage Sonstige Betriebskosten 20.05.{year} 5.000,00 €
+Abrechnungsspitzen der Einheiten
+Einheit Referenz Ihre anteiligen Kosten Hausgeld-Vorschüsse laut Wirtschaftsplan (Soll) Abrechnungsspitze
+W1 W-
+000001
+3.720,00 € 3.540,00 € 180,00 €
+W2 W-
+000002
+3.150,00 € 3.000,00 € 150,00 €
+W3 W- 3.150,00 € 3.000,00 € 150,00 €
+{organization}
+{organization}
+Seite 2 von 3
+000003
+W4 W-
+000004
+2.580,00 € 2.460,00 € 120,00 €
+Summe 12.600,00 € 12.000,00 € 600,00 €
+{organization}
+Seite 3 von 3
+Vermögensbericht
+Rücklagen
+Rücklage Anfangsbestand Zuführung (Soll) Entnahmen Endbestand
+Erhaltungsrücklage 20.000,00 € 3.600,00 € 5.000,00 € 18.600,00 €
+Bankkonten
+Bankkonten Anfangsbestand Einnahmen Ausgaben Endbestand
+Hausgeldkonto
+DE89370400440532013000
+20.000,00 € 11.795,00 € 12.800,00 € 18.995,00 €
+Summe 18.995,00 €
+Offene Forderungen gegen Eigentümer
+Rückstände werden nicht von den Rücklagen abgezogen.
+W-000004 W4 205,00 €
+Summe 205,00 €
+Offene Verbindlichkeiten
+Summe 0,00 €

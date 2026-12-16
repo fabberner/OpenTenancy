@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0102-user-language" author="opentenancy">
+        <comment>
+            UI language per user (requirement 087, decision 261): null follows the language of the organization.
+            Portal users use the correspondence language of their contact (changeset 0073).
+        </comment>
+        <addColumn tableName="app_user">
+            <column name="language" type="varchar(2)"/>
+        </addColumn>
+        <sql splitStatements="false">
+ALTER TABLE app_user ADD CONSTRAINT app_user_language_check CHECK (language IN ('de', 'en'));
+        </sql>
+        <rollback>
+            <sql splitStatements="false">ALTER TABLE app_user DROP CONSTRAINT app_user_language_check;</sql>
+            <dropColumn tableName="app_user" columnName="language"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

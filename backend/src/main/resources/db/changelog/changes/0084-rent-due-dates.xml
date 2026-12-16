@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0084-rent-due-dates" author="opentenancy">
+        <comment>
+            Due date per lease and missing rent (requirement 066, decisions 220, 221): a lease may agree its own due
+            date for the monthly rent (empty: the default of the jurisdiction, third working day in Germany); the
+            organization sets after how many days an unpaid charge counts as missing.
+        </comment>
+        <addColumn tableName="lease">
+            <column name="rent_due_rule" type="varchar(20)" remarks="WORKING_DAY, DAY_OF_MONTH or LAST_DAY; empty: jurisdiction default"/>
+            <column name="rent_due_day" type="smallint" remarks="Working day 1-10 or day of the month 1-28"/>
+        </addColumn>
+        <addColumn tableName="dunning_policy">
+            <column name="rent_missing_after_days" type="smallint" defaultValueNumeric="3">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql splitStatements="false">
+ALTER TABLE lease ADD CONSTRAINT lease_rent_due_rule_check CHECK (
+    (rent_due_rule IS NULL AND rent_due_day IS NULL)
+    OR (rent_due_rule = 'WORKING_DAY' AND rent_due_day BETWEEN 1 AND 10)
+    OR (rent_due_rule = 'DAY_OF_MONTH' AND rent_due_day BETWEEN 1 AND 28)
+    OR (rent_due_rule = 'LAST_DAY' AND rent_due_day IS NULL));
+ALTER TABLE dunning_policy ADD CONSTRAINT dunning_policy_rent_missing_after_days_check
+    CHECK (rent_missing_after_days BETWEEN 0 AND 15);
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+ALTER TABLE lease DROP CONSTRAINT lease_rent_due_rule_check;
+ALTER TABLE lease DROP COLUMN rent_due_rule, DROP COLUMN rent_due_day;
+ALTER TABLE dunning_policy DROP COLUMN rent_missing_after_days;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

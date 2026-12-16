@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="0154-mailbox-notice" author="opentenancy">
+        <comment>
+            Requirement 188, decision 549: the notice to a mailbox signed in through Microsoft 365 or Google is an
+            email of its own source, and connecting, changing and removing mailboxes is recorded in the audit log;
+            the encrypted password or OAuth token is left out of the log (changeset 0125 kept mailboxes out of the
+            log because of it).
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION', 'DIRECT_DEBIT', 'CONSUMPTION', 'CONTRACTOR',
+                      'CONFIRMATION', 'OWNER_REPORT', 'MAILBOX'));
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES ('mailbox', 'secret', 'EXCLUDE');
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON mailbox
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TRIGGER audit_log ON mailbox;
+DELETE FROM audit_column_rule WHERE table_name = 'mailbox';
+DELETE FROM outgoing_email WHERE source = 'MAILBOX';
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION', 'DIRECT_DEBIT', 'CONSUMPTION', 'CONTRACTOR',
+                      'CONFIRMATION', 'OWNER_REPORT'));
+]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

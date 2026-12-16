@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenTenancy</title>
+    <link rel="stylesheet" href="starting.css" />
+  </head>
+  <body>
+    <div id="sky" aria-hidden="true"></div>
+    <div id="stage" aria-hidden="true"></div>
+    <main>
+      <img src="street/logo.svg" alt="" width="68" height="68" />
+      <h1 id="title"></h1>
+      <p id="step" role="status" data-testid="starting-step"></p>
+    </main>
+    <script src="street/places.js"></script>
+    <script src="starting.js"></script>
+  </body>
+</html>

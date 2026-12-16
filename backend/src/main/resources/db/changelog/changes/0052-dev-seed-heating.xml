@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0052-dev-seed-heating" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 028 (local development only): Wohnanlage Lindenhof gets a combined gas heating (70
+            % by consumption), heat cost allocators per unit with readings for 2025, a heat meter of the hot water
+            preparation in Haus A and the gas, maintenance, electricity and metering bills of 2025; the combined heating
+            cost type is calculated per HeizkostenV from 2025 on.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO meter (tenant_id, building_id, official_id, type, measurement_unit, installation_date, calibrated_until)
+SELECT b.tenant_id, b.id, 'WMZ-WW-LINDENHOF', 'HEATING', 'KWH', DATE '2020-01-15', DATE '2029-12-31'
+FROM building b JOIN property p ON p.id = b.property_id
+WHERE p.name = 'Wohnanlage Lindenhof' AND b.name = 'Haus A';
+INSERT INTO meter_reading (tenant_id, meter_id, reading_date, value, reason)
+SELECT m.tenant_id, m.id, r.reading_date, r.value, 'REGULAR'
+FROM meter m
+CROSS JOIN (VALUES (DATE '2025-01-01', 10000.000), (DATE '2025-12-31', 19360.000)) AS r (reading_date, value)
+WHERE m.official_id = 'WMZ-WW-LINDENHOF';
+INSERT INTO meter (tenant_id, unit_id, official_id, type, measurement_unit, installation_date, calibrated_until)
+SELECT u.tenant_id, u.id, 'HKV-' || lpad(u.id::text, 5, '0'), 'HEAT_COST_ALLOCATOR', 'UNITS', DATE '2020-01-15',
+       DATE '2030-12-31'
+FROM unit u JOIN building b ON b.id = u.building_id JOIN property p ON p.id = b.property_id
+WHERE p.name = 'Wohnanlage Lindenhof' AND u.type IN ('APARTMENT', 'COMMERCIAL');
+-- Units read at the start and end of 2025 (the vacant WE 03 was hardly heated).
+INSERT INTO meter_reading (tenant_id, meter_id, reading_date, value, reason)
+SELECT m.tenant_id, m.id, r.reading_date, CASE WHEN r.year_part = 0 THEN 0 ELSE v.units END, 'REGULAR'
+FROM meter m
+JOIN unit u ON u.id = m.unit_id
+JOIN (VALUES ('WE 01', 1450.000), ('WE 02', 1100.000), ('WE 03', 600.000), ('WE 11', 1900.000),
+             ('Laden 1', 2600.000)) AS v (unit_name, units) ON v.unit_name = u.name
+CROSS JOIN (VALUES (DATE '2025-01-01', 0), (DATE '2025-12-31', 1)) AS r (reading_date, year_part)
+WHERE m.official_id LIKE 'HKV-%';
+INSERT INTO heating_setup (tenant_id, property_id, valid_from, system, fuel, heating_meter_type,
+                           heating_consumption_percent, hot_water_consumption_percent, hot_water_heat_meter_id)
+SELECT p.tenant_id, p.id, DATE '2025-01-01', 'COMBINED', 'GAS', 'HEAT_COST_ALLOCATOR', 70, 70, m.id
+FROM property p JOIN meter m ON m.official_id = 'WMZ-WW-LINDENHOF'
+WHERE p.name = 'Wohnanlage Lindenhof';
+INSERT INTO cost_allocation_rule (tenant_id, property_id, cost_type_id, allocation_key, unit_scope, valid_from)
+SELECT p.tenant_id, p.id, t.id, 'HEATING_COSTS', 'ALL', DATE '2025-01-01'
+FROM property p JOIN cost_type t ON t.tenant_id = p.tenant_id AND t.code = 'BETRKV_06_HEATING_HOT_WATER'
+WHERE p.name = 'Wohnanlage Lindenhof';
+INSERT INTO contact (tenant_id, kind, company_name)
+SELECT o.id, 'COMPANY', v.company
+FROM (VALUES ('Stadtwerke Musterstadt Gas GmbH'), ('Wärmemessdienst Nord GmbH')) AS v (company)
+JOIN organization o ON o.name = 'Demo Property Management A';
+-- Gas 52,000 kWh with 10,452 kg CO₂ (0.201 kg/kWh) and 574.86 € CO₂ costs (55 €/t); the heat meter of the hot water
+-- preparation measured 9,360 kWh = 18 %. Living area 298.25 m² → 35.04 kg/m²: tenants bear 50 % of the CO₂ costs.
+INSERT INTO bill (tenant_id, property_id, vendor_contact_id, cost_type_id, invoice_number, invoice_date,
+                  service_period_from, service_period_to, gross_amount, apportionable_amount, labor_cost,
+                  fuel_energy_kwh, co2_kg, co2_costs, description)
+SELECT p.tenant_id, p.id, c.id, t.id, b.invoice_number, b.invoice_date, DATE '2025-01-01', DATE '2025-12-31',
+       b.gross, b.apportionable, b.labor, b.energy, b.co2_kg, b.co2_costs, b.description
+FROM (VALUES
+        ('Stadtwerke Musterstadt Gas GmbH', 'G-2025-55120', DATE '2026-01-15', 6800.00, 6800.00, NULL::numeric,
+         52000.000, 10452.000, 574.86, 'Erdgas 2025'),
+        ('Heizungsbau Krüger GmbH', 'HK-2025-207', DATE '2025-09-30', 450.00, 450.00, 300.00, NULL::numeric,
+         NULL::numeric, NULL::numeric, 'Wartung Heizungsanlage 2025'),
+        ('Wärmemessdienst Nord GmbH', 'WMD-2025-0815', DATE '2026-01-20', 380.00, 380.00, NULL, NULL, NULL, NULL,
+         'Ablesung und Gerätemiete 2025'),
+        ('Stadtwerke Musterstadt Gas GmbH', 'S-2025-55121', DATE '2026-01-15', 220.00, 220.00, NULL, NULL, NULL, NULL,
+         'Betriebsstrom Heizung 2025'))
+     AS b (vendor, invoice_number, invoice_date, gross, apportionable, labor, energy, co2_kg, co2_costs, description)
+JOIN property p ON p.name = 'Wohnanlage Lindenhof'
+JOIN contact c ON c.display_name = b.vendor AND c.tenant_id = p.tenant_id
+JOIN cost_type t ON t.code = 'BETRKV_06_HEATING_HOT_WATER' AND t.tenant_id = p.tenant_id;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM bill WHERE invoice_number IN ('G-2025-55120', 'HK-2025-207', 'WMD-2025-0815', 'S-2025-55121');
+DELETE FROM contact WHERE company_name IN ('Stadtwerke Musterstadt Gas GmbH', 'Wärmemessdienst Nord GmbH');
+DELETE FROM cost_allocation_rule WHERE allocation_key = 'HEATING_COSTS';
+DELETE FROM heating_setup;
+DELETE FROM meter WHERE official_id LIKE 'HKV-%' OR official_id = 'WMZ-WW-LINDENHOF';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

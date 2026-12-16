@@ -1,0 +1,186 @@
+// Requirement 179: the points of a section – large result buttons (at least 48 px) and photos.
+.items {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ot-space-3);
+}
+
+.item {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 16px;
+  padding: var(--ot-space-3);
+  background: var(--mat-sys-surface-container-low);
+
+  &.defect {
+    border-color: var(--mat-sys-error);
+  }
+}
+
+.point {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+}
+
+.hint {
+  margin: 2px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+
+  &.center {
+    text-align: center;
+  }
+}
+
+.full {
+  width: 100%;
+}
+
+.results {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--ot-space-2);
+  margin-top: var(--ot-space-3);
+}
+
+.result {
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px var(--ot-space-1);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 12px;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+
+  &.selected.result-OK {
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+    border-color: var(--mat-sys-secondary);
+  }
+
+  &.selected.result-DEFECT {
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+    border-color: var(--mat-sys-error);
+  }
+
+  &.selected.result-NOT_CHECKED {
+    background: var(--mat-sys-surface-container-highest);
+    border-color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.item-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ot-space-2);
+  margin-top: var(--ot-space-2);
+
+  button {
+    min-height: 48px;
+  }
+}
+
+.photo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 var(--ot-space-4);
+  border-radius: 24px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+.note-preview {
+  margin: var(--ot-space-1) 0 0;
+  font: var(--mat-sys-body-medium);
+  white-space: pre-line;
+}
+
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-2);
+  margin-top: var(--ot-space-2);
+}
+
+.photo {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--mat-sys-surface-container-high);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .waiting {
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: #fff;
+    filter: drop-shadow(0 0 2px #000);
+  }
+
+  .remove {
+    position: absolute;
+    top: 0;
+    right: 0;
+    color: #fff;
+    filter: drop-shadow(0 0 2px #000);
+  }
+}
+
+.details {
+  margin-top: var(--ot-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ot-space-2);
+}
+
+.place {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--ot-space-2);
+}

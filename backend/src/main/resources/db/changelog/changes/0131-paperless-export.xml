@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0131-paperless-export" author="opentenancy">
+        <comment>
+            Documents sent from OpenTenancy to Paperless-ngx (requirement 169, decisions 449–452): one export per
+            request (some documents, or a bulk export with filters by an administrator) and one item per document with
+            its state; a job sends the items one at a time and records the Paperless ID on the document. Job state:
+            no audit log (the document's own change is logged).
+        </comment>
+        <createTable tableName="paperless_export">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" foreignKeyName="paperless_export_tenant_id_fkey"
+                             references="organization(id)"/>
+            </column>
+            <column name="bulk" type="boolean" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="total" type="integer"><constraints nullable="false"/></column>
+            <column name="finished_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <createTable tableName="paperless_export_item">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" foreignKeyName="paperless_export_item_tenant_id_fkey"
+                             references="organization(id)"/>
+            </column>
+            <column name="export_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="paperless_export_item_export_id_fkey"
+                             references="paperless_export(id)" deleteCascade="true"/>
+            </column>
+            <column name="document_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="paperless_export_item_document_id_fkey"
+                             references="document(id)" deleteCascade="true"/>
+            </column>
+            <column name="status" type="varchar(20)"><constraints nullable="false"/></column>
+            <column name="skip_reason" type="varchar(30)"/>
+            <column name="task_id" type="varchar(64)"/>
+            <column name="problem" type="varchar(40)"/>
+            <column name="attempts" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="paperless_document_id" type="bigint"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="paperless_export_item" columnNames="export_id, document_id"
+                             constraintName="paperless_export_item_export_id_document_id_key"/>
+        <createIndex tableName="paperless_export_item" indexName="paperless_export_item_document_id_idx">
+            <column name="document_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE paperless_export_item ADD CONSTRAINT paperless_export_item_status_check
+    CHECK (status IN ('OPEN', 'SENDING', 'SENT', 'FAILED', 'SKIPPED'));
+CREATE INDEX paperless_export_item_open_idx ON paperless_export_item (export_id, id)
+    WHERE status IN ('OPEN', 'SENDING');
+CREATE INDEX paperless_export_tenant_id_idx ON paperless_export (tenant_id);
+CREATE INDEX paperless_export_item_tenant_id_idx ON paperless_export_item (tenant_id);
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON paperless_export
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON paperless_export_item
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE paperless_export ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paperless_export FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON paperless_export
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+ALTER TABLE paperless_export_item ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paperless_export_item FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON paperless_export_item
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE paperless_export_item;
+DROP TABLE paperless_export;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

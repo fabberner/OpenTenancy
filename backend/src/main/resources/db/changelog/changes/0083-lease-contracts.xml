@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0083-lease-contracts" author="opentenancy">
+        <comment>
+            Lease contracts (requirement 065, decisions 208-218): every generated contract of a lease with its
+            document, jurisdiction, language, the chosen clauses, the condition description and attachments, and the
+            day it was signed. Document category HOUSE_RULES for the house rules of a property.
+        </comment>
+        <createTable tableName="lease_contract">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="lease_contract_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="document_id" type="bigint"/>
+            <column name="jurisdiction" type="varchar(5)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language" type="varchar(2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="translation" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="template_hash" type="varchar(64)"/>
+            <column name="clauses" type="jsonb">
+                <constraints nullable="false"/>
+            </column>
+            <column name="condition" type="jsonb">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attachments" type="jsonb">
+                <constraints nullable="false"/>
+            </column>
+            <column name="signed_on" type="date"/>
+            <column name="signed_document_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="lease_contract" columnNames="id, tenant_id"
+                             constraintName="lease_contract_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="lease_contract" baseColumnNames="tenant_id"
+                                 constraintName="lease_contract_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_contract" baseColumnNames="created_by"
+                                 constraintName="lease_contract_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_contract" baseColumnNames="updated_by"
+                                 constraintName="lease_contract_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_contract" baseColumnNames="lease_id, tenant_id"
+                                 constraintName="lease_contract_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease" referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="lease_contract_lease_id_idx" tableName="lease_contract">
+            <column name="lease_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE lease_contract ADD CONSTRAINT lease_contract_jurisdiction_check
+    CHECK (jurisdiction IN ('DE', 'AT', 'CH', 'OTHER'));
+ALTER TABLE lease_contract ADD CONSTRAINT lease_contract_language_check CHECK (language IN ('de', 'en'));
+ALTER TABLE lease_contract ADD CONSTRAINT lease_contract_document_id_tenant_id_fkey
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id);
+ALTER TABLE lease_contract ADD CONSTRAINT lease_contract_signed_document_id_tenant_id_fkey
+    FOREIGN KEY (signed_document_id, tenant_id) REFERENCES document (id, tenant_id)
+    ON DELETE SET NULL (signed_document_id);
+ALTER TABLE document DROP CONSTRAINT document_category_check;
+ALTER TABLE document ADD CONSTRAINT document_category_check
+    CHECK (category IN ('BILL', 'PICTURE', 'PLAN', 'CONTRACT', 'LETTER', 'STATEMENT', 'OTHER', 'HOUSING_ENTITLEMENT',
+    'CERTIFICATE', 'ENERGY_CERTIFICATE', 'INSURANCE', 'PROTOCOL', 'PROOF', 'CONFIRMATION', 'HOUSE_RULES'));
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON lease_contract
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON lease_contract
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE lease_contract ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lease_contract FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON lease_contract
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES ('lease_contract', 'lease_id', 'lease');
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM audit_parent WHERE table_name = 'lease_contract';
+DROP TABLE lease_contract;
+ALTER TABLE document DROP CONSTRAINT document_category_check;
+ALTER TABLE document ADD CONSTRAINT document_category_check
+    CHECK (category IN ('BILL', 'PICTURE', 'PLAN', 'CONTRACT', 'LETTER', 'STATEMENT', 'OTHER', 'HOUSING_ENTITLEMENT',
+    'CERTIFICATE', 'ENERGY_CERTIFICATE', 'INSURANCE', 'PROTOCOL', 'PROOF', 'CONFIRMATION'));
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

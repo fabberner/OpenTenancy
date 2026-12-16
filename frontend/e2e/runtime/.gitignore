@@ -1,0 +1,3 @@
+# Files written by the E2E tests for the Docker stack (e.g. the backup status, requirement 083).
+*
+!.gitignore

@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0078-occupants-and-permissions" author="opentenancy">
+        <comment>
+            Request types (requirement 061, decisions 173-178): co-residents of a lease (persons without being
+            contacts, for the number of persons and the landlord confirmation), permissions of the landlord
+            (sublease, taking in a person) with their letter, the document categories "proof" and "confirmation",
+            the letter category of permission letters and the tasks for open landlord confirmations and ending
+            sublease permissions.
+        </comment>
+        <createTable tableName="lease_occupant">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="lease_occupant_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="first_name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="relationship" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="moved_in_on" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="moved_out_on" type="date"/>
+            <column name="portal_request_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="lease_occupant" baseColumnNames="tenant_id"
+                                 constraintName="lease_occupant_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_occupant" baseColumnNames="lease_id, tenant_id"
+                                 constraintName="lease_occupant_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease" referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="lease_occupant" baseColumnNames="created_by"
+                                 constraintName="lease_occupant_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_occupant" baseColumnNames="updated_by"
+                                 constraintName="lease_occupant_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <createIndex indexName="lease_occupant_lease_id_idx" tableName="lease_occupant">
+            <column name="lease_id"/>
+        </createIndex>
+        <createTable tableName="lease_permission">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="lease_permission_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="persons" type="varchar(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="scope" type="varchar(10)"/>
+            <column name="valid_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_to" type="date"/>
+            <column name="conditions" type="text"/>
+            <column name="decision" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason" type="text"/>
+            <column name="document_id" type="bigint"/>
+            <column name="portal_request_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="lease_permission" baseColumnNames="tenant_id"
+                                 constraintName="lease_permission_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_permission" baseColumnNames="lease_id, tenant_id"
+                                 constraintName="lease_permission_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease" referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="lease_permission" baseColumnNames="created_by"
+                                 constraintName="lease_permission_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="lease_permission" baseColumnNames="updated_by"
+                                 constraintName="lease_permission_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <createIndex indexName="lease_permission_lease_id_idx" tableName="lease_permission">
+            <column name="lease_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE lease_occupant ADD CONSTRAINT lease_occupant_relationship_check
+    CHECK (relationship IN ('SPOUSE', 'PARTNER', 'CHILD', 'RELATIVE', 'OTHER'));
+ALTER TABLE lease_occupant ADD CONSTRAINT lease_occupant_period_check
+    CHECK (moved_out_on IS NULL OR moved_out_on >= moved_in_on);
+ALTER TABLE lease_occupant ADD CONSTRAINT lease_occupant_portal_request_id_tenant_id_fkey
+    FOREIGN KEY (portal_request_id, tenant_id) REFERENCES portal_request (id, tenant_id)
+    ON DELETE SET NULL (portal_request_id);
+ALTER TABLE lease_permission ADD CONSTRAINT lease_permission_kind_check CHECK (kind IN ('SUBLEASE', 'CO_RESIDENT'));
+ALTER TABLE lease_permission ADD CONSTRAINT lease_permission_scope_check
+    CHECK (scope IS NULL OR scope IN ('PART', 'WHOLE'));
+ALTER TABLE lease_permission ADD CONSTRAINT lease_permission_decision_check
+    CHECK (decision IN ('GRANTED', 'REFUSED'));
+ALTER TABLE lease_permission ADD CONSTRAINT lease_permission_period_check
+    CHECK (valid_to IS NULL OR valid_to >= valid_from);
+ALTER TABLE lease_permission ADD CONSTRAINT lease_permission_document_id_tenant_id_fkey
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id)
+    ON DELETE SET NULL (document_id);
+ALTER TABLE lease_permission ADD CONSTRAINT lease_permission_portal_request_id_tenant_id_fkey
+    FOREIGN KEY (portal_request_id, tenant_id) REFERENCES portal_request (id, tenant_id)
+    ON DELETE SET NULL (portal_request_id);
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON lease_occupant
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON lease_occupant
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE lease_occupant ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lease_occupant FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON lease_occupant
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON lease_permission
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON lease_permission
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE lease_permission ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lease_permission FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON lease_permission
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+
+-- Names of co-residents and subtenants are personal data (decision 175).
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES
+    ('lease_occupant', 'first_name', 'MASK'),
+    ('lease_occupant', 'last_name', 'MASK'),
+    ('lease_permission', 'persons', 'MASK');
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('lease_occupant', 'lease_id', 'lease'),
+    ('lease_permission', 'lease_id', 'lease');
+
+ALTER TABLE document DROP CONSTRAINT document_category_check;
+ALTER TABLE document ADD CONSTRAINT document_category_check
+    CHECK (category IN ('BILL', 'PICTURE', 'PLAN', 'CONTRACT', 'LETTER', 'STATEMENT', 'OTHER', 'HOUSING_ENTITLEMENT',
+    'CERTIFICATE', 'ENERGY_CERTIFICATE', 'INSURANCE', 'PROTOCOL', 'PROOF', 'CONFIRMATION'));
+ALTER TABLE letter_template DROP CONSTRAINT letter_template_category_check;
+ALTER TABLE letter_template ADD CONSTRAINT letter_template_category_check
+    CHECK (category IN ('TENANT', 'CONTACT', 'CONTRACTOR', 'RENT_INCREASE', 'GENERAL', 'PERMISSION'));
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END'));
+-- The letter template "landlord confirmation" is replaced by a document template (decision 177); stored copies
+-- stay usable as own letter templates.
+UPDATE letter_template
+SET code = NULL, name = name || CASE WHEN language = 'en' THEN ' (old)' ELSE ' (alt)' END
+WHERE code = 'LANDLORD_CONFIRMATION';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM task WHERE kind IN ('LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END');
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER'));
+DELETE FROM letter_template WHERE category = 'PERMISSION';
+ALTER TABLE letter_template DROP CONSTRAINT letter_template_category_check;
+ALTER TABLE letter_template ADD CONSTRAINT letter_template_category_check
+    CHECK (category IN ('TENANT', 'CONTACT', 'CONTRACTOR', 'RENT_INCREASE', 'GENERAL'));
+UPDATE document SET category = 'OTHER' WHERE category IN ('PROOF', 'CONFIRMATION');
+ALTER TABLE document DROP CONSTRAINT document_category_check;
+ALTER TABLE document ADD CONSTRAINT document_category_check
+    CHECK (category IN ('BILL', 'PICTURE', 'PLAN', 'CONTRACT', 'LETTER', 'STATEMENT', 'OTHER', 'HOUSING_ENTITLEMENT',
+    'CERTIFICATE', 'ENERGY_CERTIFICATE', 'INSURANCE', 'PROTOCOL'));
+DELETE FROM audit_parent WHERE table_name IN ('lease_occupant', 'lease_permission');
+DELETE FROM audit_column_rule WHERE table_name IN ('lease_occupant', 'lease_permission');
+DROP TABLE lease_permission;
+DROP TABLE lease_occupant;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

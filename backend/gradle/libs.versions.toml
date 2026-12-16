@@ -1,0 +1,49 @@
+# Versions not managed by the Spring Boot BOM.
+# Everything else (jOOQ, Liquibase, Testcontainers, PostgreSQL driver, JUnit) comes from the Boot BOM.
+[versions]
+# Liquibase 4.33 is the last version under Apache 2.0; 5.x is under the FSL (decision 285, requirement 097).
+liquibase = "4.33.0"
+spring-boot = "4.2.0"
+springdoc = "3.2.1"
+aws-sdk = "2.60.4"
+shedlock = "7.12.0"
+openhtmltopdf = "1.2.4"
+openpdf-fonts = "4.0.0"
+greenmail = "2.1.17"
+archunit = "1.5.1"
+libphonenumber = "9.0.45"
+commons-csv = "1.14.1"
+fastexcel = "0.20.4"
+twelvemonkeys = "3.15.3"
+metadata-extractor = "2.22.0"
+bouncycastle = "1.87"
+mustang = "2.27.0"
+zip4j = "2.12.0"
+# Jackson 2 comes with Mustang (Spring Boot 4 itself uses Jackson 3); 2.22.3 fixes CVE-2026-89407,
+# -89425, -91776 and -91777 (requirement 188). Remove when the libraries bring it themselves.
+jackson2 = "2.23.0"
+
+[libraries]
+liquibase-core = { module = "org.liquibase:liquibase-core", version.ref = "liquibase" }
+openhtmltopdf-pdfbox = { module = "io.github.openhtmltopdf:openhtmltopdf-pdfbox", version.ref = "openhtmltopdf" }
+openpdf-fonts-extra = { module = "com.github.librepdf:openpdf-fonts-extra", version.ref = "openpdf-fonts" }
+shedlock-spring = { module = "net.javacrumbs.shedlock:shedlock-spring", version.ref = "shedlock" }
+shedlock-jdbc = { module = "net.javacrumbs.shedlock:shedlock-provider-jdbc-template", version.ref = "shedlock" }
+aws-sdk-bom = { module = "software.amazon.awssdk:bom", version.ref = "aws-sdk" }
+springdoc-openapi-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+libphonenumber = { module = "com.googlecode.libphonenumber:libphonenumber", version.ref = "libphonenumber" }
+commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
+fastexcel = { module = "org.dhatim:fastexcel", version.ref = "fastexcel" }
+fastexcel-reader = { module = "org.dhatim:fastexcel-reader", version.ref = "fastexcel" }
+twelvemonkeys-webp = { module = "com.twelvemonkeys.imageio:imageio-webp", version.ref = "twelvemonkeys" }
+metadata-extractor = { module = "com.drewnoakes:metadata-extractor", version.ref = "metadata-extractor" }
+bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+jackson2-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson2" }
+zip4j = { module = "net.lingala.zip4j:zip4j", version.ref = "zip4j" }
+mustang = { module = "org.mustangproject:library", version.ref = "mustang" }
+greenmail-junit5 = { module = "com.icegreen:greenmail-junit5", version.ref = "greenmail" }
+archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+
+[plugins]
+license-report = { id = "com.github.jk1.dependency-license-report", version = "3.1.6" }
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

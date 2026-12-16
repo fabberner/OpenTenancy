@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0137-dev-seed-inspections" author="opentenancy" context="dev">
+        <comment>
+            Demo inspections of Wohnanlage Lindenhof (requirement 175, local development only), besides the
+            maintenance of the demo components taken over by changeset 0136: the playground overdue, a tree check
+            done without proof, the gutters by the caretaker contract and the legionella test planned.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO inspection (tenant_id, property_id, building_id, kind, name, interval_months, legal_basis, last_date,
+                        service_contract_id)
+SELECT p.tenant_id, p.id, b.id, i.kind, i.name, i.months, i.legal_basis, i.last_date, sc.id
+FROM (VALUES
+        (NULL, 'PLAYGROUND_MAIN', 'Spielplatz: Hauptinspektion', 12, 'DIN EN 1176-7', CURRENT_DATE - 400, NULL),
+        (NULL, 'TREES', 'Baumkontrolle', 12, 'FLL-Baumkontrollrichtlinie', CURRENT_DATE - 60, NULL),
+        ('Haus A', 'ROOF_GUTTER', 'Dach und Dachrinne', 12, NULL, CURRENT_DATE - 340, 'Hausmeisterdienst'),
+        ('Haus B', 'LEGIONELLA', 'Trinkwasser: Legionellenprüfung', 36, 'TrinkwV § 31', CURRENT_DATE - 500, NULL))
+     AS i (building, kind, name, months, legal_basis, last_date, contract)
+JOIN property p ON p.name = 'Wohnanlage Lindenhof'
+LEFT JOIN building b ON b.name = i.building AND b.property_id = p.id
+LEFT JOIN service_contract sc ON sc.subject = i.contract AND sc.property_id = p.id;
+INSERT INTO inspection_event (tenant_id, inspection_id, kind, event_date, result, note)
+SELECT i.tenant_id, i.id, 'DONE', i.last_date, 'OK', 'Keine Auffälligkeiten.'
+FROM inspection i WHERE i.kind = 'TREES';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM inspection WHERE kind IN ('PLAYGROUND_MAIN', 'TREES', 'ROOF_GUTTER', 'LEGIONELLA');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,210 @@
+@use 'breakpoints' as bp;
+
+.help-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 220px;
+  gap: var(--ot-space-5);
+  align-items: start;
+}
+
+.chapters,
+.toc {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 112px);
+  overflow: auto;
+}
+
+.search,
+.chapter-select {
+  width: 100%;
+}
+
+// The chapter column scrolls (overflow: auto) and would cut the focus ring off at the sides; draw it inside the
+// field instead (requirement 121).
+.chapters .search:focus-within {
+  outline-offset: -2px;
+}
+
+.chapter-select {
+  display: none;
+}
+
+.group {
+  margin: var(--ot-space-4) var(--ot-space-4) 0;
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.hits {
+  margin-top: var(--ot-space-2);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.hit-chapter {
+  color: var(--mat-sys-primary);
+}
+
+.no-hits {
+  padding: var(--ot-space-2) var(--ot-space-4);
+}
+
+.chapter {
+  min-width: 0;
+  max-width: 860px;
+  scroll-margin-top: 16px;
+}
+
+.toc ul {
+  list-style: none;
+  margin: var(--ot-space-2) 0 0;
+  padding: 0 var(--ot-space-4);
+}
+
+.toc li {
+  margin: 6px 0;
+}
+
+.toc a {
+  color: var(--mat-sys-on-surface-variant);
+  text-decoration: none;
+  font: var(--mat-sys-body-small);
+}
+
+.toc a:hover {
+  color: var(--mat-sys-primary);
+}
+
+// Rendered Markdown: the elements come from ngx-markdown without view encapsulation attributes.
+:host ::ng-deep .help-markdown {
+  display: block;
+  font: var(--mat-sys-body-large);
+  line-height: 1.6;
+
+  :is(h2, h3, h4) {
+    scroll-margin-top: 16px;
+  }
+
+  h1 {
+    font: var(--mat-sys-headline-medium);
+    margin-top: 0;
+  }
+
+  h2 {
+    font: var(--mat-sys-title-large);
+    margin-top: var(--ot-space-6);
+  }
+
+  h3 {
+    font: var(--mat-sys-title-medium);
+    margin-top: var(--ot-space-5);
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: var(--ot-space-3) 0;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 8px;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    margin: var(--ot-space-3) 0;
+  }
+
+  table {
+    border-collapse: collapse;
+    font: var(--mat-sys-body-medium);
+  }
+
+  th,
+  td {
+    padding: 6px var(--ot-space-3);
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    font-weight: 500;
+  }
+
+  blockquote {
+    margin: var(--ot-space-3) 0;
+    padding: var(--ot-space-2) var(--ot-space-4);
+    border-left: 4px solid var(--mat-sys-primary);
+    background: var(--mat-sys-surface-container);
+  }
+
+  code {
+    padding: 0 var(--ot-space-1);
+    border-radius: 4px;
+    background: var(--mat-sys-surface-container-high);
+  }
+
+  kbd {
+    padding: 0 var(--ot-space-1);
+    border: 1px solid var(--mat-sys-outline);
+    border-radius: 4px;
+  }
+}
+
+@include bp.content-below(57rem) {
+  .help-layout {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  .toc {
+    display: none;
+  }
+}
+
+@include bp.content-below(32rem) {
+  .help-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chapters {
+    position: static;
+    max-height: none;
+  }
+
+  .chapter-list {
+    display: none;
+  }
+
+  .chapter-select {
+    display: block;
+    margin-top: var(--ot-space-2);
+  }
+}
+
+@media print {
+  .help-layout {
+    display: block;
+  }
+
+  .chapters,
+  .toc {
+    display: none;
+  }
+}
+
+.start-tour {
+  width: 100%;
+  margin-bottom: var(--ot-space-3);
+}
+
+.page-tours {
+  width: 100%;
+  margin-bottom: var(--ot-space-3);
+}
+
+/* The installed version (requirement 080). */
+.version {
+  margin: var(--ot-space-1) var(--ot-space-4) var(--ot-space-3);
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}

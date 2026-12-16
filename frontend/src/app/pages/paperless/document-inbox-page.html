@@ -1,0 +1,338 @@
+<ng-container *transloco="let t; read: 'paperless.inbox'">
+  <p class="hint">
+    {{ t('hint') }}
+    @if (paperless.lastFetchAt(); as at) {
+      <span data-testid="document-inbox-last-fetch">{{
+        t('lastFetch', { at: dateTime(at) })
+      }}</span>
+    }
+  </p>
+  <div class="header">
+    <ot-list-toolbar
+      [list]="searchList"
+      [searchLabel]="t('search')"
+      searchTestId="document-inbox-search"
+    />
+    <ot-help-link chapter="paperless" anchor="inbox" />
+    <button
+      matButton="outlined"
+      type="button"
+      data-testid="document-inbox-fetch"
+      (click)="reload()"
+    >
+      <mat-icon>sync</mat-icon>{{ t('fetch') }}
+    </button>
+  </div>
+
+  @if (inbox.isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (loadProblem(); as p) {
+    <ot-notice tone="warning" role="alert" data-testid="document-inbox-problem">
+      {{ problemText(p) }}
+    </ot-notice>
+  }
+  @if (tagMissing()) {
+    <p class="hint" data-testid="document-inbox-tag-missing">{{ t('tagMissing') }}</p>
+  }
+
+  <div class="layout">
+    <section class="list" [attr.aria-label]="t('listLabel')">
+      @for (d of documents(); track d.id) {
+        <button
+          type="button"
+          class="item"
+          [class.active]="d.id === selectedId()"
+          [attr.aria-pressed]="d.id === selectedId()"
+          [attr.data-testid]="'document-inbox-item-' + d.id"
+          (click)="choose(d)"
+        >
+          <mat-icon class="icon">description</mat-icon>
+          <span class="text">
+            <span class="title" data-testid="document-inbox-item-title">{{ d.title }}</span>
+            <span class="meta">
+              {{ date(d.created) }}
+              @if (d.correspondent) {
+                · {{ d.correspondent }}
+              }
+              @if (d.documentType) {
+                · {{ d.documentType }}
+              }
+            </span>
+            @if (d.filing; as f) {
+              <span class="state" [attr.data-testid]="'document-inbox-filing-' + d.id">
+                @if (f.outcome === 'FILED' && !f.tagsUpdated) {
+                  {{ t('tagsPending') }}
+                } @else if (f.outcome === 'FILED') {
+                  {{ t('filedBefore', { at: dateTime(f.at) }) }}
+                } @else {
+                  {{ t('ignoredBefore', { at: dateTime(f.at) }) }}
+                }
+              </span>
+            }
+          </span>
+        </button>
+      } @empty {
+        @if (!inbox.isLoading() && !loadProblem()) {
+          <ot-empty-state [text]="t('empty')" data-testid="document-inbox-empty" />
+        }
+      }
+      @if (total() > pageSize) {
+        <mat-paginator
+          [length]="total()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageIndex()"
+          [hidePageSize]="true"
+          (page)="page($event)"
+        />
+      }
+    </section>
+
+    @if (selected(); as d) {
+      <section class="detail" data-testid="document-inbox-detail" [attr.aria-label]="d.title">
+        <div class="filing">
+          <h2>{{ d.title }}</h2>
+          @if (d.tags.length) {
+            <mat-chip-set [attr.aria-label]="t('tags')">
+              @for (tag of d.tags; track tag) {
+                <mat-chip>{{ tag }}</mat-chip>
+              }
+            </mat-chip-set>
+          }
+          <div class="links">
+            <button matButton type="button" (click)="open(d)">
+              <mat-icon>open_in_new</mat-icon>{{ t('openFile') }}
+            </button>
+            @if (paperless.documentLink(d.id); as link) {
+              <a
+                matButton
+                [href]="link"
+                target="_blank"
+                rel="noopener"
+                data-testid="document-inbox-paperless-link"
+              >
+                <mat-icon>document_scanner</mat-icon>{{ t('openInPaperless') }}
+              </a>
+            }
+            @if (d.filing?.documentId && d.filing?.outcome === 'FILED') {
+              <a matButton routerLink="/documents" data-testid="document-inbox-filed-link">
+                <mat-icon>folder</mat-icon>{{ t('toDocuments') }}
+              </a>
+            }
+            <!-- Requirement 170: a letter in the inbox becomes a ticket. -->
+            @if (currentUser.canEditMasterData()) {
+              <button
+                matButton="tonal"
+                type="button"
+                data-testid="document-inbox-create-ticket"
+                [disabled]="busy()"
+                (click)="createTicket(d)"
+              >
+                <mat-icon>build</mat-icon>{{ t('createTicket') }}
+              </button>
+            }
+            <!-- Requirement 171: a tenant's notice of termination. -->
+            @if (currentUser.canEditMasterData()) {
+              <button
+                matButton="tonal"
+                type="button"
+                data-testid="document-inbox-record-termination"
+                [disabled]="busy()"
+                (click)="recordTermination(d)"
+              >
+                <mat-icon>event_busy</mat-icon>{{ t('recordTermination') }}
+              </button>
+            }
+            @if (currentUser.canEditAccounting()) {
+              <button
+                matButton="tonal"
+                type="button"
+                data-testid="document-inbox-record-bill"
+                [disabled]="busy()"
+                (click)="recordBill(d)"
+              >
+                <mat-icon>receipt_long</mat-icon>{{ t('recordBill') }}
+              </button>
+            }
+            @if (d.filing && !d.filing.tagsUpdated) {
+              <button
+                matButton
+                type="button"
+                data-testid="document-inbox-retry-tags"
+                [disabled]="busy()"
+                (click)="retryTags(d)"
+              >
+                <mat-icon>sync_problem</mat-icon>{{ t('retryTags') }}
+              </button>
+            }
+          </div>
+
+          @if (currentUser.canEditMasterData()) {
+            <form [formGroup]="form" class="form" (ngSubmit)="file()">
+              <h3>{{ t('where') }}</h3>
+              <mat-radio-group
+                [value]="target()"
+                (change)="chooseTarget($event.value)"
+                class="targets"
+                [attr.aria-label]="t('where')"
+              >
+                <mat-radio-button value="property" data-testid="document-inbox-target-property">
+                  {{ t('targets.property') }}
+                </mat-radio-button>
+                <mat-radio-button value="contact" data-testid="document-inbox-target-contact">
+                  {{ t('targets.contact') }}
+                </mat-radio-button>
+                <mat-radio-button value="lease" data-testid="document-inbox-target-lease">
+                  {{ t('targets.lease') }}
+                </mat-radio-button>
+              </mat-radio-group>
+
+              @switch (target()) {
+                @case ('property') {
+                  <div class="row">
+                    <mat-form-field>
+                      <mat-label>{{ t('property') }}</mat-label>
+                      <mat-select
+                        formControlName="propertyId"
+                        data-testid="document-inbox-property"
+                      >
+                        @if (properties.hasValue()) {
+                          @for (p of properties.value().items; track p.id) {
+                            <mat-option [value]="p.id">{{ p.name }}</mat-option>
+                          }
+                        }
+                      </mat-select>
+                      @if (
+                        d.suggestion.propertyId && d.suggestion.propertyId === form.value.propertyId
+                      ) {
+                        <mat-hint>{{ t('suggested') }}</mat-hint>
+                      }
+                    </mat-form-field>
+                    <mat-form-field>
+                      <mat-label>{{ t('unit') }}</mat-label>
+                      <mat-select formControlName="unitId" data-testid="document-inbox-unit">
+                        <mat-option [value]="null">{{ t('wholeProperty') }}</mat-option>
+                        @if (units.hasValue()) {
+                          @for (u of units.value(); track u.id) {
+                            <mat-option [value]="u.id">{{ u.name }}</mat-option>
+                          }
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                  </div>
+                }
+                @case ('contact') {
+                  <mat-form-field>
+                    <mat-label>{{ t('contact') }}</mat-label>
+                    <input
+                      matInput
+                      formControlName="contact"
+                      [matAutocomplete]="contactAuto"
+                      data-testid="document-inbox-contact"
+                    />
+                    <mat-autocomplete #contactAuto="matAutocomplete" [displayWith]="contactName">
+                      @for (c of contacts(); track c.id) {
+                        <mat-option [value]="c">{{ c.displayName }}</mat-option>
+                      }
+                    </mat-autocomplete>
+                    @if (
+                      d.suggestion.contactId &&
+                      form.value.contact &&
+                      $any(form.value.contact).id === d.suggestion.contactId
+                    ) {
+                      <mat-hint>{{ t('suggested') }}</mat-hint>
+                    }
+                  </mat-form-field>
+                }
+                @case ('lease') {
+                  <mat-form-field>
+                    <mat-label>{{ t('lease') }}</mat-label>
+                    <input
+                      matInput
+                      formControlName="lease"
+                      [matAutocomplete]="leaseAuto"
+                      data-testid="document-inbox-lease"
+                    />
+                    <mat-autocomplete #leaseAuto="matAutocomplete" [displayWith]="leaseName">
+                      @if (leases.hasValue()) {
+                        @for (l of leases.value(); track l.id) {
+                          <mat-option [value]="l">{{ l.label }}</mat-option>
+                        }
+                      }
+                    </mat-autocomplete>
+                    <mat-hint>{{ t('leaseHint') }}</mat-hint>
+                  </mat-form-field>
+                }
+              }
+
+              <mat-form-field>
+                <mat-label>{{ t('category') }}</mat-label>
+                <mat-select formControlName="category" data-testid="document-inbox-category">
+                  @for (c of categories; track c) {
+                    <mat-option [value]="c">{{ categoryLabel(c) }}</mat-option>
+                  }
+                </mat-select>
+                @if (d.suggestion.category && d.suggestion.category === form.value.category) {
+                  <mat-hint>{{ t('suggested') }}</mat-hint>
+                }
+              </mat-form-field>
+              <mat-form-field>
+                <mat-label>{{ t('description') }}</mat-label>
+                <input
+                  matInput
+                  formControlName="description"
+                  data-testid="document-inbox-description"
+                />
+              </mat-form-field>
+
+              <div class="actions">
+                <button
+                  matButton
+                  type="button"
+                  data-testid="document-inbox-ignore"
+                  [disabled]="busy()"
+                  (click)="ignore()"
+                >
+                  <mat-icon>block</mat-icon>{{ t('ignore') }}
+                </button>
+                <button
+                  matButton="filled"
+                  type="submit"
+                  data-testid="document-inbox-file"
+                  [disabled]="busy() || !canFile() || form.invalid"
+                >
+                  <mat-icon>folder</mat-icon>{{ t('file') }}
+                </button>
+              </div>
+            </form>
+          } @else {
+            <ot-empty-state [text]="t('noFiling')" data-testid="document-inbox-no-filing" />
+            <div class="actions">
+              <button
+                matButton
+                type="button"
+                data-testid="document-inbox-ignore"
+                [disabled]="busy()"
+                (click)="ignore()"
+              >
+                <mat-icon>block</mat-icon>{{ t('ignore') }}
+              </button>
+            </div>
+          }
+        </div>
+        <div class="preview">
+          @if (preview(); as url) {
+            <iframe [src]="url" [title]="t('previewOf', { title: d.title })"></iframe>
+          } @else {
+            <div class="no-preview">
+              <mat-icon>description</mat-icon>
+              <button matButton type="button" (click)="open(d)" data-testid="document-inbox-open">
+                {{ t('openFile') }}
+              </button>
+            </div>
+          }
+        </div>
+      </section>
+    }
+  </div>
+</ng-container>

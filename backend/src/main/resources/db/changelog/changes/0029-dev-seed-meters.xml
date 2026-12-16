@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0029-dev-seed-meters" author="opentenancy" context="dev">
+        <comment>
+            Fictitious demo meters for local development only: a cold and a hot water meter per apartment of Wohnanlage
+            Lindenhof with readings at the start and end of 2025; one hot water meter's calibration has expired.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO meter (tenant_id, unit_id, official_id, type, measurement_unit, installation_date, calibrated_until)
+SELECT u.tenant_id, u.id, m.prefix || '-' || lpad(u.id::text, 5, '0'), m.type, 'M3', DATE '2020-01-15',
+       CASE WHEN m.type = 'HOT_WATER' AND u.name = 'WE 01' THEN DATE '2025-12-31' ELSE DATE '2031-12-31' END
+FROM unit u
+JOIN building b ON b.id = u.building_id
+JOIN property p ON p.id = b.property_id
+CROSS JOIN (VALUES ('KW', 'COLD_WATER'), ('WW', 'HOT_WATER')) AS m (prefix, type)
+WHERE p.name = 'Wohnanlage Lindenhof' AND u.type = 'APARTMENT';
+-- Start values differ per meter; consumption 2025: cold water 40-70 m³, hot water a third of it.
+INSERT INTO meter_reading (tenant_id, meter_id, reading_date, value, reason)
+SELECT m.tenant_id, m.id, r.reading_date,
+       round((100 + m.id % 37 * 10 + r.year_part * (40 + m.id % 4 * 10))::numeric
+           / CASE WHEN m.type = 'HOT_WATER' THEN 3 ELSE 1 END, 3),
+       'REGULAR'
+FROM meter m
+CROSS JOIN (VALUES (DATE '2025-01-01', 0), (DATE '2025-12-31', 1)) AS r (reading_date, year_part)
+WHERE m.official_id LIKE 'KW-%' OR m.official_id LIKE 'WW-%';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM meter WHERE official_id LIKE 'KW-%' OR official_id LIKE 'WW-%';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

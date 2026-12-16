@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0132-ticket-document" author="opentenancy">
+        <comment>
+            A stored document linked to a ticket without moving it (requirement 170, decisions 453–454): a letter of a
+            property, lease or contact that became a ticket stays where it is and is listed with the ticket as well.
+        </comment>
+        <createTable tableName="ticket_document">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" foreignKeyName="ticket_document_tenant_id_fkey"
+                             references="organization(id)"/>
+            </column>
+            <column name="ticket_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="ticket_document_ticket_id_fkey"
+                             references="ticket(id)" deleteCascade="true"/>
+            </column>
+            <column name="document_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="ticket_document_document_id_fkey"
+                             references="document(id)" deleteCascade="true"/>
+            </column>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="ticket_document" columnNames="ticket_id, document_id"
+                             constraintName="ticket_document_ticket_id_document_id_key"/>
+        <createIndex tableName="ticket_document" indexName="ticket_document_document_id_idx">
+            <column name="document_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+CREATE INDEX ticket_document_tenant_id_idx ON ticket_document (tenant_id);
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON ticket_document
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON ticket_document
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE ticket_document ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ticket_document FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON ticket_document
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE ticket_document;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

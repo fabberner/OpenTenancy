@@ -1,0 +1,26 @@
+Seite 1 von 1
+Zahlungserinnerung
+Sehr geehrte Damen und Herren,
+nach unseren Unterlagen sind folgende Beträge noch offen:
+Position Zeitraum Fällig Offen
+Nettokaltmiete 01.01.2025 – 31.01.2025 03.01.2025 750,00 €
+Betriebskostenvorauszahlung 01.01.2025 – 31.01.2025 04.01.2025 200,00 €
+Nettokaltmiete 01.02.2025 – 28.02.2025 03.02.2025 750,00 €
+Betriebskostenvorauszahlung 01.02.2025 – 28.02.2025 04.02.2025 200,00 €
+Nettokaltmiete 01.03.2025 – 31.03.2025 03.03.2025 750,00 €
+Betriebskostenvorauszahlung 01.03.2025 – 31.03.2025 04.03.2025 200,00 €
+Gesamt 2.850,00 €
+Bitte überweisen Sie den Betrag bis zum .{deadline}
+: , IBAN Bankverbindung Mietkonto DE02 1203 0000 0000 2020 51,  Verwendungszweck {reference}
+Sollten Sie die Zahlung inzwischen geleistet haben, betrachten Sie dieses Schreiben bitte als
+gegenstandslos.
+Mit freundlichen Grüßen
+{organization}
+{organization}
+{organization}
+Schulz, Jonas
+Lindenstraße 12
+10969 Berlin
+Datum {today}
+Verwendungszweck {reference}
+Mietobjekt WE 01

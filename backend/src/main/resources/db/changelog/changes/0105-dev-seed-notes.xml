@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0105-dev-seed-notes" author="opentenancy" context="dev">
+        <comment>
+            Communication timeline (requirement 093): a call of Jonas Schulz about the heating, recorded at him, his
+            lease and "Wohnanlage Lindenhof", and a conversation with Lena Neumann at her contact. Local development
+            only (Liquibase context "dev"); all persons are fictitious.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO contact_note (tenant_id, kind, direction, occurred_at, subject, body)
+SELECT o.id, n.kind, n.direction, date_trunc('day', now()) - n.days * interval '1 day' + interval '9 hours',
+       n.subject, n.body
+FROM organization o
+CROSS JOIN (VALUES
+        ('CALL', 'IN', 3, 'Heizung in der Wohnung bleibt kalt',
+         'Herr Schulz meldet, dass die Heizkörper im Wohnzimmer seit gestern kalt bleiben. Termin mit dem Heizungsbauer vereinbart.'),
+        ('MEETING', NULL, 10, 'Gespräch zur Wohnungsübergabe',
+         'Frau Neumann fragt nach dem Ablauf der Übergabe; Termin und Unterlagen besprochen.'))
+     AS n (kind, direction, days, subject, body)
+WHERE o.name = 'Demo Property Management A';
+
+INSERT INTO contact_note_link (tenant_id, note_id, contact_id)
+SELECT n.tenant_id, n.id, c.id
+FROM contact_note n
+JOIN contact c ON c.tenant_id = n.tenant_id
+    AND ((n.subject = 'Heizung in der Wohnung bleibt kalt' AND c.first_name = 'Jonas' AND c.last_name = 'Schulz')
+      OR (n.subject = 'Gespräch zur Wohnungsübergabe' AND c.first_name = 'Lena' AND c.last_name = 'Neumann'));
+
+INSERT INTO contact_note_link (tenant_id, note_id, lease_id)
+SELECT DISTINCT n.tenant_id, n.id, lp.lease_id
+FROM contact_note n
+JOIN contact c ON c.tenant_id = n.tenant_id AND c.first_name = 'Jonas' AND c.last_name = 'Schulz'
+JOIN lease_party lp ON lp.contact_id = c.id AND lp.role = 'TENANT'
+JOIN lease l ON l.id = lp.lease_id AND l.activated_at IS NOT NULL
+WHERE n.subject = 'Heizung in der Wohnung bleibt kalt';
+
+INSERT INTO contact_note_link (tenant_id, note_id, property_id)
+SELECT n.tenant_id, n.id, p.id
+FROM contact_note n
+JOIN property p ON p.tenant_id = n.tenant_id AND p.name = 'Wohnanlage Lindenhof'
+WHERE n.subject = 'Heizung in der Wohnung bleibt kalt';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM contact_note
+WHERE subject IN ('Heizung in der Wohnung bleibt kalt', 'Gespräch zur Wohnungsübergabe');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

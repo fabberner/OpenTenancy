@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0140-appointments" author="opentenancy">
+        <comment>
+            Appointments and calendar (requirement 177, decisions 482–487, ADR-052): appointments with participants
+            and the object they belong to, offers of time slots a tenant books in the portal, and the personal
+            calendar feed of a user (only the hash of its token; found without tenant by find_calendar_feed). Emails
+            can carry a calendar invitation (.ics text) besides their document attachments.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE appointment (
+    id                    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id             bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    uid                   uuid          NOT NULL DEFAULT gen_random_uuid(),
+    title                 varchar(200)  NOT NULL,
+    starts_at             timestamptz   NOT NULL,
+    ends_at               timestamptz   NOT NULL,
+    all_day               boolean       NOT NULL DEFAULT false,
+    place                 varchar(300),
+    note                  varchar(2000),
+    status                varchar(10)   NOT NULL DEFAULT 'PLANNED' CHECK (status IN ('PLANNED', 'CANCELLED')),
+    sequence              integer       NOT NULL DEFAULT 0,
+    property_id           bigint,
+    unit_id               bigint,
+    lease_id              bigint,
+    ticket_id             bigint,
+    inspection_id         bigint,
+    handover_protocol_id  bigint,
+    portal_request_id     bigint,
+    created_at            timestamptz   NOT NULL,
+    created_by            bigint        REFERENCES app_user (id),
+    updated_at            timestamptz   NOT NULL,
+    updated_by            bigint        REFERENCES app_user (id),
+    version               integer       NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT appointment_uid_key UNIQUE (uid),
+    CONSTRAINT appointment_times CHECK (ends_at >= starts_at),
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE SET NULL (unit_id),
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE SET NULL (lease_id),
+    FOREIGN KEY (ticket_id, tenant_id) REFERENCES ticket (id, tenant_id) ON DELETE SET NULL (ticket_id),
+    FOREIGN KEY (inspection_id, tenant_id) REFERENCES inspection (id, tenant_id) ON DELETE SET NULL (inspection_id),
+    FOREIGN KEY (handover_protocol_id, tenant_id) REFERENCES handover_protocol (id, tenant_id)
+        ON DELETE SET NULL (handover_protocol_id),
+    FOREIGN KEY (portal_request_id) REFERENCES portal_request (id) ON DELETE SET NULL
+);
+CREATE INDEX appointment_tenant_id_idx ON appointment (tenant_id);
+CREATE INDEX appointment_starts_at_idx ON appointment (starts_at);
+
+CREATE TABLE appointment_participant (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id       bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    appointment_id  bigint        NOT NULL,
+    user_id         bigint        REFERENCES app_user (id) ON DELETE CASCADE,
+    contact_id      bigint,
+    invited_at      timestamptz,
+    created_at      timestamptz   NOT NULL,
+    created_by      bigint        REFERENCES app_user (id),
+    updated_at      timestamptz   NOT NULL,
+    updated_by      bigint        REFERENCES app_user (id),
+    version         integer       NOT NULL DEFAULT 0,
+    FOREIGN KEY (appointment_id, tenant_id) REFERENCES appointment (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE CASCADE,
+    CONSTRAINT appointment_participant_one CHECK (num_nonnulls(user_id, contact_id) = 1)
+);
+CREATE INDEX appointment_participant_tenant_id_idx ON appointment_participant (tenant_id);
+CREATE INDEX appointment_participant_appointment_id_idx ON appointment_participant (appointment_id);
+CREATE INDEX appointment_participant_user_id_idx ON appointment_participant (user_id);
+
+CREATE TABLE appointment_offer (
+    id                    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id             bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    title                 varchar(200)  NOT NULL,
+    place                 varchar(300),
+    note                  varchar(2000),
+    status                varchar(10)   NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'BOOKED', 'WITHDRAWN')),
+    lease_id              bigint        NOT NULL,
+    property_id           bigint,
+    ticket_id             bigint,
+    handover_protocol_id  bigint,
+    portal_request_id     bigint,
+    staff_user_id         bigint        REFERENCES app_user (id) ON DELETE SET NULL,
+    created_at            timestamptz   NOT NULL,
+    created_by            bigint        REFERENCES app_user (id),
+    updated_at            timestamptz   NOT NULL,
+    updated_by            bigint        REFERENCES app_user (id),
+    version               integer       NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (ticket_id, tenant_id) REFERENCES ticket (id, tenant_id) ON DELETE SET NULL (ticket_id),
+    FOREIGN KEY (handover_protocol_id, tenant_id) REFERENCES handover_protocol (id, tenant_id)
+        ON DELETE SET NULL (handover_protocol_id),
+    FOREIGN KEY (portal_request_id) REFERENCES portal_request (id) ON DELETE SET NULL
+);
+CREATE INDEX appointment_offer_tenant_id_idx ON appointment_offer (tenant_id);
+CREATE INDEX appointment_offer_lease_id_idx ON appointment_offer (lease_id);
+
+CREATE TABLE appointment_slot (
+    id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id       bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    offer_id        bigint        NOT NULL,
+    starts_at       timestamptz   NOT NULL,
+    ends_at         timestamptz   NOT NULL,
+    appointment_id  bigint,
+    created_at      timestamptz   NOT NULL,
+    created_by      bigint        REFERENCES app_user (id),
+    updated_at      timestamptz   NOT NULL,
+    updated_by      bigint        REFERENCES app_user (id),
+    version         integer       NOT NULL DEFAULT 0,
+    FOREIGN KEY (offer_id, tenant_id) REFERENCES appointment_offer (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (appointment_id, tenant_id) REFERENCES appointment (id, tenant_id) ON DELETE SET NULL (appointment_id),
+    CONSTRAINT appointment_slot_times CHECK (ends_at > starts_at)
+);
+CREATE INDEX appointment_slot_tenant_id_idx ON appointment_slot (tenant_id);
+CREATE INDEX appointment_slot_offer_id_idx ON appointment_slot (offer_id);
+
+CREATE TABLE calendar_feed (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id     bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    user_id       bigint        NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
+    token_hash    char(64)      NOT NULL,
+    last_used_at  timestamptz,
+    created_at    timestamptz   NOT NULL,
+    created_by    bigint        REFERENCES app_user (id),
+    updated_at    timestamptz   NOT NULL,
+    updated_by    bigint        REFERENCES app_user (id),
+    version       integer       NOT NULL DEFAULT 0,
+    CONSTRAINT calendar_feed_token_hash_key UNIQUE (token_hash),
+    CONSTRAINT calendar_feed_tenant_id_user_id_key UNIQUE (tenant_id, user_id)
+);
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['appointment', 'appointment_participant', 'appointment_offer', 'appointment_slot',
+                             'calendar_feed'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I
+            FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id())
+            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+
+-- ADR-052: the feed request has no login; the token hash finds user and tenant.
+CREATE FUNCTION find_calendar_feed(p_token_hash char)
+    RETURNS TABLE (user_id bigint, tenant_id bigint)
+    LANGUAGE sql
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+    SELECT f.user_id, f.tenant_id FROM calendar_feed f WHERE f.token_hash = p_token_hash
+$$;
+REVOKE ALL ON FUNCTION find_calendar_feed(char) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION find_calendar_feed(char) TO app_rw;
+
+ALTER TABLE outgoing_email ADD COLUMN calendar text;
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT'));
+
+-- Staff: invited to an appointment, a slot booked; portal: appointments offered (requirement 177).
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT'));
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM notification WHERE kind IN ('APPOINTMENT', 'PORTAL_APPOINTMENT');
+DELETE FROM notification_preference WHERE kind = 'APPOINTMENT';
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'PORTAL_DOCUMENT', 'PORTAL_LETTER',
+                    'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING'));
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW'));
+DELETE FROM outgoing_email WHERE source = 'APPOINTMENT';
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION'));
+ALTER TABLE outgoing_email DROP COLUMN calendar;
+DROP FUNCTION find_calendar_feed(char);
+DROP TABLE calendar_feed;
+DROP TABLE appointment_slot;
+DROP TABLE appointment_offer;
+DROP TABLE appointment_participant;
+DROP TABLE appointment;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

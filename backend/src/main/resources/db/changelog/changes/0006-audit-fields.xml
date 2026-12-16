@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0006-audit-fields" author="opentenancy">
+        <comment>
+            Audit fields and optimistic locking (ADR-013), maintained by a trigger so that application code cannot
+            forget or fake them. The acting user comes from the session setting app.user_id (TenantAwareDataSource); it
+            is NULL for system work such as migrations and jobs.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE FUNCTION current_app_user_id() RETURNS bigint
+    LANGUAGE sql
+    STABLE
+AS $$
+    SELECT nullif(current_setting('app.user_id', true), '')::bigint
+$$;
+-- Template for every master data table:
+-- created_at timestamptz NOT NULL, created_by bigint REFERENCES app_user (id),
+-- updated_at timestamptz NOT NULL, updated_by bigint REFERENCES app_user (id),
+-- version    integer     NOT NULL DEFAULT 0,
+-- CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON <table>
+-- FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE FUNCTION set_audit_fields() RETURNS trigger
+    LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        NEW.created_at := now();
+        NEW.created_by := current_app_user_id();
+        NEW.version := 0;
+    ELSE
+        NEW.created_at := OLD.created_at;
+        NEW.created_by := OLD.created_by;
+        NEW.version := OLD.version + 1;
+    END IF;
+    NEW.updated_at := now();
+    NEW.updated_by := current_app_user_id();
+    RETURN NEW;
+END
+$$;
+ALTER TABLE organization
+    ADD COLUMN created_by bigint REFERENCES app_user (id),
+    ADD COLUMN updated_by bigint REFERENCES app_user (id),
+    ADD COLUMN version    integer NOT NULL DEFAULT 0;
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON organization
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TRIGGER audit_fields ON organization;
+ALTER TABLE organization DROP COLUMN created_by, DROP COLUMN updated_by, DROP COLUMN version;
+DROP FUNCTION set_audit_fields();
+DROP FUNCTION current_app_user_id();
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

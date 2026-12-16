@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0054-dev-seed-condominium" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 029 (local development only): the WEG "Ahornweg 5" with four flats (MEA
+            300/250/250/200), their owners, the reserve and the budget of the current year as in the reference example
+            of phase-6.md (house money 295/250/250/205), active from January; the house money is charged at start.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO property (tenant_id, name, street, house_number, zip_code, city, description)
+SELECT o.id, 'Ahornweg 5', 'Ahornweg', '5', '10115', 'Berlin', 'Wohnungseigentümergemeinschaft mit vier Wohnungen'
+FROM organization o WHERE o.name = 'Demo Property Management A';
+INSERT INTO building (tenant_id, property_id, name, year_of_construction, residential_area_sqm, number_of_floors)
+SELECT p.tenant_id, p.id, 'Ahornweg 5', 1995, 300.00, 3 FROM property p WHERE p.name = 'Ahornweg 5';
+INSERT INTO unit (tenant_id, building_id, type, name, floor, area_sqm, number_of_rooms)
+SELECT b.tenant_id, b.id, 'APARTMENT', u.name, u.floor, u.area, u.rooms
+FROM building b
+CROSS JOIN (VALUES ('W1', 'EG', 90.00, 3.0), ('W2', '1. OG links', 75.00, 2.5), ('W3', '1. OG rechts', 75.00, 2.5),
+                   ('W4', 'DG', 60.00, 2.0)) AS u (name, floor, area, rooms)
+WHERE b.name = 'Ahornweg 5';
+INSERT INTO unit_allocation_value (tenant_id, unit_id, allocation_key, value)
+SELECT u.tenant_id, u.id, 'CO_OWNERSHIP_SHARE', v.share
+FROM unit u JOIN building b ON b.id = u.building_id
+JOIN (VALUES ('W1', 300), ('W2', 250), ('W3', 250), ('W4', 200)) AS v (name, share) ON v.name = u.name
+WHERE b.name = 'Ahornweg 5';
+INSERT INTO contact (tenant_id, kind, salutation, first_name, last_name, email)
+SELECT o.id, 'PERSON', c.salutation, c.first_name, c.last_name, c.email
+FROM organization o
+CROSS JOIN (VALUES ('MS', 'Olivia', 'Ahorn', 'owner.a@example.com'), ('MR', 'Bernd', 'Brandt', NULL),
+                   ('MS', 'Carla', 'Conrad', NULL), ('MR', 'Dieter', 'Dorn', NULL))
+     AS c (salutation, first_name, last_name, email)
+WHERE o.name = 'Demo Property Management A';
+INSERT INTO ownership (tenant_id, property_id, unit_id, owner_contact_id, share_numerator, share_denominator,
+                       valid_from)
+SELECT u.tenant_id, b.property_id, u.id, c.id, 1, 1, DATE '2018-01-01'
+FROM unit u JOIN building b ON b.id = u.building_id
+JOIN (VALUES ('W1', 'Ahorn, Olivia'), ('W2', 'Brandt, Bernd'), ('W3', 'Conrad, Carla'), ('W4', 'Dorn, Dieter'))
+     AS o (unit_name, owner) ON o.unit_name = u.name
+JOIN contact c ON c.tenant_id = u.tenant_id AND c.display_name = o.owner
+WHERE b.name = 'Ahornweg 5';
+INSERT INTO community (tenant_id, property_id, name, total_shares, voting_principle, management_start)
+SELECT p.tenant_id, p.id, 'WEG Ahornweg 5', 1000, 'HEAD', make_date(extract(year FROM CURRENT_DATE)::int, 1, 1)
+FROM property p WHERE p.name = 'Ahornweg 5';
+INSERT INTO reserve (tenant_id, community_id, name, opening_balance, opening_date)
+SELECT c.tenant_id, c.id, 'Erhaltungsrücklage', 20000.00, make_date(extract(year FROM CURRENT_DATE)::int, 1, 1)
+FROM community c WHERE c.name = 'WEG Ahornweg 5';
+INSERT INTO budget (tenant_id, community_id, year, status, active_from, continues, resolution_date,
+                    resolution_reference, activated_at)
+SELECT c.tenant_id, c.id, extract(year FROM CURRENT_DATE)::int, 'ACTIVE',
+       make_date(extract(year FROM CURRENT_DATE)::int, 1, 1), true,
+       make_date(extract(year FROM CURRENT_DATE)::int - 1, 12, 5), '3/' || (extract(year FROM CURRENT_DATE)::int - 1),
+       now()
+FROM community c WHERE c.name = 'WEG Ahornweg 5';
+INSERT INTO budget_line (tenant_id, budget_id, position, kind, cost_type_id, reserve_id, description, amount,
+                         allocation_key)
+SELECT b.tenant_id, b.id, l.position, l.kind, t.id, r.id, l.description, l.amount, l.allocation_key
+FROM budget b JOIN community c ON c.id = b.community_id
+CROSS JOIN (VALUES (0, 'COST', 'BETRKV_13_INSURANCE', NULL, 2400.00, 'CO_OWNERSHIP_SHARE'),
+                   (1, 'COST', 'BETRKV_14_CARETAKER', NULL, 3600.00, 'CO_OWNERSHIP_SHARE'),
+                   (2, 'COST', 'BETRKV_11_LIGHTING', NULL, 1200.00, 'CO_OWNERSHIP_SHARE'),
+                   (3, 'FEE', NULL, 'Verwaltervergütung', 1200.00, 'UNITS'),
+                   (4, 'RESERVE', NULL, NULL, 3600.00, 'CO_OWNERSHIP_SHARE'))
+     AS l (position, kind, cost_type, description, amount, allocation_key)
+LEFT JOIN cost_type t ON l.kind = 'COST' AND t.tenant_id = b.tenant_id AND t.code = l.cost_type
+LEFT JOIN reserve r ON l.kind = 'RESERVE' AND r.community_id = c.id
+WHERE c.name = 'WEG Ahornweg 5';
+INSERT INTO budget_unit_amount (tenant_id, budget_id, unit_id, year_total, monthly)
+SELECT b.tenant_id, b.id, u.id, v.monthly * 12, v.monthly
+FROM budget b JOIN community c ON c.id = b.community_id
+JOIN building bu ON bu.property_id = c.property_id
+JOIN unit u ON u.building_id = bu.id
+JOIN (VALUES ('W1', 295.00), ('W2', 250.00), ('W3', 250.00), ('W4', 205.00)) AS v (name, monthly)
+     ON v.name = u.name
+WHERE c.name = 'WEG Ahornweg 5';
+INSERT INTO unit_account (tenant_id, community_id, unit_id, reference, valid_from)
+SELECT c.tenant_id, c.id, u.id, 'W-' || lpad(row_number() OVER (ORDER BY u.name)::text, 6, '0'),
+       make_date(extract(year FROM CURRENT_DATE)::int, 1, 1)
+FROM community c JOIN building bu ON bu.property_id = c.property_id JOIN unit u ON u.building_id = bu.id
+WHERE c.name = 'WEG Ahornweg 5';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM unit_account WHERE reference LIKE 'W-%';
+DELETE FROM budget;
+DELETE FROM reserve;
+DELETE FROM community;
+DELETE FROM ownership WHERE unit_id IN (SELECT u.id FROM unit u JOIN building b ON b.id = u.building_id WHERE b.name = 'Ahornweg 5');
+DELETE FROM contact WHERE display_name IN ('Ahorn, Olivia', 'Brandt, Bernd', 'Conrad, Carla', 'Dorn, Dieter');
+DELETE FROM unit_allocation_value WHERE unit_id IN (SELECT u.id FROM unit u JOIN building b ON b.id = u.building_id WHERE b.name = 'Ahornweg 5');
+DELETE FROM unit WHERE building_id IN (SELECT id FROM building WHERE name = 'Ahornweg 5');
+DELETE FROM building WHERE name = 'Ahornweg 5';
+DELETE FROM property WHERE name = 'Ahornweg 5';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

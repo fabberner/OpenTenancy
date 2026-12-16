@@ -1,0 +1,166 @@
+/*
+ * The letter layout around every document (requirement 055): A4, DIN 5008 form B – letterhead 0–45 mm, address field
+ * 45 mm from the top and 20 mm from the left (85 × 45 mm), information block at 125 mm, text from about 98 mm, fold
+ * marks at 105 and 210 mm, punch mark at 148.5 mm.
+ *
+ * OpenHTMLtoPDF clips everything outside the page content box, so the page has a narrow left margin (4 mm, for the
+ * marks) and the document's content (.ot-frame-content) is indented to 25 mm. The first page starts at 8 mm for the
+ * letterhead; positions in the first-page block are relative to (4 mm, 8 mm). Own CSS of the organization follows
+ * this sheet and can change everything.
+ */
+@page {
+  size: A4;
+  margin: 20mm 20mm 32mm 4mm;
+  @top-center {
+    content: element(otFollow);
+    vertical-align: bottom;
+  }
+  @bottom-center {
+    content: element(otFooter);
+    vertical-align: top;
+  }
+}
+@page :first {
+  margin-top: 8mm;
+  @top-center {
+    content: none;
+  }
+}
+/* Embedded font for templates without their own (PDF/A needs embedded fonts); a body font of the template wins. */
+html {
+  font-family: 'Liberation Sans';
+}
+body {
+  margin: 0;
+}
+.ot-frame-content {
+  margin-left: 21mm;
+}
+.ot-frame-follow {
+  position: running(otFollow);
+  width: 165mm;
+  margin-left: 21mm;
+  font-size: 8pt;
+  padding-bottom: 1.5mm;
+  border-bottom: 0.5pt solid #999;
+}
+.ot-frame-footer {
+  position: running(otFooter);
+  width: 165mm;
+  margin-left: 21mm;
+  font-size: 7pt;
+  line-height: 1.3;
+  color: #333;
+  padding-top: 2mm;
+  border-top: 0.5pt solid #999;
+}
+.ot-footer-columns {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ot-footer-columns td {
+  vertical-align: top;
+  padding: 0 2mm 0 0;
+  border: none;
+}
+.ot-page-number {
+  text-align: right;
+  margin-top: 1.5mm;
+}
+.ot-frame-first {
+  position: relative;
+}
+.ot-frame-letter {
+  height: 90.5mm;
+}
+.ot-frame-letter .ot-letterhead {
+  position: absolute;
+  top: 0;
+  left: 21mm;
+  width: 165mm;
+  height: 34mm;
+}
+.ot-frame-document {
+  margin: 0 0 6mm 21mm;
+}
+.ot-frame-document .ot-letterhead {
+  height: 26mm;
+}
+.ot-letterhead-inner {
+  text-align: right;
+}
+.ot-letterhead-inner.ot-logo-left {
+  text-align: left;
+}
+.ot-logo {
+  max-height: 24mm;
+  max-width: 90mm;
+}
+.ot-letterhead-name {
+  font-size: 15pt;
+  font-weight: bold;
+}
+.ot-address {
+  position: absolute;
+  top: 37mm;
+  left: 16mm;
+  width: 85mm;
+  height: 45mm;
+}
+.ot-sender-line {
+  position: absolute;
+  top: 12mm;
+  left: 5mm;
+  font-size: 7pt;
+  border-bottom: 0.5pt solid #000;
+  white-space: nowrap;
+}
+.ot-recipient {
+  position: absolute;
+  top: 17.7mm;
+  left: 5mm;
+  width: 75mm;
+}
+.ot-info {
+  position: absolute;
+  top: 42mm;
+  left: 121mm;
+  width: 65mm;
+}
+.ot-frame-document .ot-info {
+  position: static;
+  width: auto;
+  margin: 0 0 0 100mm;
+}
+.ot-info table {
+  border-collapse: collapse;
+  width: auto;
+  margin: 0;
+}
+.ot-info td {
+  padding: 0 0 0.8mm 0;
+  border: none;
+  font-size: 9pt;
+  vertical-align: top;
+}
+.ot-info td.ot-info-label {
+  padding-right: 3mm;
+  white-space: nowrap;
+}
+.ot-mark {
+  position: absolute;
+  left: 0;
+  width: 6mm;
+  height: 0;
+  border-top: 0.5pt solid #000;
+}
+.ot-fold-1 {
+  top: 97mm;
+}
+.ot-punch {
+  top: 140.5mm;
+  width: 9mm;
+}
+.ot-fold-2 {
+  top: 202mm;
+}

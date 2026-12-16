@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0050-dev-seed-portal" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 027 (local development only): the portal login tenant.a (subject as in
+            infra/keycloak/realm-opentenancy.json) is the portal account of Jonas Schulz (lease M-000001); the
+            management answered his damage report with a comment visible to him.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO portal_account (tenant_id, contact_id, subject, activated_at, login_email)
+SELECT c.tenant_id, c.id, '88888888-8888-4888-8888-888888888888', now() - interval '30 days', 'tenant.a@example.com'
+FROM contact c JOIN organization o ON o.id = c.tenant_id
+WHERE o.name = 'Demo Property Management A' AND c.display_name = 'Schulz, Jonas';
+INSERT INTO ticket_event (tenant_id, ticket_id, type, text, visible_to_reporter)
+SELECT t.tenant_id, t.id, 'COMMENT', 'Wir haben einen Handwerker beauftragt; er meldet sich bei Ihnen für einen Termin.',
+       true
+FROM ticket t JOIN organization o ON o.id = t.tenant_id
+WHERE o.name = 'Demo Property Management A' AND t.number = 1;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM ticket_event WHERE visible_to_reporter AND type = 'COMMENT';
+DELETE FROM portal_account WHERE subject = '88888888-8888-4888-8888-888888888888';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

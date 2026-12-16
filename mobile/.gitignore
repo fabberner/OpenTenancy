@@ -1,0 +1,13 @@
+node_modules/
+www/start.js
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/release/
+android/keystore.properties
+*.jks
+*.keystore
+ios/App/build/
+test-results/
+playwright-report/

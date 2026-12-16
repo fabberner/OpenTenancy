@@ -1,0 +1,371 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <section class="section" data-testid="document-section">
+    <ot-section-header>
+      <div class="ot-title">
+        <h2>{{ t('documents.title') }}</h2>
+        <ot-help-link chapter="documents" anchor="upload" />
+      </div>
+      <span class="spacer"></span>
+      <!-- Requirement 193: the category as a filter chip like in the lists. -->
+      <ot-filter-chip
+        [list]="filters"
+        name="category"
+        [label]="t('documents.fields.category')"
+        [options]="categoryOptions(t)"
+        testId="document-category-filter"
+      />
+      @if (canDispatch()) {
+        <button
+          matButton
+          type="button"
+          data-testid="document-dispatch"
+          [disabled]="selected().size === 0"
+          disabledInteractive
+          [matTooltip]="selected().size === 0 ? t('documents.selectFirst') : ''"
+          (click)="dispatch()"
+        >
+          <mat-icon>send</mat-icon>
+          {{
+            selected().size === 0
+              ? t('documents.dispatch.action')
+              : t('documents.dispatch.actionCount', { count: selected().size })
+          }}
+        </button>
+      }
+      @if (canEdit()) {
+        <button matButton type="button" data-testid="document-add" (click)="upload()">
+          <mat-icon>upload_file</mat-icon>
+          {{ t('documents.add') }}
+        </button>
+      }
+    </ot-section-header>
+    @if (list.error()) {
+      <ot-notice tone="error" role="alert">{{ t('common.errors.loadFailed') }}</ot-notice>
+    } @else {
+      <table
+        mat-table
+        matSort
+        matSortActive="createdAt"
+        matSortDirection="desc"
+        class="table"
+        [dataSource]="list.items()"
+        (matSortChange)="list.onSort($event)"
+        data-testid="document-table"
+      >
+        <ng-container matColumnDef="select">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let d">
+            <mat-checkbox
+              [checked]="selected().has(d.id)"
+              [aria-label]="t('documents.dispatch.choose', { name: d.fileName })"
+              [attr.data-testid]="'document-select-' + d.id"
+              (change)="toggleSelected(d, $event.checked)"
+            />
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="fileName">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>
+            {{ t('documents.fields.fileName') }}
+          </th>
+          <td mat-cell *matCellDef="let d">
+            <button
+              type="button"
+              class="file-link"
+              [attr.data-testid]="'document-open-' + d.id"
+              (click)="open(d)"
+            >
+              {{ d.fileName }}
+            </button>
+            <!-- Requirement 182: detected XRechnung or ZUGFeRD invoice. -->
+            @if (d.eInvoice) {
+              <span class="e-invoice" [attr.data-testid]="'document-e-invoice-' + d.id">{{
+                t('documents.eInvoice')
+              }}</span>
+            }
+            @if (d.description) {
+              <div class="description">{{ d.description }}</div>
+            }
+            <!-- Requirements 167, 168: the text is read or recognized; a failed one can be tried again. -->
+            @if (textWorking(d.textStatus)) {
+              <div class="text-status" [attr.data-testid]="'document-text-working-' + d.id">
+                <mat-icon inline>hourglass_empty</mat-icon>{{ t('documents.text.reading') }}
+              </div>
+            } @else if (d.textStatus === 'FAILED') {
+              <div class="text-status" [attr.data-testid]="'document-text-failed-' + d.id">
+                <mat-icon inline>error</mat-icon>{{ t('documents.text.notRecognized') }}
+              </div>
+            }
+            <!-- Requirement 164: filed from Paperless-ngx; the link only while a connection exists. -->
+            @if (d.paperlessDocumentId && paperless.documentLink(d.paperlessDocumentId); as link) {
+              <a
+                class="paperless-link"
+                [href]="link"
+                target="_blank"
+                rel="noopener"
+                [attr.data-testid]="'document-paperless-' + d.id"
+              >
+                <mat-icon inline>document_scanner</mat-icon
+                >{{ t('paperless.inbox.openInPaperless') }}
+              </a>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="category">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>
+            {{ t('documents.fields.category') }}
+          </th>
+          <td mat-cell *matCellDef="let d">
+            {{ t('documents.categories.' + d.category) }}
+            @if (d.validUntil) {
+              <div
+                class="validity"
+                [class.expired]="d.validUntil < today"
+                [attr.data-testid]="'document-valid-until-' + d.id"
+              >
+                {{ t('documents.validUntilShort', { date: formatDate(d.validUntil, lang) }) }}
+              </div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="scope">
+          <th mat-header-cell *matHeaderCellDef>{{ t('documents.fields.scope') }}</th>
+          <td mat-cell *matCellDef="let d">
+            {{ d.unitId ? unitLabel(d) : t('ownerships.wholeProperty') }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="sizeBytes">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="number">
+            {{ t('documents.fields.size') }}
+          </th>
+          <td mat-cell *matCellDef="let d" class="number">
+            {{ formatFileSize(d.sizeBytes, lang) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="createdAt">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>
+            {{ t('documents.fields.createdAt') }}
+          </th>
+          <td mat-cell *matCellDef="let d">
+            {{ formatInstant(d.createdAt, lang) }}
+            @if (d.retained) {
+              <mat-icon
+                class="retained"
+                [matTooltip]="
+                  t('documents.retainedUntil', { date: formatDate(d.retentionUntil, lang) })
+                "
+                [attr.data-testid]="'document-retained-' + d.id"
+                >lock_clock</mat-icon
+              >
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let d" class="row-actions">
+            @if (canEdit() && currentUser.canInvitePortal()) {
+              <button
+                matIconButton
+                type="button"
+                [attr.data-testid]="'document-portal-' + d.id"
+                [attr.aria-label]="
+                  t(forTenants(d) ? 'documents.portal.unshare' : 'documents.portal.share')
+                "
+                [attr.aria-pressed]="forTenants(d)"
+                [matTooltip]="
+                  t(forTenants(d) ? 'documents.portal.unshare' : 'documents.portal.share')
+                "
+                [disabled]="busy()"
+                (click)="togglePortal(d)"
+              >
+                <mat-icon [class.shared]="forTenants(d)">{{
+                  forTenants(d) ? 'visibility' : 'visibility_off'
+                }}</mat-icon>
+              </button>
+              @if (ownerDocument(d)) {
+                <button
+                  matIconButton
+                  type="button"
+                  [attr.data-testid]="'document-owners-' + d.id"
+                  [attr.aria-label]="
+                    t(
+                      forOwners(d)
+                        ? 'documents.portal.unshareOwners'
+                        : 'documents.portal.shareOwners'
+                    )
+                  "
+                  [attr.aria-pressed]="forOwners(d)"
+                  [matTooltip]="
+                    t(
+                      forOwners(d)
+                        ? 'documents.portal.unshareOwners'
+                        : 'documents.portal.shareOwners'
+                    )
+                  "
+                  [disabled]="busy()"
+                  (click)="toggleOwners(d)"
+                >
+                  <mat-icon [class.shared]="forOwners(d)">{{
+                    forOwners(d) ? 'groups' : 'group_off'
+                  }}</mat-icon>
+                </button>
+              }
+            } @else if (d.portalVisible) {
+              <mat-icon
+                class="shared"
+                [matTooltip]="t('documents.portal.shared')"
+                [attr.data-testid]="'document-shared-' + d.id"
+                >visibility</mat-icon
+              >
+            }
+
+            <!-- Requirements 169, 170: what can be made of the document. -->
+            @if (hasActions(d) || canEdit() || maySend() || d.category === 'HOUSING_ENTITLEMENT') {
+              <button
+                matIconButton
+                type="button"
+                [matMenuTriggerFor]="documentMenu"
+                [matMenuTriggerData]="{ document: d }"
+                [attr.data-testid]="'document-actions-' + d.id"
+                [attr.aria-label]="t('common.more')"
+                [matTooltip]="t('common.more')"
+              >
+                <mat-icon>more_vert</mat-icon>
+              </button>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns()"></tr>
+        <tr
+          mat-row
+          *matRowDef="let d; columns: columns()"
+          [attr.data-testid]="'document-row-' + d.id"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="columns().length">
+            {{ t('documents.empty') }}
+          </td>
+        </tr>
+      </table>
+      @if (list.totalItems() > list.pageSize()) {
+        <mat-paginator
+          [length]="list.totalItems()"
+          [pageIndex]="list.pageIndex()"
+          [pageSize]="list.pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          (page)="list.onPage($event)"
+        />
+      }
+    }
+    <mat-menu #documentMenu="matMenu">
+      <ng-template matMenuContent let-document="document">
+        <!-- Requirement 194: one menu for all actions of a row. -->
+        @if (document.category === 'HOUSING_ENTITLEMENT' && currentUser.canSeePersonalData()) {
+          <button
+            mat-menu-item
+            type="button"
+            [attr.data-testid]="'document-wbs-' + document.id"
+            [disabled]="!canEdit()"
+            disabledInteractive
+            [matTooltip]="!canEdit() ? t('common.roleMayNotChange') : ''"
+            (click)="housingEntitlement(document)"
+          >
+            <mat-icon>badge</mat-icon>{{ t('documents.wbs.title') }}
+          </button>
+        }
+        @if (maySend()) {
+          <button
+            mat-menu-item
+            type="button"
+            [attr.data-testid]="'document-send-' + document.id"
+            (click)="sendByEmail(document)"
+          >
+            <mat-icon>forward_to_inbox</mat-icon>{{ t('mail.send.action') }}
+          </button>
+        }
+        @if (canEdit()) {
+          <button
+            mat-menu-item
+            type="button"
+            [attr.data-testid]="'document-edit-' + document.id"
+            (click)="edit(document)"
+          >
+            <mat-icon>edit</mat-icon>{{ t('common.edit') }}
+          </button>
+          <button
+            mat-menu-item
+            type="button"
+            [attr.data-testid]="'document-delete-' + document.id"
+            [disabled]="busy() || document.retained"
+            disabledInteractive
+            [matTooltip]="document.retained ? t('documents.retainedNoDelete') : ''"
+            (click)="delete(document)"
+          >
+            <mat-icon>delete</mat-icon
+            >{{ document.retained ? t('documents.retainedNoDelete') : t('common.delete') }}
+          </button>
+        }
+        @if (canEdit() && !document.ticketId) {
+          <button
+            mat-menu-item
+            type="button"
+            [attr.data-testid]="'document-create-ticket-' + document.id"
+            (click)="actions.createTicket(document)"
+          >
+            <mat-icon>build</mat-icon>{{ t('documents.actions.createTicket') }}
+          </button>
+        }
+        @if (canEdit() && document.category !== 'PICTURE') {
+          <button
+            mat-menu-item
+            type="button"
+            [attr.data-testid]="'document-record-termination-' + document.id"
+            (click)="recordTermination(document)"
+          >
+            <mat-icon>event_busy</mat-icon>{{ t('documents.actions.recordTermination') }}
+          </button>
+        }
+        @if (currentUser.canEditAccounting() && document.category !== 'PICTURE') {
+          @if (document.bill; as bill) {
+            <a
+              mat-menu-item
+              routerLink="/accounting/bills"
+              [queryParams]="{ bill: bill.id }"
+              [attr.data-testid]="'document-bill-' + document.id"
+            >
+              <mat-icon>receipt_long</mat-icon
+              >{{
+                bill.invoiceNumber
+                  ? t('documents.actions.belongsToBill', {
+                      number: bill.invoiceNumber,
+                      date: formatDate(bill.invoiceDate, lang),
+                    })
+                  : t('documents.actions.belongsToBillUndated', {
+                      date: formatDate(bill.invoiceDate, lang),
+                    })
+              }}
+            </a>
+          } @else {
+            <button
+              mat-menu-item
+              type="button"
+              [attr.data-testid]="'document-record-bill-' + document.id"
+              (click)="recordBill(document)"
+            >
+              <mat-icon>receipt_long</mat-icon>{{ t('documents.actions.recordBill') }}
+            </button>
+          }
+        }
+        @if (canSendToPaperless(document)) {
+          <button
+            mat-menu-item
+            type="button"
+            [attr.data-testid]="'document-to-paperless-' + document.id"
+            (click)="actions.sendToPaperless([document.id])"
+          >
+            <mat-icon>send</mat-icon>{{ t('paperless.export.sendOne') }}
+          </button>
+        }
+      </ng-template>
+    </mat-menu>
+  </section>
+</ng-container>

@@ -1,0 +1,7 @@
+# TLS mode "caddy" (requirement 081, Q9): Caddy answers on 80 and 443 and gets the certificate from Let's Encrypt.
+services:
+  caddy:
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"

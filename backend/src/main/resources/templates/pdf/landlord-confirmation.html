@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Wohnungsgeberbestätigung</title>
+  <style>
+    body { font-size: 10pt; line-height: 1.4; }
+    h1 { font-size: 14pt; margin: 0 0 1mm; }
+    .subtitle { margin: 0 0 6mm; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+    td { padding: 1.5mm 2mm 1.5mm 0; vertical-align: top; border-bottom: 0.5pt solid #bbb; }
+    td.label { width: 55mm; font-weight: bold; }
+    .hint { font-size: 8.5pt; margin-top: 6mm; }
+    .signature { margin-top: 14mm; width: 80mm; border-top: 0.5pt solid #000; padding-top: 1mm; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${title}">Wohnungsgeberbestätigung</h1>
+  <p class="subtitle" th:text="${text.subtitle}">nach § 19 Bundesmeldegesetz (BMG)</p>
+  <table>
+    <tr>
+      <td class="label" th:text="${text.landlord}">Name und Anschrift des Wohnungsgebers</td>
+      <td>
+        <th:block th:each="l : ${landlords}"><span th:text="${l.name}">Olivia Ahorn</span>, <span th:text="${l.address}">Ahornweg 5, 10115 Berlin</span><br /></th:block>
+        <span th:text="${representative}">vertreten durch Demo Hausverwaltung A</span>
+      </td>
+    </tr>
+    <tr>
+      <td class="label" th:text="${text.event}">Art des meldepflichtigen Vorgangs</td>
+      <td><span th:text="${event}">Einzug</span> <span th:text="${text.on}">am</span> <span th:text="${date}">01.03.2027</span></td>
+    </tr>
+    <tr>
+      <td class="label" th:text="${text.address}">Anschrift der Wohnung</td>
+      <td><span th:text="${address}">Lindenstraße 12, 10969 Berlin</span><br /><span th:text="${dwelling}">WE 01, 1. OG links</span></td>
+    </tr>
+    <tr>
+      <td class="label" th:text="${text.persons}">Namen der meldepflichtigen Personen</td>
+      <td><th:block th:each="p : ${persons}"><span th:text="${p}">Jonas Schulz</span><br /></th:block></td>
+    </tr>
+    <tr th:if="${owners}">
+      <td class="label" th:text="${text.owner}">Eigentümer der Wohnung (falls nicht Wohnungsgeber)</td>
+      <td><th:block th:each="o : ${owners}"><span th:text="${o.name}">Olivia Ahorn</span>, <span th:text="${o.address}">Ahornweg 5, 10115 Berlin</span><br /></th:block></td>
+    </tr>
+  </table>
+  <p th:text="${text.confirm}">Ich bestätige, dass die genannten Personen in die Wohnung tatsächlich eingezogen sind.</p>
+  <p class="hint" th:text="${text.prohibition}">Es ist verboten, eine Wohnanschrift für eine Anmeldung einem Dritten anzubieten oder zur Verfügung zu stellen, obwohl ein tatsächlicher Bezug der Wohnung durch einen Dritten weder stattfindet noch beabsichtigt ist (§ 19 Abs. 6 BMG).</p>
+  <p><span th:text="${place}">Berlin</span>, <span th:text="${today}">02.03.2027</span></p>
+  <div class="signature" th:text="${text.signature}">Unterschrift des Wohnungsgebers oder der beauftragten Person</div>
+</body>
+</html>

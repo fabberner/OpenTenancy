@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0126-note-message-id" author="opentenancy">
+        <comment>
+            Emails taken into the correspondence (requirement 159): the Message-ID of the stored email, so that an
+            email taken over twice is recognised.
+        </comment>
+        <addColumn tableName="contact_note">
+            <column name="message_id" type="varchar(998)" remarks="Emails: the Message-ID header of the stored .eml"/>
+        </addColumn>
+        <createIndex tableName="contact_note" indexName="contact_note_message_id_idx">
+            <column name="tenant_id"/>
+            <column name="message_id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

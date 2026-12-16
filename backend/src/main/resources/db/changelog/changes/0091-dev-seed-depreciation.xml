@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0091-dev-seed-depreciation" author="opentenancy" context="dev">
+        <comment>
+            Tax overview (requirement 071): depreciation data for the first building of Lindenhof of organization A,
+            bought in 2019 for 450,000.00 with a land share of 90,000.00, completed in 1972 (2 %: 7,200.00 a year).
+            Local development only (Liquibase context "dev").
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO building_depreciation (tenant_id, building_id, acquisition_date, acquisition_cost, land_share_amount,
+                                   completion_year)
+SELECT b.tenant_id, b.id, DATE '2019-06-01', 450000.00, 90000.00, 1972
+FROM building b JOIN property p ON p.id = b.property_id AND p.name = 'Wohnanlage Lindenhof'
+JOIN organization o ON o.id = p.tenant_id AND o.name = 'Demo Property Management A'
+ORDER BY b.id LIMIT 1;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM building_depreciation d USING building b, property p
+WHERE b.id = d.building_id AND p.id = b.property_id AND p.name = 'Wohnanlage Lindenhof';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

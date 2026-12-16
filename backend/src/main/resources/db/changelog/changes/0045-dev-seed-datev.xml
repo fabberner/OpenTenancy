@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0045-dev-seed-datev" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 024 (local development only): one DATEV client for organization A with EXAMPLE
+            accounts. They only show how the mapping works; the real accounts are set with the tax advisor (decision
+            82).
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO datev_client (tenant_id, name, consultant_number, client_number, chart_of_accounts, account_length,
+                          fiscal_year_start_month, debtor_range_start, creditor_range_start)
+SELECT o.id, 'Beispielmandant (Beispielkonten)', 1001, 1, 'SKR04', 4, 1, 10000, 70000
+FROM organization o WHERE o.name = 'Demo Property Management A';
+INSERT INTO datev_account_mapping (tenant_id, client_id, kind, mapping_key, account_number)
+SELECT c.tenant_id, c.id, m.kind, m.mapping_key, m.account_number
+FROM (VALUES ('RENT_COMPONENT', 'BASE_RENT', 4105), ('RENT_COMPONENT', 'UTILITY_PREPAYMENT', 4106),
+             ('RENT_COMPONENT', 'HEATING_PREPAYMENT', 4106), ('RENT_COMPONENT', 'UTILITY_FLAT_RATE', 4107),
+             ('RENT_COMPONENT', 'PARKING', 4108), ('RENT_COMPONENT', 'FURNITURE_SURCHARGE', 4109),
+             ('RENT_COMPONENT', 'SUBLETTING_SURCHARGE', 4109), ('RENT_COMPONENT', 'OTHER', 4109),
+             ('CHARGE_TYPE', 'STATEMENT_BALANCE', 4106), ('CHARGE_TYPE', 'DUNNING_FEE', 4839),
+             ('CHARGE_TYPE', 'OTHER', 4839), ('CASH', '', 1600), ('CLEARING_UNASSIGNED', '', 1360),
+             ('CLEARING_OWNER_PAYOUT', '', 3500), ('CLEARING_OTHER', '', 1360), ('DEPOSIT_LIABILITY', '', 3560))
+         AS m (kind, mapping_key, account_number)
+CROSS JOIN datev_client c WHERE c.name = 'Beispielmandant (Beispielkonten)';
+INSERT INTO datev_account_mapping (tenant_id, client_id, kind, mapping_key, account_number)
+SELECT c.tenant_id, c.id, 'BANK_ACCOUNT', a.id::text, 1800
+FROM datev_client c JOIN managed_bank_account a ON a.tenant_id = c.tenant_id
+WHERE c.name = 'Beispielmandant (Beispielkonten)';
+INSERT INTO datev_account_mapping (tenant_id, client_id, kind, mapping_key, account_number)
+SELECT c.tenant_id, c.id, 'COST_TYPE', t.id::text, 6350
+FROM datev_client c JOIN cost_type t ON t.tenant_id = c.tenant_id
+WHERE c.name = 'Beispielmandant (Beispielkonten)';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM datev_client WHERE name = 'Beispielmandant (Beispielkonten)';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Einladung</title>
+  <style>
+    @page { size: A4; margin: 22mm 18mm 20mm 22mm; }
+    body { font-family: 'Liberation Sans'; font-size: 10pt; color: #000; line-height: 1.4; }
+    h1 { font-size: 13pt; font-weight: bold; margin: 0 0 3mm; }
+    h2 { font-size: 11pt; font-weight: bold; margin: 5mm 0 1mm; }
+    .muted { color: #555; }
+    .item { margin-bottom: 4mm; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${title}">Einladung zur Eigentümerversammlung</h1>
+  <p><strong th:text="${community}">WEG</strong>, <span th:text="${propertyAddress}">Adresse</span></p>
+  <p th:text="${intro}">Wir laden Sie ein …</p>
+  <p th:if="${online}" th:text="${online}">Online-Teilnahme</p>
+  <h2 th:text="${text.agenda}">Tagesordnung</h2>
+  <div class="item" th:each="item : ${items}">
+    <strong><span th:text="${item.position}">TOP 1</span>: <span th:text="${item.title}">Titel</span></strong>
+    <div th:if="${item.explanation}" th:text="${item.explanation}">Erläuterung</div>
+    <div th:if="${item.proposal}"><em th:text="${text.proposal}">Beschlussvorschlag</em>: <span th:text="${item.proposal}">…</span></div>
+    <div class="muted" th:text="${item.majority}">einfache Mehrheit</div>
+    <div class="muted" th:if="${item.attachment}" th:text="${item.attachment}">Anlage</div>
+  </div>
+  <p class="muted" th:text="${proxy}">Vollmacht</p>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+</body>
+</html>

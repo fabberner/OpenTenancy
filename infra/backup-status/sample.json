@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "updatedAt": "2026-12-16T09:00:00Z",
+  "target": "s3",
+  "retentionFull": 4,
+  "fullBackup": {"at": "2026-12-13T01:04:00Z", "sizeBytes": 52428800, "repositoryBytes": 8388608,
+                 "durationSeconds": 42, "result": "ok"},
+  "diffBackup": {"at": "2026-12-16T01:02:00Z", "sizeBytes": 1572864, "durationSeconds": 7, "result": "ok"},
+  "oldestRestorePoint": "2026-11-15T01:04:00Z",
+  "walArchive": {"lastArchivedAt": "2026-12-16T08:59:00Z", "lastFailedAt": null},
+  "repository": {"at": "2026-12-16T08:15:00Z", "result": "ok", "message": "Repository and WAL archiving work."},
+  "restoreTest": {"at": "2026-12-06T03:12:00Z", "result": "ok",
+                  "checks": [{"name": "restore", "result": "ok", "detail": "pgBackRest restored the latest backup."},
+                             {"name": "start", "result": "ok", "detail": "The restored database started."},
+                             {"name": "changelog", "result": "ok", "detail": "The changelog is complete."},
+                             {"name": "keycloak", "result": "ok", "detail": "The Keycloak database is present."},
+                             {"name": "rows-property", "result": "ok", "detail": "12 rows, live 12."},
+                             {"name": "documents", "result": "ok", "detail": "318 documents on the target."}],
+                  "message": "The latest backup was restored and checked."},
+  "documents": {"at": "2026-12-16T08:55:00Z", "result": "ok", "lastSuccessAt": "2026-12-16T08:55:00Z",
+                "files": 318, "durationSeconds": 3, "message": "Documents copied."},
+  "disk": {"totalBytes": 107374182400, "freeBytes": 66571993088, "dataBytes": 73400320}
+}

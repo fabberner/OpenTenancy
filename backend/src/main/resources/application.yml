@@ -1,0 +1,171 @@
+# Requirement 188, ADR-059: the client address comes from X-Forwarded-For of the reverse proxies (Tomcat RemoteIpValve;
+# private networks are trusted proxies, the rightmost untrusted address counts). Rate limits of the public pages and
+# the proofs of confirmations use it.
+server:
+  forward-headers-strategy: native
+
+spring:
+  application:
+    name: opentenancy
+  datasource:
+    # Defaults match infra/docker-compose.yml for local development; override via environment.
+    # The application connects with a role that is subject to row-level security (ADR-002).
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/opentenancy}
+    username: ${DB_APP_USERNAME:ot_app}
+    password: ${DB_APP_PASSWORD:ot_app_dev_only}
+    hikari:
+      data-source-properties:
+        # GDPR, defense in depth: PostgreSQL error details can contain row values (e.g. "Key (iban)=(...)
+        # already exists"). For tables with row-level security PostgreSQL omits them already; this
+        # keeps the remaining server details out of exception messages and logs as well.
+        logServerErrorDetail: false
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    # Migrations run with the schema owner ot_owner (no superuser, ADR-061), not with the application role.
+    user: ${DB_MIGRATION_USERNAME:ot_owner}
+    password: ${DB_MIGRATION_PASSWORD:ot_owner_dev_only}
+    # "dev" adds demo data; see application-dev.yml.
+    # MIGRATION_CONTEXTS; LIQUIBASE_CONTEXTS of older installations still works (Liquibase 4 warns about it).
+    contexts: ${MIGRATION_CONTEXTS:${LIQUIBASE_CONTEXTS:main}}
+    parameters:
+      # Address of the Paperless-ngx stand-in for the demo connection of organization A (context "dev",
+      # requirement 163); the Docker stack sets the address of its container.
+      paperlessDemoUrl: ${PAPERLESS_DEMO_URL:http://localhost:8010}
+  jooq:
+    sql-dialect: postgres
+  # One SMTP relay per installation (ADR-014); the defaults match Mailpit in infra/docker-compose.yml.
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.ssl.enable: ${SMTP_SSL:false}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 30000
+      mail.smtp.writetimeout: 30000
+  messages:
+    # Letter texts (requirement 009); properties files are UTF-8.
+    basename: messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+  servlet:
+    multipart:
+      # Documents up to 20 MB (requirement 005); the request also carries the metadata.
+      max-file-size: 20MB
+      max-request-size: 21MB
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8180/realms/opentenancy}
+          # Only tokens issued for this API (audience mapper on the Keycloak client).
+          audiences: ot-api
+
+# Logging for operation (requirement 128, ADR-045): readable text with the context of each line; LOG_FORMAT=json
+# switches to JSON in the Elastic Common Schema (LogFormatEnvironment), which carries the same context fields.
+logging:
+  pattern:
+    level: "%5p [%X{requestId:--} o=%X{organizationId:--} u=%X{userId:--} p=%X{portalAccountId:--} %X{operation:-}%X{job:-}]"
+  level:
+    root: INFO
+    org.springframework.security: WARN
+    org.jooq: WARN
+    org.jooq.tools.LoggerListener: WARN
+    org.opentenancy: INFO
+
+app:
+  # Requirement 188 (decision 548): servers entered by administrators (Paperless-ngx, mailboxes, metering companies)
+  # must not point into the installation's own network; on by default, off in the profiles dev and desktop, the local
+  # Docker stack and the integration tests, which use local servers. Hosts listed here are allowed anyway (comma
+  # separated). Needs the application on the class path (java -jar on the extracted jar, as in the image).
+  outbound:
+    check: ${APP_OUTBOUND_CHECK:true}
+    allowed-hosts: ${APP_OUTBOUND_ALLOWED_HOSTS:}
+  # Text recognition for scans and photos (requirement 168, ADR-051): address of the OCR container; empty means none,
+  # then only the text layer of PDFs is read (desktop app, OCR switched off).
+  ocr:
+    url: ${APP_OCR_URL:}
+  installation:
+    # development (default) or self-hosted (requirement 081, ADR-037).
+    mode: ${APP_INSTALLATION_MODE:development}
+  # The first organization and administrator of a self-hosted installation, from setup.sh (requirement 081).
+  setup:
+    organization-name: ${APP_SETUP_ORGANIZATION_NAME:}
+    admin-email: ${APP_SETUP_ADMIN_EMAIL:}
+    admin-language: ${APP_SETUP_ADMIN_LANGUAGE:de}
+    link-file: ${APP_SETUP_LINK_FILE:/run/ot-setup/first-admin-link}
+  # Status file of the backup service (requirement 083); set by the self-hosting package, empty in development.
+  backup:
+    status-file: ${APP_BACKUP_STATUS_FILE:}
+  # Folder of the automatic export (requirement 206); empty: none. "label" is what the settings show, e.g. the path on
+  # the server while "directory" is the path in the container.
+  export:
+    directory: ${APP_EXPORT_DIRECTORY:}
+    label: ${APP_EXPORT_LABEL:${APP_EXPORT_DIRECTORY:}}
+  # License and source of the software (requirement 101): "About" links to the source of the running version.
+  # Installations built from a fork set their own repository (AGPL-3.0 § 13).
+  license: ${APP_LICENSE:AGPL-3.0-only}
+  source-url: ${SOURCE_URL:https://github.com/fabberner/OpenTenancy}
+  # Address of the web application, used for links in emails (invitations, requirement 022).
+  public-url: ${APP_PUBLIC_URL:http://localhost:4200}
+  # Encrypts mailbox passwords and sign-ins (requirement 158); without it mailboxes cannot be connected.
+  secret-key: ${APP_SECRET_KEY:}
+  mail:
+    # Sender address of all emails; organizations set the sender name and reply-to address.
+    from: ${SMTP_FROM:noreply@localhost}
+    # Pause between two runs of the outbox job.
+    dispatch-delay: ${APP_MAIL_DISPATCH_DELAY:PT1M}
+    # Mailboxes signed in through Microsoft 365 and Google (requirement 161); the operator registers the apps.
+    oauth:
+      microsoft:
+        client-id: ${MAIL_OAUTH_MICROSOFT_CLIENT_ID:}
+        client-secret: ${MAIL_OAUTH_MICROSOFT_CLIENT_SECRET:}
+        tenant: ${MAIL_OAUTH_MICROSOFT_TENANT:common}
+      google:
+        client-id: ${MAIL_OAUTH_GOOGLE_CLIENT_ID:}
+        client-secret: ${MAIL_OAUTH_GOOGLE_CLIENT_SECRET:}
+  bulk:
+    # Pause between two runs of the bulk runner and the time it works on one run before the next job continues
+    # (requirement 026, ADR-018).
+    delay: ${APP_BULK_DELAY:PT10S}
+    budget: ${APP_BULK_BUDGET:PT2M}
+  templates:
+    # Longest time a template preview or the test render of a template check may take (requirement 217, L6).
+    preview-limit: ${APP_TEMPLATES_PREVIEW_LIMIT:PT10S}
+  documents:
+    # S3-compatible storage (ADR-004). Defaults match infra/docker-compose.yml (SeaweedFS) for local development.
+    storage:
+      endpoint: ${DOCUMENT_STORAGE_ENDPOINT:http://localhost:8333}
+      region: ${DOCUMENT_STORAGE_REGION:us-east-1}
+      bucket: ${DOCUMENT_STORAGE_BUCKET:ot-documents}
+      access-key: ${DOCUMENT_STORAGE_ACCESS_KEY:ot_dev}
+      secret-key: ${DOCUMENT_STORAGE_SECRET_KEY:ot_dev_only_secret}
+      path-style: ${DOCUMENT_STORAGE_PATH_STYLE:true}
+      create-bucket: ${DOCUMENT_STORAGE_CREATE_BUCKET:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    # An unreachable SMTP server must not make the application unhealthy: emails wait in the outbox (ADR-014).
+    mail:
+      enabled: false
+
+springdoc:
+  # Explicit JSON instead of */* in the OpenAPI specification, for the generated frontend client.
+  default-produces-media-type: application/json
+  # The API documentation only in the profile dev and in the test that writes openapi.yaml (finding 5.7 of the
+  # open-source audit); an installation, the desktop app and a plain jar do not serve it.
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:false}

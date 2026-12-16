@@ -1,0 +1,522 @@
+<ng-container *transloco="let t; currentLang as lang">
+  @if (draft(); as p) {
+    <a
+      matButton
+      [routerLink]="['/leases', p.leaseId]"
+      [queryParams]="{ tab: 'meters' }"
+      class="back"
+      data-testid="back-to-lease"
+    >
+      <mat-icon>arrow_back</mat-icon>
+      {{ t('handover.backToLease', { ref: p.leaseReference ?? '' }) }}
+    </a>
+  }
+
+  @if (protocol.isLoading() || busy()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (protocol.error()) {
+    <ot-notice tone="error" role="alert" data-testid="load-error">{{
+      t('handover.notFound')
+    }}</ot-notice>
+  } @else if (draft(); as p) {
+    <ot-page-header>
+      <div class="ot-title">
+        <h1 data-testid="handover-title">
+          {{ t('handover.kinds.' + p.kind) }} · {{ p.leaseReference }}
+        </h1>
+        <ot-help-link chapter="handover-protocols" anchor="fill-in" />
+      </div>
+      <ng-container ngProjectAs="[pageHeaderActions]">
+        <ot-status
+          [value]="p.status"
+          [hint]="t('handover.statusHints.' + p.status)"
+          data-testid="handover-status"
+        >
+          {{ t('handover.statuses.' + p.status) }}
+        </ot-status>
+        <div class="actions">
+          @if (p.status === 'COMPLETED') {
+            @if (p.documentId) {
+              <button
+                matButton
+                type="button"
+                data-testid="handover-pdf"
+                (click)="openDocument(p.documentId, 'Uebergabeprotokoll-' + p.id + '.pdf')"
+              >
+                <mat-icon>picture_as_pdf</mat-icon>
+                {{ t('handover.pdf') }}
+              </button>
+              @if (currentUser.canWriteLetters()) {
+                <button
+                  matButton
+                  type="button"
+                  data-testid="handover-email"
+                  [disabled]="busy()"
+                  (click)="email()"
+                >
+                  <mat-icon>mail</mat-icon>
+                  {{ t('handover.email') }}
+                </button>
+              }
+            }
+            @if (p.kind === 'MOVE_OUT' && defects() > 0 && currentUser.canEditMasterData()) {
+              <button
+                matButton="filled"
+                type="button"
+                data-testid="handover-tickets"
+                [disabled]="busy()"
+                (click)="defectsToTickets()"
+              >
+                <mat-icon>build</mat-icon>
+                {{ t('handover.toTickets', { count: defects() }) }}
+              </button>
+            }
+          } @else if (!readOnly()) {
+            <button
+              matButton
+              type="button"
+              data-testid="handover-save"
+              [disabled]="busy() || !dirty()"
+              (click)="save()"
+            >
+              <mat-icon>save</mat-icon>
+              {{ t('common.save') }}
+            </button>
+          }
+          @if (p.status === 'DRAFT' && !p.propertyArchived && currentUser.canEditTasks()) {
+            <!-- Requirement 216: the handover is planned or offered to the tenants from here. -->
+            <button
+              matIconButton
+              type="button"
+              data-testid="page-more"
+              [matMenuTriggerFor]="more"
+              [attr.aria-label]="t('common.more')"
+              [matTooltip]="t('common.more')"
+            >
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #more="matMenu">
+              <button
+                mat-menu-item
+                type="button"
+                data-testid="handover-plan-appointment"
+                (click)="planAppointment(p)"
+              >
+                <mat-icon>event</mat-icon>
+                {{ t('appointments.plan') }}
+              </button>
+              <button
+                mat-menu-item
+                type="button"
+                data-testid="handover-offer-appointments"
+                (click)="offerAppointments(p)"
+              >
+                <mat-icon>event_available</mat-icon>
+                {{ t('appointments.offer') }}
+              </button>
+            </mat-menu>
+          }
+        </div>
+      </ng-container>
+    </ot-page-header>
+
+    <section class="card">
+      <div class="row">
+        <mat-form-field>
+          <mat-label>{{ t('handover.fields.date') }}</mat-label>
+          <input
+            [matDatepicker]="pickerHandoverDate"
+            matInput
+            [(ngModel)]="p.date"
+            (ngModelChange)="changed()"
+            [disabled]="readOnly()"
+            data-testid="handover-date"
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="pickerHandoverDate" />
+          <mat-datepicker #pickerHandoverDate />
+        </mat-form-field>
+      </div>
+      <h2>{{ t('handover.participants') }}</h2>
+      @for (participant of p.participants; track $index; let i = $index) {
+        <div class="row participant">
+          <mat-form-field>
+            <mat-label>{{ t('handover.roles.' + participant.role) }}</mat-label>
+            <input
+              matInput
+              [(ngModel)]="participant.name"
+              (ngModelChange)="changed()"
+              [disabled]="readOnly() || participant.role === 'TENANT'"
+              [attr.data-testid]="'participant-' + i"
+            />
+          </mat-form-field>
+          @if (!readOnly() && participant.role === 'WITNESS') {
+            <button
+              matIconButton
+              type="button"
+              [attr.aria-label]="t('common.delete')"
+              [matTooltip]="t('common.delete')"
+              (click)="removeParticipant(i)"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          }
+        </div>
+      }
+      @if (!readOnly()) {
+        <button matButton type="button" data-testid="add-witness" (click)="addWitness()">
+          <mat-icon>person_add</mat-icon>
+          {{ t('handover.addWitness') }}
+        </button>
+      }
+    </section>
+
+    <section class="card">
+      <ot-section-header>
+        <h2>{{ t('handover.rooms') }}</h2>
+        @if (!readOnly()) {
+          <button matButton type="button" data-testid="add-room" (click)="addRoom()">
+            <mat-icon>add</mat-icon>
+            {{ t('handover.addRoom') }}
+          </button>
+        }
+      </ot-section-header>
+      <mat-accordion multi>
+        @for (room of p.rooms; track $index; let r = $index) {
+          <mat-expansion-panel [attr.data-testid]="'room-' + r">
+            <mat-expansion-panel-header>
+              <mat-panel-title>{{ room.name }}</mat-panel-title>
+              <mat-panel-description>
+                {{ t('handover.roomSummary', { defects: defectCount(room) }) }}
+              </mat-panel-description>
+            </mat-expansion-panel-header>
+            @if (!readOnly()) {
+              <div class="row">
+                <mat-form-field>
+                  <mat-label>{{ t('handover.roomName') }}</mat-label>
+                  <input matInput [(ngModel)]="room.name" (ngModelChange)="changed()" />
+                </mat-form-field>
+                <button matButton type="button" (click)="removeRoom(r)">
+                  <mat-icon>delete</mat-icon>
+                  {{ t('handover.removeRoom') }}
+                </button>
+              </div>
+            }
+            @for (item of room.items; track $index; let i = $index) {
+              <div class="item" [attr.data-testid]="'item-' + r + '-' + i">
+                <div class="item-name">{{ item.name }}</div>
+                <mat-button-toggle-group
+                  [(ngModel)]="item.condition"
+                  (ngModelChange)="changed()"
+                  [disabled]="readOnly()"
+                  [attr.aria-label]="item.name"
+                >
+                  @for (c of conditions; track c) {
+                    <mat-button-toggle
+                      [value]="c"
+                      [attr.data-testid]="'condition-' + r + '-' + i + '-' + c"
+                    >
+                      {{ t('handover.conditions.' + c) }}
+                    </mat-button-toggle>
+                  }
+                </mat-button-toggle-group>
+                @if (item.condition === 'DEFECT' || item.note) {
+                  <mat-form-field class="note">
+                    <mat-label>{{ t('handover.fields.note') }}</mat-label>
+                    <input
+                      matInput
+                      [(ngModel)]="item.note"
+                      (ngModelChange)="changed()"
+                      [disabled]="readOnly()"
+                      [attr.data-testid]="'note-' + r + '-' + i"
+                    />
+                  </mat-form-field>
+                }
+                <div class="photos">
+                  @for (photo of item.photoIds; track photo; let n = $index) {
+                    <button
+                      matButton
+                      type="button"
+                      (click)="openDocument(photo, 'Foto-' + photo + '.jpg')"
+                    >
+                      <mat-icon>image</mat-icon>
+                      {{ n + 1 }}
+                    </button>
+                  }
+                  @if (!readOnly()) {
+                    <input
+                      #photoInput
+                      hidden
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      [attr.data-testid]="'photo-input-' + r + '-' + i"
+                      (change)="addPhoto(r, i, photoInput)"
+                    />
+                    <button
+                      matIconButton
+                      type="button"
+                      [attr.aria-label]="t('handover.addPhoto')"
+                      [matTooltip]="t('handover.addPhoto')"
+                      (click)="photoInput.click()"
+                    >
+                      <mat-icon>add_a_photo</mat-icon>
+                    </button>
+                  }
+                </div>
+                @if (item.ticketId) {
+                  <a [routerLink]="['/tickets', item.ticketId]" class="hint">
+                    {{ t('handover.ticketLink') }}
+                  </a>
+                }
+              </div>
+            }
+          </mat-expansion-panel>
+        }
+      </mat-accordion>
+    </section>
+
+    <section class="card" data-testid="handover-meters">
+      <h2>{{ t('handover.meters') }}</h2>
+      @for (meter of p.meters; track meter.meterId) {
+        <div class="row meter">
+          <div class="meter-name">
+            <strong>{{ meter.officialId }}</strong>
+            <div class="hint">
+              {{ meter.place }}
+              @if (meter.lastReadingValue !== undefined && meter.lastReadingValue !== null) {
+                ·
+                {{
+                  t('handover.lastReading', {
+                    value: meter.lastReadingValue,
+                    date: formatDate(meter.lastReadingDate, lang),
+                  })
+                }}
+              }
+            </div>
+          </div>
+          <mat-form-field>
+            <mat-label>{{ t('handover.fields.value') }}</mat-label>
+            <input
+              matInput
+              type="number"
+              step="0.001"
+              min="0"
+              inputmode="decimal"
+              [(ngModel)]="meter.value"
+              (ngModelChange)="changed()"
+              [disabled]="readOnly()"
+              [attr.data-testid]="'meter-value-' + meter.meterId"
+            />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('handover.fields.notReadable') }}</mat-label>
+            <input
+              matInput
+              [(ngModel)]="meter.notReadableNote"
+              (ngModelChange)="changed()"
+              [disabled]="readOnly()"
+            />
+          </mat-form-field>
+        </div>
+      } @empty {
+        <ot-empty-state [text]="t('handover.noMeters')" />
+      }
+    </section>
+
+    <section class="card">
+      <ot-section-header>
+        <h2>{{ t('handover.keys') }}</h2>
+        @if (!readOnly()) {
+          <button matButton type="button" data-testid="add-key" (click)="addKey()">
+            <mat-icon>key</mat-icon>
+            {{ t('handover.addKey') }}
+          </button>
+        }
+      </ot-section-header>
+      @for (key of p.keys; track $index; let k = $index) {
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('handover.fields.keyType') }}</mat-label>
+            <mat-select
+              [(ngModel)]="key.type"
+              (ngModelChange)="changed()"
+              [disabled]="readOnly()"
+              [attr.data-testid]="'key-type-' + k"
+            >
+              @for (type of keyTypes; track type) {
+                <mat-option [value]="type">{{ t('handover.keyTypes.' + type) }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('handover.fields.count') }}</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0"
+              max="99"
+              [(ngModel)]="key.count"
+              (ngModelChange)="changed()"
+              [disabled]="readOnly()"
+              [attr.data-testid]="'key-count-' + k"
+            />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('handover.fields.note') }}</mat-label>
+            <input
+              matInput
+              [(ngModel)]="key.note"
+              (ngModelChange)="changed()"
+              [disabled]="readOnly()"
+            />
+          </mat-form-field>
+          @if (!readOnly()) {
+            <button
+              matIconButton
+              type="button"
+              [attr.aria-label]="t('common.delete')"
+              [matTooltip]="t('common.delete')"
+              (click)="removeKey(k)"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          }
+        </div>
+      } @empty {
+        <ot-empty-state [text]="t('handover.noKeys')" />
+      }
+      <ot-handover-register-keys [protocolId]="p.id" [readOnly]="readOnly()" />
+    </section>
+
+    <section class="card">
+      @if (p.kind === 'MOVE_OUT') {
+        <h2>{{ t('handover.forwarding') }}</h2>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('address.street') }}</mat-label>
+            <input
+              matInput
+              [(ngModel)]="p.forwardingAddress.street"
+              (ngModelChange)="changed()"
+              [disabled]="readOnly()"
+              data-testid="forwarding-street"
+            />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('address.houseNumber') }}</mat-label>
+            <input
+              matInput
+              [(ngModel)]="p.forwardingAddress.houseNumber"
+              (ngModelChange)="changed()"
+              [disabled]="readOnly()"
+              data-testid="forwarding-house-number"
+            />
+            @if (forwardingErrors().houseNumber; as key) {
+              <mat-hint class="field-error" data-testid="forwarding-house-number-error">{{
+                t(key)
+              }}</mat-hint>
+            }
+          </mat-form-field>
+        </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('address.zipCode') }}</mat-label>
+            <input
+              matInput
+              [(ngModel)]="p.forwardingAddress.zipCode"
+              (ngModelChange)="changed()"
+              [disabled]="readOnly()"
+              data-testid="forwarding-zip"
+            />
+            @if (forwardingErrors().zipCode; as key) {
+              <mat-hint class="field-error" data-testid="forwarding-zip-error">{{
+                t(key)
+              }}</mat-hint>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('address.city') }}</mat-label>
+            <input
+              matInput
+              [(ngModel)]="p.forwardingAddress.city"
+              (ngModelChange)="changed()"
+              [disabled]="readOnly()"
+              data-testid="forwarding-city"
+            />
+          </mat-form-field>
+        </div>
+      }
+      <mat-form-field class="full">
+        <mat-label>{{ t('handover.fields.remarks') }}</mat-label>
+        <textarea
+          matInput
+          rows="3"
+          [(ngModel)]="p.remarks"
+          (ngModelChange)="changed()"
+          [disabled]="readOnly()"
+          data-testid="handover-remarks"
+        ></textarea>
+      </mat-form-field>
+    </section>
+
+    <section class="card" data-testid="handover-signatures">
+      <h2>{{ t('handover.signatures') }}</h2>
+      @if (p.status === 'COMPLETED') {
+        <p class="hint">
+          {{ p.signedOnPaper ? t('handover.signedOnPaper') : t('handover.signedInPdf') }}
+        </p>
+      } @else {
+        <div class="signatures">
+          @for (participant of p.participants; track $index; let i = $index) {
+            <div class="signature" [attr.data-testid]="'signature-' + i">
+              <div>{{ participant.name }} ({{ t('handover.roles.' + participant.role) }})</div>
+              <ot-signature-pad
+                [value]="participant.signature"
+                [disabled]="readOnly()"
+                (signed)="sign(i, $event)"
+              />
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    @if (p.status === 'DRAFT' && !readOnly()) {
+      <section class="card" data-testid="handover-problems">
+        @if (problems().length) {
+          <h2>{{ t('handover.problems.title') }}</h2>
+          <ul>
+            @for (problem of problems(); track $index) {
+              @let text = problemText(problem);
+              <li>{{ t(text.key, text.params) }}</li>
+            }
+          </ul>
+        }
+        <div class="actions">
+          <button
+            matButton
+            type="button"
+            data-testid="handover-complete-paper"
+            [disabled]="busy()"
+            (click)="complete(true)"
+          >
+            <mat-icon>print</mat-icon>
+            {{ t('handover.completeOnPaper') }}
+          </button>
+          <button
+            matButton="filled"
+            type="button"
+            data-testid="handover-complete"
+            [disabled]="busy()"
+            (click)="complete(false)"
+          >
+            <mat-icon>task_alt</mat-icon>
+            {{ t('handover.completeSigned') }}
+          </button>
+        </div>
+      </section>
+    }
+  }
+</ng-container>

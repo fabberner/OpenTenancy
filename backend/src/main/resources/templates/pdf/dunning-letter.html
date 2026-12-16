@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Mahnung</title>
+  <style>
+    @page { size: A4; margin: 25mm 20mm 25mm 25mm; }
+    body { font-family: 'Liberation Sans'; font-size: 10.5pt; color: #000; line-height: 1.4; }
+    h1 { font-size: 13pt; font-weight: bold; margin: 0 0 6mm; }
+    table { width: 100%; border-collapse: collapse; margin: 4mm 0; }
+    th, td { padding: 1.5mm 2mm; text-align: left; border-bottom: 0.5pt solid #999; }
+    th { font-weight: bold; }
+    .amount { text-align: right; white-space: nowrap; }
+    .sum td { border-bottom: none; }
+    .total td { font-weight: bold; border-top: 1pt solid #000; }
+    .account { margin: 6mm 0; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${title}">Zahlungserinnerung</h1>
+  <p th:text="${text.salutation}">Sehr geehrte Damen und Herren,</p>
+  <p th:text="${text.intro}">nach unseren Unterlagen sind folgende Beträge offen:</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th th:text="${text.table_item}">Position</th>
+        <th th:text="${text.table_period}">Zeitraum</th>
+        <th th:text="${text.table_due}">Fällig</th>
+        <th class="amount" th:text="${text.table_amount}">Offen</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="row : ${rows}">
+        <td th:text="${row.item}">Nettokaltmiete</td>
+        <td th:text="${row.period}">01.01.2027 – 31.01.2027</td>
+        <td th:text="${row.due}">06.01.2027</td>
+        <td class="amount" th:text="${row.amount}">750,00 €</td>
+      </tr>
+      <tr class="sum" th:if="${fee}">
+        <td colspan="3" th:text="${text.subtotal}">Zwischensumme</td>
+        <td class="amount" th:text="${subtotal}">750,00 €</td>
+      </tr>
+      <tr class="sum" th:if="${fee}">
+        <td colspan="3" th:text="${text.fee}">Mahngebühr</td>
+        <td class="amount" th:text="${fee}">2,50 €</td>
+      </tr>
+      <tr class="total">
+        <td colspan="3" th:text="${text.total}">Gesamt</td>
+        <td class="amount" th:text="${total}">752,50 €</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p><span th:text="${text.request}">Bitte überweisen Sie den Betrag bis zum</span> <strong th:text="${deadline}">15.01.2027</strong>.</p>
+  <p class="account" th:if="${account}">
+    <span th:text="${text.account}">Bankverbindung</span>: <span th:text="${account.name}">Mietkonto</span>,
+    IBAN <span th:text="${account.iban}">DE00 0000</span><span th:if="${reference}">,
+    <span th:text="${text.reference}">Verwendungszweck</span> <span th:text="${reference}">M-000001</span></span>
+  </p>
+  <p th:text="${text.closing}">Sollten Sie die Zahlung inzwischen geleistet haben, betrachten Sie dieses Schreiben als gegenstandslos.</p>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+</body>
+</html>

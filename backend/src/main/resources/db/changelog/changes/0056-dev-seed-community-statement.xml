@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0056-dev-seed-community-statement" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 030 (local development only): the house money account of "WEG Ahornweg 5" with
+            opening balance, the bills of the current year as in the reference example of phase-6.md (insurance 2,400,
+            caretaker 4,000, electricity 1,400, roof repair 5,000 from the reserve) paid from it, and the house money
+            payments of the owners up to the current month (W4 one month behind); they are allocated when the house
+            money is charged at start.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO managed_bank_account (tenant_id, name, iban, bic)
+SELECT o.id, 'Hausgeldkonto WEG Ahornweg 5', 'DE66120300000005432109', 'BYLADEM1001'
+FROM organization o WHERE o.name = 'Demo Property Management A';
+INSERT INTO managed_bank_account_property (tenant_id, bank_account_id, property_id)
+SELECT a.tenant_id, a.id, p.id FROM managed_bank_account a JOIN property p ON p.tenant_id = a.tenant_id
+WHERE a.iban = 'DE66120300000005432109' AND p.name = 'Ahornweg 5';
+INSERT INTO community_bank_account (tenant_id, community_id, bank_account_id, opening_balance, opening_date)
+SELECT c.tenant_id, c.id, a.id, 20000.00, make_date(extract(year FROM CURRENT_DATE)::int, 1, 1)
+FROM community c JOIN managed_bank_account a ON a.tenant_id = c.tenant_id
+WHERE c.name = 'WEG Ahornweg 5' AND a.iban = 'DE66120300000005432109';
+INSERT INTO cost_type (tenant_id, code, name, apportionable_by_default, default_allocation_key, sort_order)
+SELECT o.id, 'WEG_MAINTENANCE', 'Instandhaltung und Instandsetzung', false, 'CO_OWNERSHIP_SHARE', 300
+FROM organization o WHERE o.name = 'Demo Property Management A';
+-- Payments of the bills from the house money account.
+INSERT INTO payment (tenant_id, bank_account_id, booking_date, value_date, amount, direction, counterparty_name,
+                     purpose, bank_reference, source, status)
+SELECT a.tenant_id, a.id, make_date(extract(year FROM CURRENT_DATE)::int, b.month, b.day),
+       make_date(extract(year FROM CURRENT_DATE)::int, b.month, b.day), b.amount, 'OUT', b.vendor, b.purpose,
+       b.reference, 'BANK_IMPORT', 'ALLOCATED'
+FROM managed_bank_account a
+CROSS JOIN (VALUES (2, 14, 2400.00, 'Versicherungs-AG Nord', 'Gebäudeversicherung', 'WEG-AHORN-OUT-1'),
+                   (3, 31, 4000.00, 'Hausmeisterdienst Weber', 'Hauswart Jahrespauschale', 'WEG-AHORN-OUT-2'),
+                   (4, 30, 1400.00, 'Stadtwerke Musterstadt', 'Allgemeinstrom', 'WEG-AHORN-OUT-3'),
+                   (5, 20, 5000.00, 'Dachdecker Schmidt GmbH', 'Dachreparatur', 'WEG-AHORN-OUT-4'))
+     AS b (month, day, amount, vendor, purpose, reference)
+WHERE a.iban = 'DE66120300000005432109';
+INSERT INTO bill (tenant_id, property_id, cost_type_id, invoice_number, invoice_date, gross_amount,
+                  apportionable_amount, labor_cost, payment_id, paid_date, reserve_id, description)
+SELECT p.tenant_id, p.id, t.id, b.invoice, pay.booking_date - 10, b.amount, b.apportionable, b.labor, pay.id,
+       pay.booking_date, CASE WHEN b.from_reserve THEN r.id END, b.description
+FROM property p
+JOIN community c ON c.property_id = p.id
+JOIN reserve r ON r.community_id = c.id AND r.name = 'Erhaltungsrücklage'
+CROSS JOIN (VALUES ('WEG-AHORN-OUT-1', 'BETRKV_13_INSURANCE', 'VN-77120', 2400.00, 2400.00, NULL::numeric, false,
+                    'Gebäude- und Haftpflichtversicherung'),
+                   ('WEG-AHORN-OUT-2', 'BETRKV_14_CARETAKER', 'HW-2026-04', 4000.00, 4000.00, 4000.00, false,
+                    'Hauswart Jahrespauschale'),
+                   ('WEG-AHORN-OUT-3', 'BETRKV_11_LIGHTING', 'SW-5512', 1400.00, 1400.00, NULL::numeric, false,
+                    'Allgemeinstrom'),
+                   ('WEG-AHORN-OUT-4', 'WEG_MAINTENANCE', 'DS-318', 5000.00, 0.00, NULL::numeric, true,
+                    'Dachreparatur nach Beschluss der Eigentümerversammlung'))
+     AS b (reference, cost_type, invoice, amount, apportionable, labor, from_reserve, description)
+JOIN payment pay ON pay.bank_reference = b.reference
+JOIN cost_type t ON t.tenant_id = p.tenant_id AND t.code = b.cost_type
+WHERE p.name = 'Ahornweg 5';
+-- House money of the owners, one payment per month up to the current one (W4 one month behind).
+INSERT INTO payment (tenant_id, bank_account_id, booking_date, value_date, amount, direction, counterparty_name,
+                     purpose, bank_reference, source, status, unit_account_id)
+SELECT ua.tenant_id, a.id, d.day, d.day, bua.monthly, 'IN', 'Eigentümer ' || u.name, 'Hausgeld ' || ua.reference,
+       'WEG-AHORN-IN-' || ua.reference || '-' || m.month, 'BANK_IMPORT', 'PARTIALLY_ALLOCATED', ua.id
+FROM unit_account ua
+JOIN community c ON c.id = ua.community_id
+JOIN budget bu ON bu.community_id = c.id AND bu.status = 'ACTIVE'
+JOIN budget_unit_amount bua ON bua.budget_id = bu.id AND bua.unit_id = ua.unit_id
+JOIN unit u ON u.id = ua.unit_id
+JOIN managed_bank_account a ON a.tenant_id = ua.tenant_id AND a.iban = 'DE66120300000005432109'
+CROSS JOIN generate_series(1, extract(month FROM CURRENT_DATE)::int) AS m (month)
+CROSS JOIN LATERAL (SELECT least(make_date(extract(year FROM CURRENT_DATE)::int, m.month, 3), CURRENT_DATE) AS day)
+     AS d
+WHERE c.name = 'WEG Ahornweg 5'
+  AND (u.name <> 'W4' OR m.month < extract(month FROM CURRENT_DATE)::int);
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM payment WHERE bank_reference LIKE 'WEG-AHORN-IN-%';
+DELETE FROM bill WHERE payment_id IN (SELECT id FROM payment WHERE bank_reference LIKE 'WEG-AHORN-OUT-%');
+DELETE FROM payment WHERE bank_reference LIKE 'WEG-AHORN-OUT-%';
+DELETE FROM cost_type WHERE code = 'WEG_MAINTENANCE';
+DELETE FROM community_bank_account;
+DELETE FROM managed_bank_account_property WHERE bank_account_id IN (SELECT id FROM managed_bank_account WHERE iban = 'DE66120300000005432109');
+DELETE FROM managed_bank_account WHERE iban = 'DE66120300000005432109';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

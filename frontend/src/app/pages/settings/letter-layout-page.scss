@@ -1,0 +1,105 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+.back {
+  margin-bottom: var(--ot-space-2);
+}
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 26rem);
+  gap: var(--ot-space-5);
+  align-items: start;
+}
+@include bp.content-below(50rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ot-space-2);
+  padding: var(--ot-space-4) 0;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-4);
+  align-items: center;
+}
+.row mat-form-field {
+  flex: 1 1 16rem;
+}
+.position {
+  display: flex;
+  gap: var(--ot-space-2);
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0 var(--ot-space-3);
+}
+.color {
+  max-width: 16rem;
+}
+.swatch {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: var(--ot-space-2);
+  vertical-align: middle;
+  border-radius: var(--mat-sys-corner-extra-small);
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+h2 {
+  font: var(--mat-sys-title-medium);
+  margin: var(--ot-space-2) 0 0;
+}
+.part {
+  margin-bottom: var(--ot-space-4);
+  --ot-editor-min-height: 8rem;
+  --ot-editor-max-height: 24rem;
+}
+.part-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ot-space-2);
+}
+.errors {
+  color: var(--mat-sys-error);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ot-space-2);
+}
+.preview {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ot-space-3);
+}
+.preview-with {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-3);
+}
+.preview-with mat-form-field {
+  flex: 1 1 12rem;
+}
+.preview img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--mat-sys-outline-variant);
+  box-shadow: var(--mat-sys-level1);
+  background: #fff;
+}

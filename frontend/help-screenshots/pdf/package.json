@@ -1,0 +1,9 @@
+{
+  "name": "opentenancy-help-screenshots-pdf",
+  "private": true,
+  "description": "pdf.js for help screenshots of PDFs (requirement 224); kept apart from the frontend, whose jsdom would otherwise pick up the optional canvas of pdfjs-dist. Install with npm ci --omit=optional.",
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "pdfjs-dist": "6.5.438"
+  }
+}

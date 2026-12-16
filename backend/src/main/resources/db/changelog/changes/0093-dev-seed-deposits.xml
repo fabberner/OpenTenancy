@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0093-dev-seed-deposits" author="opentenancy" context="dev">
+        <comment>
+            Deposits (requirement 072) for organization A: the ended lease of Clara Winter (Lindenhof WE 03) gets a
+            cash deposit of 1,830.00 with yearly interest, ready to be settled; the ended lease of Paul Brandt
+            (WE 02) a final settlement that keeps 250.00 for the utility statement; the coming lease in Gartenstraße
+            a deposit in 3 instalments. Local development only (Liquibase context "dev"); all persons are fictitious.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO deposit (tenant_id, lease_id, type, amount, received_date, instalments)
+SELECT l.tenant_id, l.id, 'CASH', s.amount, s.received, 1
+FROM (VALUES ('Winter', 1830.00, DATE '2017-03-20'), ('Brandt', 1440.00, DATE '2015-05-20')) AS s (last_name, amount,
+                                                                                               received)
+JOIN contact c ON c.last_name = s.last_name AND c.first_name IN ('Clara', 'Paul')
+JOIN lease_party p ON p.contact_id = c.id AND p.role = 'TENANT'
+JOIN lease l ON l.id = p.lease_id
+JOIN organization o ON o.id = l.tenant_id AND o.name = 'Demo Property Management A'
+WHERE NOT EXISTS (SELECT 1 FROM deposit d WHERE d.lease_id = l.id);
+INSERT INTO deposit_interest (tenant_id, deposit_id, interest_date, amount)
+SELECT d.tenant_id, d.id, i.day, i.amount
+FROM deposit d
+JOIN lease_party p ON p.lease_id = d.lease_id AND p.role = 'TENANT'
+JOIN contact c ON c.id = p.contact_id AND c.first_name = 'Clara' AND c.last_name = 'Winter'
+CROSS JOIN (VALUES (DATE '2023-12-31', 1.83), (DATE '2024-12-31', 9.15), (DATE '2025-12-31', 12.20)) AS i (day, amount);
+INSERT INTO deposit_settlement (tenant_id, deposit_id, status, balance, offset_amount, retention_amount,
+                                retention_reason, payout_amount, finalized_at)
+SELECT d.tenant_id, d.id, 'FINAL', 1440.00, 0, 250.00, 'Nebenkostenabrechnung 2021 steht aus', 1190.00,
+       TIMESTAMPTZ '2021-08-20 10:00:00+02'
+FROM deposit d
+JOIN lease_party p ON p.lease_id = d.lease_id AND p.role = 'TENANT'
+JOIN contact c ON c.id = p.contact_id AND c.first_name = 'Paul' AND c.last_name = 'Brandt';
+INSERT INTO deposit (tenant_id, lease_id, type, amount, instalments)
+SELECT l.tenant_id, l.id, 'CASH', 3540.00, 3
+FROM lease l JOIN property p ON p.id = l.property_id AND p.name = 'Altbau Gartenstraße'
+JOIN organization o ON o.id = l.tenant_id AND o.name = 'Demo Property Management A'
+WHERE l.start_date = DATE '2027-01-01' AND NOT EXISTS (SELECT 1 FROM deposit d WHERE d.lease_id = l.id);
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM deposit d USING lease_party p, contact c
+WHERE p.lease_id = d.lease_id AND c.id = p.contact_id AND c.last_name IN ('Winter', 'Brandt');
+DELETE FROM deposit d USING lease l, property p
+WHERE l.id = d.lease_id AND p.id = l.property_id AND p.name = 'Altbau Gartenstraße'
+  AND l.start_date = DATE '2027-01-01';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

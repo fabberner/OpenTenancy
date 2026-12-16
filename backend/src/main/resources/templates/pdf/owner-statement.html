@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Eigentümerabrechnung</title>
+  <style>
+    @page { size: A4; margin: 25mm 20mm 25mm 25mm; }
+    body { font-family: 'Liberation Sans'; font-size: 10pt; color: #000; line-height: 1.4; }
+    h1 { font-size: 13pt; font-weight: bold; margin: 0 0 5mm; }
+    h2 { font-size: 11pt; font-weight: bold; margin: 6mm 0 2mm; }
+    table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9pt; }
+    th, td { padding: 1.2mm 1.5mm; text-align: left; border-bottom: 0.5pt solid #999; vertical-align: top; }
+    th { font-weight: bold; }
+    .amount { text-align: right; white-space: nowrap; }
+    .summary td { border-bottom: none; }
+    .total td { font-weight: bold; border-top: 1pt solid #000; }
+    .result { font-size: 11pt; font-weight: bold; }
+    .muted { color: #555; }
+    .report { page-break-before: always; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${title}">Eigentümerabrechnung</h1>
+  <p><span th:text="${propertyName}">Wohnanlage</span>, <span th:text="${propertyAddress}">Adresse</span><br />
+    <span th:text="${text.period}">Abrechnungszeitraum</span>: <span th:text="${period}">01.01.2027 – 31.03.2027</span></p>
+
+  <p th:text="${text.intro}">Wir rechnen die von uns für Sie vereinnahmten und verausgabten Beträge wie folgt ab.</p>
+
+  <table class="summary">
+    <tr><td th:text="${text.opening}">Saldovortrag</td><td class="amount" th:text="${summary.opening}">0,00 €</td></tr>
+    <tr><td th:text="${text.income}">Einnahmen</td><td class="amount" th:text="${summary.income}">0,00 €</td></tr>
+    <tr><td th:text="${text.expenses}">Ausgaben</td><td class="amount" th:text="${summary.expenses}">0,00 €</td></tr>
+    <tr><td th:text="${text.fee}">Verwaltergebühr</td><td class="amount" th:text="${summary.fee}">0,00 €</td></tr>
+    <tr><td th:text="${text.feeVat}">Umsatzsteuer</td><td class="amount" th:text="${summary.feeVat}">0,00 €</td></tr>
+    <tr th:if="${summary.corrections}"><td th:text="${text.corrections}">Korrekturen</td><td class="amount" th:text="${summary.corrections}">0,00 €</td></tr>
+    <tr><td th:text="${text.payouts}">Auszahlungen</td><td class="amount" th:text="${summary.payouts}">0,00 €</td></tr>
+    <tr class="total"><td th:text="${closingText}">Guthaben zu Ihren Gunsten</td><td class="amount result" th:text="${summary.closing}">0,00 €</td></tr>
+  </table>
+
+  <h2 th:if="${income}" th:text="${text.income}">Einnahmen</h2>
+  <table th:if="${income}">
+    <thead><tr><th th:text="${text.lease}">Mietvertrag</th><th th:text="${text.category}">Art</th>
+      <th class="amount" th:text="${text.total}">Gesamt</th><th th:text="${text.share}">Anteil</th>
+      <th class="amount" th:text="${text.yourShare}">Ihr Anteil</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${income}"><td th:text="${row.lease}">M-000001</td><td th:text="${row.category}">Nettokaltmiete</td>
+        <td class="amount" th:text="${row.total}">0,00 €</td><td th:text="${row.fraction}">1/2</td>
+        <td class="amount" th:text="${row.share}">0,00 €</td></tr>
+    </tbody>
+  </table>
+
+  <h2 th:if="${expenses}" th:text="${text.expenses}">Ausgaben</h2>
+  <table th:if="${expenses}">
+    <thead><tr><th th:text="${text.paidOn}">Bezahlt am</th><th th:text="${text.costType}">Kostenart</th>
+      <th th:text="${text.vendor}">Rechnungssteller</th><th class="amount" th:text="${text.total}">Gesamt</th>
+      <th th:text="${text.share}">Anteil</th><th class="amount" th:text="${text.yourShare}">Ihr Anteil</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${expenses}"><td th:text="${row.date}">01.01.2027</td><td th:text="${row.costType}">Versicherung</td>
+        <td th:text="${row.vendor}">Versicherung AG</td><td class="amount" th:text="${row.total}">0,00 €</td>
+        <td th:text="${row.fraction}">1/2</td><td class="amount" th:text="${row.share}">0,00 €</td></tr>
+    </tbody>
+  </table>
+
+  <h2 th:if="${fees}" th:text="${text.fee}">Verwaltergebühr</h2>
+  <table th:if="${fees}">
+    <thead><tr><th th:text="${text.unitType}">Einheiten</th><th class="amount" th:text="${text.unitMonths}">Einheiten × Monate</th>
+      <th class="amount" th:text="${text.total}">Gesamt</th><th th:text="${text.share}">Anteil</th>
+      <th class="amount" th:text="${text.yourShare}">Ihr Anteil</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${fees}"><td th:text="${row.label}">Wohnungen</td><td class="amount" th:text="${row.count}">6</td>
+        <td class="amount" th:text="${row.total}">0,00 €</td><td th:text="${row.fraction}">1/2</td>
+        <td class="amount" th:text="${row.share}">0,00 €</td></tr>
+    </tbody>
+  </table>
+
+  <h2 th:if="${corrections}" th:text="${text.corrections}">Korrekturen</h2>
+  <table th:if="${corrections}">
+    <thead><tr><th th:text="${text.date}">Datum</th><th th:text="${text.correctionOf}">Betrifft</th>
+      <th class="amount" th:text="${text.yourShare}">Ihr Anteil</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${corrections}"><td th:text="${row.date}">01.12.2026</td><td th:text="${row.label}">Zahlung</td>
+        <td class="amount" th:text="${row.share}">0,00 €</td></tr>
+    </tbody>
+  </table>
+
+  <h2 th:if="${payouts}" th:text="${text.payouts}">Auszahlungen</h2>
+  <table th:if="${payouts}">
+    <thead><tr><th th:text="${text.date}">Datum</th><th th:text="${text.payee}">Empfänger</th>
+      <th class="amount" th:text="${text.amount}">Betrag</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${payouts}"><td th:text="${row.date}">31.03.2027</td><td th:text="${row.payee}">Max Mustermann</td>
+        <td class="amount" th:text="${row.share}">0,00 €</td></tr>
+    </tbody>
+  </table>
+
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+
+  <div class="report">
+    <h1 th:text="${text.reportTitle}">Objektbericht</h1>
+    <p class="muted"><span th:text="${propertyName}">Wohnanlage</span> – <span th:text="${text.asOf}">Stand</span> <span th:text="${date}">01.04.2027</span></p>
+
+    <h2 th:text="${text.rentRoll}">Mieterliste</h2>
+    <table>
+      <thead><tr><th th:text="${text.units}">Einheit</th><th class="amount" th:text="${text.area}">Fläche</th>
+        <th th:text="${text.lease}">Mietvertrag</th><th th:text="${text.tenants}">Mieter</th>
+        <th class="amount" th:text="${text.baseRent}">Nettokaltmiete</th><th class="amount" th:text="${text.prepayments}">Vorauszahlungen</th>
+        <th class="amount" th:text="${text.overdue}">Rückstand</th></tr></thead>
+      <tbody>
+        <tr th:each="row : ${rentRoll}">
+          <td th:text="${row.units}">WE 01</td><td class="amount" th:text="${row.area}">60,00 m²</td>
+          <td th:text="${row.lease}">M-000001</td><td th:text="${row.tenants}">Mieter</td>
+          <td class="amount" th:text="${row.baseRent}">0,00 €</td><td class="amount" th:text="${row.prepayments}">0,00 €</td>
+          <td class="amount" th:text="${row.overdue}">0,00 €</td>
+        </tr>
+      </tbody>
+    </table>
+    <p th:text="${vacancyText}">Leerstand: keiner</p>
+    <p th:if="${co2Text}" th:text="${co2Text}">CO₂-Kosten</p>
+
+    <h2 th:text="${text.tickets}">Offene Schadensmeldungen</h2>
+    <p th:if="not ${tickets}" th:text="${text.none}">keine</p>
+    <table th:if="${tickets}">
+      <thead><tr><th th:text="${text.reportedOn}">Gemeldet am</th><th th:text="${text.ticket}">Meldung</th><th th:text="${text.status}">Status</th></tr></thead>
+      <tbody>
+        <tr th:each="row : ${tickets}"><td th:text="${row.date}">01.03.2027</td><td th:text="${row.title}">Heizung</td><td th:text="${row.status}">neu</td></tr>
+      </tbody>
+    </table>
+
+    <h2 th:text="${text.leaseEnds}">Vertragsenden in den nächsten sechs Monaten</h2>
+    <p th:if="not ${leaseEnds}" th:text="${text.none}">keine</p>
+    <table th:if="${leaseEnds}">
+      <thead><tr><th th:text="${text.lease}">Mietvertrag</th><th th:text="${text.units}">Einheit</th><th th:text="${text.endDate}">Ende</th></tr></thead>
+      <tbody>
+        <tr th:each="row : ${leaseEnds}"><td th:text="${row.lease}">M-000001</td><td th:text="${row.units}">WE 01</td><td th:text="${row.date}">30.06.2027</td></tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

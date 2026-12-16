@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0015-document" author="opentenancy">
+        <comment>
+            Documents of properties, units and contacts (requirement 005, ADR-004): metadata here, the file content in
+            S3-compatible storage. With RLS (ADR-002) and audit fields (ADR-013).
+        </comment>
+        <createTable tableName="document">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="document_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <!-- The object the document belongs to: a property (optionally one of its units) or a contact. -->
+            <!-- Further objects (leases, dunning notices, ...) get their own column. -->
+            <column name="property_id" type="bigint"/>
+            <column name="unit_id" type="bigint"/>
+            <column name="contact_id" type="bigint"/>
+            <!-- Personal data in many cases (e.g. "Lease Müller.pdf"): never logged. -->
+            <column name="file_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="mime_type" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="size_bytes" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sha256" type="char(64)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- "&lt;organization id&gt;/&lt;random id&gt;", contains no names. -->
+            <column name="storage_key" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="category" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(2000)"/>
+            <column name="retention_until" type="date"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE document ADD CONSTRAINT document_size_bytes_check CHECK (size_bytes >= 0);
+ALTER TABLE document ADD CONSTRAINT document_category_check
+    CHECK (category IN ('BILL', 'PICTURE', 'PLAN', 'CONTRACT', 'LETTER', 'STATEMENT', 'OTHER'));
+ALTER TABLE document ADD CONSTRAINT document_one_owner CHECK (num_nonnulls(property_id, contact_id) = 1);
+ALTER TABLE document ADD CONSTRAINT document_unit_of_property CHECK (unit_id IS NULL OR property_id IS NOT NULL);
+        ]]></sql>
+        <addUniqueConstraint tableName="document" columnNames="storage_key" constraintName="document_storage_key_key"/>
+        <addForeignKeyConstraint baseTableName="document"
+                                 baseColumnNames="created_by"
+                                 constraintName="document_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="document"
+                                 baseColumnNames="updated_by"
+                                 constraintName="document_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <!-- Same organization everywhere; objects with documents cannot be deleted (requirement 005). -->
+        <addForeignKeyConstraint baseTableName="document"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="document_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="document"
+                                 baseColumnNames="unit_id, tenant_id"
+                                 constraintName="document_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="document"
+                                 baseColumnNames="contact_id, tenant_id"
+                                 constraintName="document_contact_id_tenant_id_fkey"
+                                 referencedTableName="contact"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="document_property_idx" tableName="document">
+            <column name="property_id"/>
+        </createIndex>
+        <createIndex indexName="document_unit_idx" tableName="document">
+            <column name="unit_id"/>
+        </createIndex>
+        <createIndex indexName="document_contact_idx" tableName="document">
+            <column name="contact_id"/>
+        </createIndex>
+        <createIndex indexName="document_tenant_idx" tableName="document">
+            <column name="tenant_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON document
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE document ENABLE ROW LEVEL SECURITY;
+ALTER TABLE document FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON document
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE document;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${text.subject}">Problem mit der Sicherung</title>
+</head>
+<body>
+  <p th:text="${text.greeting}">Guten Tag,</p>
+  <p th:text="${text.intro}">bei der Sicherung Ihrer Installation ist ein Problem aufgetreten:</p>
+  <div th:each="problem : ${problems}">
+    <p th:text="${problem.title}">Das WAL-Archiv hängt hinterher</p>
+    <p th:text="${problem.action}">Prüfen Sie, ob das Sicherungsziel erreichbar ist.</p>
+  </div>
+  <p th:text="${text.outro}">Den Stand sehen Sie unter Einstellungen › Sicherung:</p>
+  <p th:text="${link}">https://hausverwaltung.example/settings/backup</p>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+</body>
+</html>

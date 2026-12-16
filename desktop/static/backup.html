@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Backup</title>
+    <link rel="stylesheet" href="start.css" />
+  </head>
+  <body>
+    <main>
+      <h1 id="title"></h1>
+      <p id="intro" class="hint"></p>
+      <p id="last" data-testid="backup-last"></p>
+      <p id="failure" class="error" data-testid="backup-failure" hidden></p>
+      <form id="form">
+        <label
+          ><span id="folder-label"></span>
+          <span class="folder"
+            ><input id="folder" type="text" required data-testid="backup-folder" />
+            <button type="button" id="choose" class="secondary"></button></span
+        ></label>
+        <label
+          ><span id="password-label"></span>
+          <input
+            id="password"
+            type="password"
+            minlength="10"
+            maxlength="128"
+            autocomplete="new-password"
+            data-testid="backup-password"
+        /></label>
+        <label
+          ><span id="repeat-label"></span>
+          <input
+            id="repeat"
+            type="password"
+            autocomplete="new-password"
+            data-testid="backup-password-repeat"
+        /></label>
+        <small id="password-hint" class="hint"></small>
+        <button type="submit" id="save" data-testid="backup-save"></button>
+        <p id="message" role="status" data-testid="backup-message"></p>
+      </form>
+      <section id="existing" hidden>
+        <button type="button" id="now" data-testid="backup-now"></button>
+        <h2 id="list-title"></h2>
+        <ul id="list" data-testid="backup-list"></ul>
+      </section>
+    </main>
+    <script src="backup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,615 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0053-condominium" author="opentenancy">
+        <comment>
+            WEG community, budget and house money (requirement 029, decisions 103-107, ADR-020): the community of a
+            property, its reserves, budgets with lines and the amounts per unit, unit accounts as second kind of debtor
+            of charges, payments and dunning notices, special levies. Co-ownership shares (MEA) are the existing unit
+            allocation values (requirement 011).
+        </comment>
+        <createTable tableName="community">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="community_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Total of the co-ownership shares in the declaration of division, e.g. 1,000. -->
+            <column name="total_shares" type="numeric(14, 4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="voting_principle" type="varchar(5)" defaultValue="HEAD">
+                <constraints nullable="false"/>
+            </column>
+            <column name="management_start" type="date"/>
+            <column name="management_end" type="date"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE community ADD CONSTRAINT community_total_shares_check CHECK (total_shares > 0);
+ALTER TABLE community ADD CONSTRAINT community_voting_principle_check
+    CHECK (voting_principle IN ('HEAD', 'UNIT', 'SHARE'));
+ALTER TABLE community ADD CONSTRAINT community_management
+    CHECK (management_end IS NULL OR management_start IS NULL
+                                           OR management_start <= management_end);
+        ]]></sql>
+        <addUniqueConstraint tableName="community"
+                             columnNames="id, tenant_id"
+                             constraintName="community_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="community"
+                             columnNames="property_id"
+                             constraintName="community_property_id_key"/>
+        <addForeignKeyConstraint baseTableName="community"
+                                 baseColumnNames="created_by"
+                                 constraintName="community_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="community"
+                                 baseColumnNames="updated_by"
+                                 constraintName="community_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="community"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="community_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- Reserves (e.g. Erhaltungsrücklage) with their balance at the start of the management. -->
+        <createTable tableName="reserve">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="reserve_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="community_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="opening_balance" type="numeric(12, 2)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="opening_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="reserve" columnNames="id, tenant_id" constraintName="reserve_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="reserve"
+                             columnNames="community_id, name"
+                             constraintName="reserve_community_id_name_key"/>
+        <addForeignKeyConstraint baseTableName="reserve"
+                                 baseColumnNames="created_by"
+                                 constraintName="reserve_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="reserve"
+                                 baseColumnNames="updated_by"
+                                 constraintName="reserve_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="reserve"
+                                 baseColumnNames="community_id, tenant_id"
+                                 constraintName="reserve_community_id_tenant_id_fkey"
+                                 referencedTableName="community"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- The budget (Wirtschaftsplan) of a calendar year (decision 105). -->
+        <createTable tableName="budget">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="budget_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="community_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="year" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(10)" defaultValue="DRAFT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- First month with house money of this budget. -->
+            <column name="active_from" type="date"/>
+            <!-- Fortgeltung: the house money continues after the year until a new budget is activated. -->
+            <column name="continues" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="resolution_date" type="date"/>
+            <column name="resolution_reference" type="varchar(50)"/>
+            <column name="activated_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE budget ADD CONSTRAINT budget_year_check CHECK (year BETWEEN 2000 AND 2200);
+ALTER TABLE budget ADD CONSTRAINT budget_status_check CHECK (status IN ('DRAFT', 'ACTIVE', 'REPLACED'));
+ALTER TABLE budget ADD CONSTRAINT budget_active_from_check CHECK (extract(day FROM active_from) = 1);
+ALTER TABLE budget ADD CONSTRAINT budget_active
+    CHECK (status = 'DRAFT' OR (active_from IS NOT NULL AND resolution_date IS NOT NULL));
+        ]]></sql>
+        <addUniqueConstraint tableName="budget" columnNames="id, tenant_id" constraintName="budget_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="budget"
+                             columnNames="community_id, year"
+                             constraintName="budget_community_id_year_key"/>
+        <addForeignKeyConstraint baseTableName="budget"
+                                 baseColumnNames="created_by"
+                                 constraintName="budget_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="budget"
+                                 baseColumnNames="updated_by"
+                                 constraintName="budget_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="budget"
+                                 baseColumnNames="community_id, tenant_id"
+                                 constraintName="budget_community_id_tenant_id_fkey"
+                                 referencedTableName="community"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- Expected costs per cost type, the management fee and reserve contributions, each with its key. -->
+        <createTable tableName="budget_line">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="budget_line_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="budget_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="position" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cost_type_id" type="bigint"/>
+            <column name="reserve_id" type="bigint"/>
+            <column name="description" type="varchar(200)"/>
+            <column name="amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="allocation_key" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE budget_line ADD CONSTRAINT budget_line_kind_check CHECK (kind IN ('COST', 'FEE', 'RESERVE'));
+ALTER TABLE budget_line ADD CONSTRAINT budget_line_amount_check CHECK (amount >= 0);
+ALTER TABLE budget_line ADD CONSTRAINT budget_line_allocation_key_check
+    CHECK (allocation_key IN ('CO_OWNERSHIP_SHARE', 'UNITS', 'AREA'));
+ALTER TABLE budget_line ADD CONSTRAINT budget_line_reference
+    CHECK ((kind = 'COST' AND cost_type_id IS NOT NULL AND reserve_id IS NULL)
+        OR (kind = 'RESERVE' AND reserve_id IS NOT NULL AND cost_type_id IS NULL)
+        OR (kind = 'FEE' AND cost_type_id IS NULL AND reserve_id IS NULL));
+        ]]></sql>
+        <addForeignKeyConstraint baseTableName="budget_line"
+                                 baseColumnNames="created_by"
+                                 constraintName="budget_line_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="budget_line"
+                                 baseColumnNames="updated_by"
+                                 constraintName="budget_line_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="budget_line"
+                                 baseColumnNames="budget_id, tenant_id"
+                                 constraintName="budget_line_budget_id_tenant_id_fkey"
+                                 referencedTableName="budget"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="budget_line"
+                                 baseColumnNames="cost_type_id, tenant_id"
+                                 constraintName="budget_line_cost_type_id_tenant_id_fkey"
+                                 referencedTableName="cost_type"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="budget_line"
+                                 baseColumnNames="reserve_id, tenant_id"
+                                 constraintName="budget_line_reserve_id_tenant_id_fkey"
+                                 referencedTableName="reserve"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <!-- What each unit pays under an activated budget (stored on activation). -->
+        <createTable tableName="budget_unit_amount">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="budget_unit_amount_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="budget_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="year_total" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="monthly" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="budget_unit_amount"
+                             columnNames="budget_id, unit_id"
+                             constraintName="budget_unit_amount_budget_id_unit_id_key"/>
+        <addForeignKeyConstraint baseTableName="budget_unit_amount"
+                                 baseColumnNames="created_by"
+                                 constraintName="budget_unit_amount_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="budget_unit_amount"
+                                 baseColumnNames="updated_by"
+                                 constraintName="budget_unit_amount_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="budget_unit_amount"
+                                 baseColumnNames="budget_id, tenant_id"
+                                 constraintName="budget_unit_amount_budget_id_tenant_id_fkey"
+                                 referencedTableName="budget"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="budget_unit_amount"
+                                 baseColumnNames="unit_id, tenant_id"
+                                 constraintName="budget_unit_amount_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <!-- The account of a unit and its owners for a period (ADR-020, decision 106); payment reference W-000001. -->
+        <createTable tableName="unit_account">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="unit_account_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="community_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_to" type="date"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE unit_account ADD CONSTRAINT unit_account_period CHECK (valid_to IS NULL OR valid_from <= valid_to);
+        ]]></sql>
+        <addUniqueConstraint tableName="unit_account"
+                             columnNames="id, tenant_id"
+                             constraintName="unit_account_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="unit_account"
+                             columnNames="tenant_id, reference"
+                             constraintName="unit_account_tenant_id_reference_key"/>
+        <addForeignKeyConstraint baseTableName="unit_account"
+                                 baseColumnNames="created_by"
+                                 constraintName="unit_account_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="unit_account"
+                                 baseColumnNames="updated_by"
+                                 constraintName="unit_account_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="unit_account"
+                                 baseColumnNames="community_id, tenant_id"
+                                 constraintName="unit_account_community_id_tenant_id_fkey"
+                                 referencedTableName="community"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="unit_account"
+                                 baseColumnNames="unit_id, tenant_id"
+                                 constraintName="unit_account_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <!-- A resolved special levy (Sonderumlage, decision 107), charged to the owners of each unit by its key. -->
+        <createTable tableName="special_levy">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="special_levy_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="community_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="purpose" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="allocation_key" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reserve_id" type="bigint"/>
+            <column name="due_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="resolution_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="resolution_reference" type="varchar(50)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE special_levy ADD CONSTRAINT special_levy_amount_check CHECK (amount > 0);
+ALTER TABLE special_levy ADD CONSTRAINT special_levy_allocation_key_check
+    CHECK (allocation_key IN ('CO_OWNERSHIP_SHARE', 'UNITS', 'AREA'));
+        ]]></sql>
+        <addUniqueConstraint tableName="special_levy"
+                             columnNames="id, tenant_id"
+                             constraintName="special_levy_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="special_levy"
+                                 baseColumnNames="created_by"
+                                 constraintName="special_levy_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="special_levy"
+                                 baseColumnNames="updated_by"
+                                 constraintName="special_levy_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="special_levy"
+                                 baseColumnNames="community_id, tenant_id"
+                                 constraintName="special_levy_community_id_tenant_id_fkey"
+                                 referencedTableName="community"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="special_levy"
+                                 baseColumnNames="reserve_id, tenant_id"
+                                 constraintName="special_levy_reserve_id_tenant_id_fkey"
+                                 referencedTableName="reserve"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['community', 'reserve', 'budget', 'budget_line', 'budget_unit_amount', 'unit_account',
+                             'special_levy'] LOOP
+        EXECUTE format('CREATE INDEX %I ON %I (tenant_id)', t || '_tenant_idx', t);
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I '
+                       'FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I '
+                       'FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id()) '
+                       'WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+        ]]></sql>
+        <createIndex indexName="reserve_community_idx" tableName="reserve">
+            <column name="community_id"/>
+        </createIndex>
+        <createIndex indexName="budget_line_budget_idx" tableName="budget_line">
+            <column name="budget_id"/>
+        </createIndex>
+        <createIndex indexName="budget_line_cost_type_idx" tableName="budget_line">
+            <column name="cost_type_id"/>
+        </createIndex>
+        <createIndex indexName="budget_line_reserve_idx" tableName="budget_line">
+            <column name="reserve_id"/>
+        </createIndex>
+        <createIndex indexName="budget_unit_amount_unit_idx" tableName="budget_unit_amount">
+            <column name="unit_id"/>
+        </createIndex>
+        <createIndex indexName="unit_account_community_idx" tableName="unit_account">
+            <column name="community_id"/>
+        </createIndex>
+        <createIndex indexName="unit_account_unit_idx" tableName="unit_account">
+            <column name="unit_id"/>
+        </createIndex>
+        <createIndex indexName="special_levy_community_idx" tableName="special_levy">
+            <column name="community_id"/>
+        </createIndex>
+        <createIndex indexName="special_levy_reserve_idx" tableName="special_levy">
+            <column name="reserve_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('community', 'property_id', 'property'),
+    ('budget_line', 'budget_id', 'budget'),
+    ('budget_unit_amount', 'budget_id', 'budget');
+        ]]></sql>
+        <!-- ADR-020: charges, payments and dunning notices belong to a lease or a unit account. -->
+        <dropNotNullConstraint tableName="charge" columnName="lease_id"/>
+        <addColumn tableName="charge">
+            <column name="unit_account_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="charge"
+                                 baseColumnNames="unit_account_id, tenant_id"
+                                 constraintName="charge_unit_account_id_tenant_id_fkey"
+                                 referencedTableName="unit_account"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addColumn tableName="charge">
+            <column name="budget_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="charge"
+                                 baseColumnNames="budget_id, tenant_id"
+                                 constraintName="charge_budget_id_tenant_id_fkey"
+                                 referencedTableName="budget"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addColumn tableName="charge">
+            <column name="special_levy_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="charge"
+                                 baseColumnNames="special_levy_id, tenant_id"
+                                 constraintName="charge_special_levy_id_tenant_id_fkey"
+                                 referencedTableName="special_levy"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE charge ADD CONSTRAINT charge_debtor CHECK (num_nonnulls(lease_id, unit_account_id) = 1);
+ALTER TABLE charge DROP CONSTRAINT charge_type_check;
+ALTER TABLE charge ADD CONSTRAINT charge_type_check
+    CHECK (type IN ('RENT', 'DEPOSIT', 'STATEMENT_BALANCE',
+    'DUNNING_FEE', 'OTHER', 'HOUSE_MONEY', 'SPECIAL_LEVY', 'SETTLEMENT'));
+ALTER TABLE charge DROP CONSTRAINT charge_amount;
+ALTER TABLE charge ADD CONSTRAINT charge_amount
+    CHECK (amount > 0 OR (origin = 'CORRECTION' AND amount <> 0)
+    OR (type IN ('STATEMENT_BALANCE', 'SETTLEMENT') AND amount <> 0));
+        ]]></sql>
+        <createIndex indexName="charge_unit_account_idx" tableName="charge">
+            <column name="unit_account_id"/>
+        </createIndex>
+        <createIndex indexName="charge_budget_idx" tableName="charge">
+            <column name="budget_id"/>
+        </createIndex>
+        <createIndex indexName="charge_special_levy_idx" tableName="charge">
+            <column name="special_levy_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+-- One house money charge per unit account and month.
+CREATE UNIQUE INDEX charge_house_money_month ON charge (unit_account_id, period_from) WHERE type = 'HOUSE_MONEY';
+        ]]></sql>
+        <addColumn tableName="payment">
+            <column name="unit_account_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="payment"
+                                 baseColumnNames="unit_account_id, tenant_id"
+                                 constraintName="payment_unit_account_id_tenant_id_fkey"
+                                 referencedTableName="unit_account"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE payment ADD CONSTRAINT payment_debtor CHECK (num_nonnulls(lease_id, unit_account_id) <= 1);
+        ]]></sql>
+        <createIndex indexName="payment_unit_account_idx" tableName="payment">
+            <column name="unit_account_id"/>
+        </createIndex>
+        <dropNotNullConstraint tableName="dunning_notice" columnName="lease_id"/>
+        <addColumn tableName="dunning_notice">
+            <column name="unit_account_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="dunning_notice"
+                                 baseColumnNames="unit_account_id, tenant_id"
+                                 constraintName="dunning_notice_unit_account_id_tenant_id_fkey"
+                                 referencedTableName="unit_account"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE dunning_notice ADD CONSTRAINT dunning_notice_debtor CHECK (num_nonnulls(lease_id, unit_account_id) = 1);
+        ]]></sql>
+        <createIndex indexName="dunning_notice_unit_account_idx" tableName="dunning_notice">
+            <column name="unit_account_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+-- Children of unit accounts in the history of the account.
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('special_levy', 'community_id', 'community');
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM audit_parent WHERE table_name IN ('community', 'budget_line', 'budget_unit_amount', 'special_levy');
+ALTER TABLE dunning_notice DROP CONSTRAINT dunning_notice_debtor, DROP COLUMN unit_account_id;
+ALTER TABLE payment DROP CONSTRAINT payment_debtor, DROP COLUMN unit_account_id;
+DELETE FROM charge WHERE unit_account_id IS NOT NULL;
+ALTER TABLE charge DROP CONSTRAINT charge_debtor, DROP COLUMN special_levy_id, DROP COLUMN budget_id, DROP COLUMN unit_account_id;
+DROP TABLE special_levy, unit_account, budget_unit_amount, budget_line, budget, reserve, community;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

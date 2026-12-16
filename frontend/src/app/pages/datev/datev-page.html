@@ -1,0 +1,258 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <ot-accounting-tabs />
+  <ot-page-header
+    ><div class="ot-title">
+      <h1>{{ t('datev.title') }}</h1>
+      <ot-help-link chapter="datev-export" anchor="setup" /></div
+  ></ot-page-header>
+  <p class="hint">{{ t('datev.hint') }}</p>
+  @if (busy() || clients.isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (clients.hasValue() && clients.value().length) {
+    <mat-form-field class="client-select">
+      <mat-label>{{ t('datev.client.title') }}</mat-label>
+      <mat-select
+        [value]="clientId()"
+        (valueChange)="selectClient($event)"
+        data-testid="datev-client"
+      >
+        @for (c of clients.value(); track c.id) {
+          <mat-option [value]="c.id"
+            >{{ c.name }} ({{ c.consultantNumber }}/{{ c.clientNumber }})</mat-option
+          >
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+
+  <mat-tab-group mat-stretch-tabs="false" class="ot-segment-tabs">
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">download</mat-icon>{{ t('datev.tabs.export') }}</ng-template
+      >
+      @if (client(); as c) {
+        <div class="row">
+          <mat-form-field otMonthField>
+            <mat-label>{{ t('datev.export.fromMonth') }}</mat-label>
+            <input
+              [matDatepicker]="pickerDatevFrom"
+              matInput
+              [ngModel]="fromMonth()"
+              (ngModelChange)="fromMonth.set($event)"
+              data-testid="datev-from"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerDatevFrom" />
+            <mat-datepicker #pickerDatevFrom otMonthPicker />
+          </mat-form-field>
+          <mat-form-field otMonthField>
+            <mat-label>{{ t('datev.export.toMonth') }}</mat-label>
+            <input
+              [matDatepicker]="pickerDatevTo"
+              matInput
+              [ngModel]="toMonth()"
+              (ngModelChange)="toMonth.set($event)"
+              data-testid="datev-to"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerDatevTo" />
+            <mat-datepicker #pickerDatevTo otMonthPicker />
+          </mat-form-field>
+          <button
+            matButton="outlined"
+            type="button"
+            data-testid="datev-preview"
+            [disabled]="busy() || !fromMonth() || !toMonth()"
+            (click)="loadPreview()"
+          >
+            {{ t('datev.export.preview') }}
+          </button>
+        </div>
+
+        @if (preview(); as p) {
+          <mat-card appearance="outlined" class="preview" data-testid="datev-preview-card">
+            <mat-card-content>
+              <p data-testid="datev-posting-count">
+                {{
+                  t('datev.export.summary', {
+                    count: p.postingCount,
+                    total: formatMoney(p.totalAmount, lang),
+                  })
+                }}
+              </p>
+              <ul>
+                @for (entry of countEntries(p); track entry[0]) {
+                  <li>{{ t('datev.events.' + entry[0]) }}: {{ entry[1] }}</li>
+                }
+              </ul>
+              @if (p.newDebtors || p.newCreditors) {
+                <p class="hint">
+                  {{
+                    t('datev.export.newAccounts', {
+                      debtors: p.newDebtors,
+                      creditors: p.newCreditors,
+                    })
+                  }}
+                </p>
+              }
+              @for (w of p.warnings; track $index) {
+                <ot-notice tone="warning" [attr.data-testid]="'datev-warning-' + w.code">
+                  {{
+                    t('datev.warnings.' + w.code, {
+                      count: w.params['count'],
+                      date: formatDateTime(w.params['date'], lang),
+                    })
+                  }}
+                </ot-notice>
+              }
+              @if (p.missing.length) {
+                <ot-notice tone="error" data-testid="datev-missing">{{
+                  t('datev.export.missing')
+                }}</ot-notice>
+                <ul>
+                  @for (m of p.missing; track $index) {
+                    <li>{{ slotLabel(m, t) }}</li>
+                  }
+                </ul>
+              }
+            </mat-card-content>
+            <mat-card-actions align="end">
+              <button
+                matButton="filled"
+                type="button"
+                data-testid="datev-export"
+                [disabled]="busy() || p.missing.length > 0 || p.postingCount === 0"
+                (click)="export()"
+              >
+                <mat-icon>download</mat-icon>
+                {{ t('datev.export.action') }}
+              </button>
+            </mat-card-actions>
+          </mat-card>
+        }
+
+        <h2>{{ t('datev.export.history') }}</h2>
+        @if (exports.hasValue() && exports.value().length) {
+          <table class="history" data-testid="datev-history">
+            <thead class="ot-visually-hidden">
+              <tr>
+                <th scope="col">{{ t('datev.export.columns.period') }}</th>
+                <th scope="col">{{ t('datev.export.columns.postings') }}</th>
+                <th scope="col">{{ t('datev.export.columns.amount') }}</th>
+                <th scope="col">{{ t('datev.export.columns.exportedAt') }}</th>
+                <th scope="col">{{ t('datev.export.columns.exportedBy') }}</th>
+              </tr>
+            </thead>
+            @for (e of exports.value(); track e.id) {
+              <tr>
+                <td>{{ formatDate(e.periodFrom, lang) }} – {{ formatDate(e.periodTo, lang) }}</td>
+                <td>{{ t('datev.export.postings', { count: e.postingCount }) }}</td>
+                <td class="amount">{{ formatMoney(e.totalAmount, lang) }}</td>
+                <td>{{ formatDateTime(e.exportedAt, lang) }}</td>
+                <td>{{ e.exportedBy ?? '' }}</td>
+              </tr>
+            }
+          </table>
+        } @else {
+          <ot-empty-state [text]="t('datev.export.noExports')" />
+        }
+      } @else {
+        <ot-empty-state [text]="t('datev.client.none')" data-testid="datev-no-client" />
+      }
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">badge</mat-icon>{{ t('datev.tabs.clients') }}</ng-template
+      >
+      <div class="tab-actions">
+        <button
+          matButton="filled"
+          type="button"
+          data-testid="datev-client-add"
+          (click)="editClient()"
+        >
+          <mat-icon>add</mat-icon>
+          {{ t('datev.client.add') }}
+        </button>
+      </div>
+      @for (c of clients.hasValue() ? clients.value() : []; track c.id) {
+        <mat-card appearance="outlined" class="client">
+          <mat-card-header>
+            <mat-card-title>{{ c.name }}</mat-card-title>
+            <mat-card-subtitle>
+              {{
+                t('datev.client.numbers', {
+                  consultant: c.consultantNumber,
+                  client: c.clientNumber,
+                })
+              }}
+              ·
+              {{ c.chartOfAccounts }}
+            </mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            {{ c.propertyIds.length ? propertyNames(c) : t('datev.client.allProperties') }}
+          </mat-card-content>
+          <mat-card-actions align="end">
+            <button matButton type="button" (click)="deleteClient(c)">
+              {{ t('common.delete') }}
+            </button>
+            <button
+              matButton
+              type="button"
+              [attr.data-testid]="'datev-client-edit-' + c.id"
+              (click)="editClient(c)"
+            >
+              {{ t('common.edit') }}
+            </button>
+          </mat-card-actions>
+        </mat-card>
+      }
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">tag</mat-icon>{{ t('datev.tabs.accounts') }}</ng-template
+      >
+      @if (client()) {
+        <p class="hint">{{ t('datev.accountsHint') }}</p>
+        <table class="accounts" data-testid="datev-accounts">
+          <thead class="ot-visually-hidden">
+            <tr>
+              <th scope="col">{{ t('datev.accountsColumns.slot') }}</th>
+              <th scope="col">{{ t('datev.accountsColumns.account') }}</th>
+            </tr>
+          </thead>
+          @for (slot of accounts.hasValue() ? accounts.value() : []; track slotKey(slot)) {
+            <tr>
+              <td>{{ slotLabel(slot, t) }}</td>
+              <td>
+                <input
+                  class="account"
+                  type="number"
+                  min="1"
+                  [attr.aria-label]="slotLabel(slot, t)"
+                  [attr.data-testid]="'datev-account-' + slot.kind + '-' + slot.key"
+                  [value]="numbers()[slotKey(slot)] ?? ''"
+                  (change)="setNumber(slot, $any($event.target).value)"
+                />
+              </td>
+            </tr>
+          }
+        </table>
+        <div class="tab-actions">
+          <button
+            matButton="filled"
+            type="button"
+            data-testid="datev-accounts-save"
+            [disabled]="busy()"
+            (click)="saveAccounts()"
+          >
+            {{ t('common.save') }}
+          </button>
+        </div>
+      }
+    </mat-tab>
+  </mat-tab-group>
+</ng-container>

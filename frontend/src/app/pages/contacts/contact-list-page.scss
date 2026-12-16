@@ -1,0 +1,32 @@
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ot-space-2);
+}
+
+.kind {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.type {
+  display: inline-block;
+  margin: 0.125rem var(--ot-space-1) 0.125rem 0;
+  padding: 0 var(--ot-space-2);
+  border-radius: 0.5rem;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-small);
+  line-height: 1.25rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-2);
+}
+
+// Requirement 125: the icon of pinned notes.
+.pinned-notes {
+  color: var(--mat-sys-primary);
+  margin-inline-start: var(--ot-space-1);
+}

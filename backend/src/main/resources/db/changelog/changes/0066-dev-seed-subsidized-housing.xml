@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0066-dev-seed-subsidized-housing" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 048 (local development only): the subsidy binding of W1 in "Ahornweg 5"
+            (owner Olivia Ahorn, portal login owner.a) ended on the last day of the previous month and waits for
+            a confirmation. The lease M-000002 of the subsidized WE 02 in Lindenhof has no WBS and shows a warning.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+UPDATE unit SET subsidized_housing = true,
+                subsidy_binding_until = (date_trunc('month', CURRENT_DATE) - INTERVAL '1 day')::date
+WHERE name = 'W1' AND building_id IN (SELECT id FROM building WHERE name = 'Ahornweg 5');
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+UPDATE unit SET subsidized_housing = false, subsidy_binding_until = NULL, subsidy_ended_on = NULL,
+                subsidy_end_confirmed_at = NULL, subsidy_end_confirmed_by = NULL,
+                subsidy_end_confirmed_by_portal_account = NULL, subsidy_end_note = NULL
+WHERE name = 'W1' AND building_id IN (SELECT id FROM building WHERE name = 'Ahornweg 5');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

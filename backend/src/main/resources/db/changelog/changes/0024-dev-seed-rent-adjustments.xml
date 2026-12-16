@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0024-dev-seed-rent-adjustments" author="opentenancy" context="dev">
+        <comment>
+            Demo data for rent adjustments (local development only): fictitious index values (not the official Destatis
+            figures), an index lease, a stepped lease with two future steps.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO price_index_value (tenant_id, month, value)
+SELECT o.id, v.month, v.value
+FROM (VALUES
+        (DATE '2021-08-01', 103.0), (DATE '2022-08-01', 111.0), (DATE '2023-08-01', 117.4),
+        (DATE '2024-08-01', 119.5), (DATE '2025-08-01', 121.2), (DATE '2026-08-01', 123.0),
+        (DATE '2026-09-01', 123.2), (DATE '2026-10-01', 123.5))
+     AS v (month, value)
+JOIN organization o ON o.name = 'Demo Property Management A';
+-- Neumann (M-000002) is an index lease since its start.
+UPDATE lease SET rent_type = 'INDEX', index_base_month = DATE '2021-08-01', index_base_value = 103.0
+WHERE reference = 'M-000002';
+-- Hoffmann (M-000006) is a stepped lease with two future steps of 30.00 each.
+UPDATE lease SET rent_type = 'STEPPED' WHERE reference = 'M-000006';
+INSERT INTO rent_term (tenant_id, lease_id, valid_from, reason)
+SELECT l.tenant_id, l.id, s.valid_from, 'STEP'
+FROM (VALUES (DATE '2027-08-01'), (DATE '2028-08-01')) AS s (valid_from)
+JOIN lease l ON l.reference = 'M-000006';
+INSERT INTO rent_component (tenant_id, rent_term_id, type, amount)
+SELECT t.tenant_id, t.id, c.type, c.amount + CASE WHEN c.type = 'BASE_RENT' THEN s.step ELSE 0 END
+FROM (VALUES (DATE '2027-08-01', 30.00), (DATE '2028-08-01', 60.00)) AS s (valid_from, step)
+JOIN lease l ON l.reference = 'M-000006'
+JOIN rent_term t ON t.lease_id = l.id AND t.valid_from = s.valid_from
+JOIN rent_term initial ON initial.lease_id = l.id AND initial.reason = 'INITIAL'
+JOIN rent_component c ON c.rent_term_id = initial.id;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM rent_term WHERE reason = 'STEP' AND lease_id = (SELECT id FROM lease WHERE reference = 'M-000006');
+UPDATE lease SET rent_type = 'STANDARD', index_base_month = NULL, index_base_value = NULL WHERE reference IN ('M-000002', 'M-000006');
+DELETE FROM price_index_value;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

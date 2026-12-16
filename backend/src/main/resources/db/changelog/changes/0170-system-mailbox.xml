@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0170-system-mailbox" author="opentenancy">
+        <comment>
+            The shared mailbox that sends the emails of the application (requirement 218, decisions 624-626): at most
+            one per organization, only a shared one; removing the mailbox removes the choice with it.
+        </comment>
+        <addColumn tableName="mailbox">
+            <column name="system_sender" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE mailbox ADD CONSTRAINT mailbox_system_sender_check CHECK (system_sender = false OR user_id IS NULL);
+CREATE UNIQUE INDEX mailbox_tenant_id_system_sender_key ON mailbox (tenant_id) WHERE system_sender;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP INDEX mailbox_tenant_id_system_sender_key;
+ALTER TABLE mailbox DROP CONSTRAINT mailbox_system_sender_check;
+ALTER TABLE mailbox DROP COLUMN system_sender;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

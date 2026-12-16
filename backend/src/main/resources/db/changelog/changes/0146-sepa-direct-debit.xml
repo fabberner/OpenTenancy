@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0146-sepa-direct-debit" author="opentenancy">
+        <comment>
+            SEPA direct debit (requirement 181, decisions 509–515, ADR-055): the creditor identifier of the organization
+            and of a managed bank account, mandates of leases and unit accounts, monthly runs with their lines; the
+            bank statement import keeps the end-to-end reference and the return reason; returned payments and the fee
+            of a returned debit.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE organization ADD COLUMN creditor_id varchar(35);
+ALTER TABLE managed_bank_account ADD COLUMN creditor_id varchar(35);
+
+CREATE TABLE sepa_mandate (
+    id                   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id            bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    lease_id             bigint,
+    unit_account_id      bigint,
+    debtor_name          varchar(70)    NOT NULL,
+    iban                 varchar(34)    NOT NULL,
+    bic                  varchar(11),
+    reference            varchar(35)    NOT NULL,
+    signed_on            date,
+    status               varchar(10)    NOT NULL DEFAULT 'ACTIVE'
+                         CHECK (status IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'REVOKED')),
+    revoked_on           date,
+    last_used_on         date,
+    last_return_reason   varchar(4),
+    document_id          bigint,
+    notified_amount      numeric(12, 2),
+    notified_on          date,
+    created_at           timestamptz    NOT NULL,
+    created_by           bigint         REFERENCES app_user (id),
+    updated_at           timestamptz    NOT NULL,
+    updated_by           bigint         REFERENCES app_user (id),
+    version              integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT sepa_mandate_reference_key UNIQUE (tenant_id, reference),
+    CONSTRAINT sepa_mandate_debtor CHECK (num_nonnulls(lease_id, unit_account_id) = 1),
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (unit_account_id, tenant_id) REFERENCES unit_account (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id)
+);
+CREATE INDEX sepa_mandate_tenant_id_idx ON sepa_mandate (tenant_id);
+CREATE INDEX sepa_mandate_lease_id_idx ON sepa_mandate (lease_id);
+CREATE INDEX sepa_mandate_unit_account_id_idx ON sepa_mandate (unit_account_id);
+CREATE UNIQUE INDEX sepa_mandate_active_lease_idx ON sepa_mandate (lease_id) WHERE status IN ('PENDING', 'ACTIVE');
+CREATE UNIQUE INDEX sepa_mandate_active_unit_account_idx ON sepa_mandate (unit_account_id)
+    WHERE status IN ('PENDING', 'ACTIVE');
+
+CREATE TABLE direct_debit_run (
+    id                bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id         bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    bank_account_id   bigint         NOT NULL,
+    month             date           NOT NULL CHECK (extract(day FROM month) = 1),
+    collection_date   date           NOT NULL,
+    status            varchar(10)    NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'CREATED', 'SUBMITTED')),
+    message_id        varchar(35),
+    file_created_at   timestamptz,
+    created_at        timestamptz    NOT NULL,
+    created_by        bigint         REFERENCES app_user (id),
+    updated_at        timestamptz    NOT NULL,
+    updated_by        bigint         REFERENCES app_user (id),
+    version           integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (bank_account_id, tenant_id) REFERENCES managed_bank_account (id, tenant_id) ON DELETE CASCADE
+);
+CREATE INDEX direct_debit_run_tenant_id_idx ON direct_debit_run (tenant_id);
+
+CREATE TABLE direct_debit_line (
+    id                bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id         bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    run_id            bigint         NOT NULL,
+    mandate_id        bigint         NOT NULL,
+    charge_ids        bigint[]       NOT NULL DEFAULT '{}',
+    amount            numeric(12, 2) NOT NULL CHECK (amount > 0),
+    included          boolean        NOT NULL DEFAULT true,
+    sequence_type     varchar(4)     CHECK (sequence_type IN ('FRST', 'RCUR')),
+    end_to_end_id     varchar(35)    NOT NULL,
+    status            varchar(10)    NOT NULL DEFAULT 'PLANNED'
+                      CHECK (status IN ('PLANNED', 'COLLECTED', 'RETURNED')),
+    return_reason     varchar(4),
+    payment_id        bigint,
+    created_at        timestamptz    NOT NULL,
+    created_by        bigint         REFERENCES app_user (id),
+    updated_at        timestamptz    NOT NULL,
+    updated_by        bigint         REFERENCES app_user (id),
+    version           integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT direct_debit_line_end_to_end_id_key UNIQUE (tenant_id, end_to_end_id),
+    FOREIGN KEY (run_id, tenant_id) REFERENCES direct_debit_run (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (mandate_id, tenant_id) REFERENCES sepa_mandate (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (payment_id, tenant_id) REFERENCES payment (id, tenant_id) ON DELETE SET NULL (payment_id)
+);
+CREATE INDEX direct_debit_line_tenant_id_idx ON direct_debit_line (tenant_id);
+CREATE INDEX direct_debit_line_run_id_idx ON direct_debit_line (run_id);
+CREATE UNIQUE INDEX direct_debit_line_run_mandate_idx ON direct_debit_line (run_id, mandate_id);
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['sepa_mandate', 'direct_debit_run', 'direct_debit_line'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I
+            FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id())
+            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES
+    ('sepa_mandate', 'iban', 'LAST4');
+
+-- The bank statement import keeps what direct debits need.
+ALTER TABLE payment ADD COLUMN end_to_end_id varchar(35);
+ALTER TABLE payment ADD COLUMN return_reason varchar(4);
+ALTER TABLE payment ADD COLUMN charges_amount numeric(12, 2);
+ALTER TABLE payment ADD COLUMN batch_id varchar(35);
+ALTER TABLE payment ADD COLUMN direct_debit_run_id bigint;
+ALTER TABLE payment ADD CONSTRAINT payment_direct_debit_run_id_fkey FOREIGN KEY (direct_debit_run_id, tenant_id)
+    REFERENCES direct_debit_run (id, tenant_id) ON DELETE SET NULL (direct_debit_run_id);
+CREATE INDEX payment_direct_debit_run_id_idx ON payment (direct_debit_run_id);
+ALTER TABLE payment DROP CONSTRAINT payment_source_check;
+ALTER TABLE payment ADD CONSTRAINT payment_source_check
+    CHECK (source IN ('BANK_IMPORT', 'MANUAL', 'DEPOSIT', 'DIRECT_DEBIT'));
+ALTER TABLE payment DROP CONSTRAINT payment_status_check;
+ALTER TABLE payment ADD CONSTRAINT payment_status_check
+    CHECK (status IN ('OPEN', 'ALLOCATED', 'PARTIALLY_ALLOCATED', 'IGNORED', 'RETURNED'));
+
+ALTER TABLE charge DROP CONSTRAINT charge_type_check;
+ALTER TABLE charge ADD CONSTRAINT charge_type_check
+    CHECK (type IN ('RENT', 'DEPOSIT', 'STATEMENT_BALANCE', 'DUNNING_FEE', 'OTHER', 'HOUSE_MONEY', 'SPECIAL_LEVY',
+                    'SETTLEMENT', 'RETURN_FEE'));
+
+-- Pre-notifications of direct debits by email.
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION', 'DIRECT_DEBIT'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM outgoing_email WHERE source = 'DIRECT_DEBIT';
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION'));
+DELETE FROM charge WHERE type = 'RETURN_FEE';
+ALTER TABLE charge DROP CONSTRAINT charge_type_check;
+ALTER TABLE charge ADD CONSTRAINT charge_type_check
+    CHECK (type IN ('RENT', 'DEPOSIT', 'STATEMENT_BALANCE', 'DUNNING_FEE', 'OTHER', 'HOUSE_MONEY', 'SPECIAL_LEVY',
+                    'SETTLEMENT'));
+DELETE FROM payment WHERE source = 'DIRECT_DEBIT';
+UPDATE payment SET status = 'IGNORED' WHERE status = 'RETURNED';
+ALTER TABLE payment DROP CONSTRAINT payment_status_check;
+ALTER TABLE payment ADD CONSTRAINT payment_status_check
+    CHECK (status IN ('OPEN', 'ALLOCATED', 'PARTIALLY_ALLOCATED', 'IGNORED'));
+ALTER TABLE payment DROP CONSTRAINT payment_source_check;
+ALTER TABLE payment ADD CONSTRAINT payment_source_check CHECK (source IN ('BANK_IMPORT', 'MANUAL', 'DEPOSIT'));
+ALTER TABLE payment DROP COLUMN direct_debit_run_id;
+ALTER TABLE payment DROP COLUMN batch_id;
+ALTER TABLE payment DROP COLUMN charges_amount;
+ALTER TABLE payment DROP COLUMN return_reason;
+ALTER TABLE payment DROP COLUMN end_to_end_id;
+DELETE FROM audit_column_rule WHERE table_name = 'sepa_mandate';
+DROP TABLE direct_debit_line;
+DROP TABLE direct_debit_run;
+DROP TABLE sepa_mandate;
+ALTER TABLE managed_bank_account DROP COLUMN creditor_id;
+ALTER TABLE organization DROP COLUMN creditor_id;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

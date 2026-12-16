@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0144-site-inspections" author="opentenancy">
+        <comment>
+            Site inspections on the phone or tablet (requirement 179, decisions 494–499, ADR-053): checklist templates
+            with sections and points; a walk-through copies its checklist, belongs to one device and is completed with
+            tickets for the defects and a protocol PDF. Items and photos carry client-generated IDs, so repeated
+            uploads of the same change are harmless.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE checklist_template (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id    bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    name         varchar(200)   NOT NULL,
+    language     varchar(5)     NOT NULL,
+    shipped_key  varchar(50),
+    sections     jsonb          NOT NULL,
+    created_at   timestamptz    NOT NULL,
+    created_by   bigint         REFERENCES app_user (id),
+    updated_at   timestamptz    NOT NULL,
+    updated_by   bigint         REFERENCES app_user (id),
+    version      integer        NOT NULL DEFAULT 0,
+    UNIQUE (tenant_id, shipped_key, language)
+);
+CREATE INDEX checklist_template_tenant_id_idx ON checklist_template (tenant_id);
+
+CREATE TABLE site_inspection (
+    id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id      bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    property_id    bigint         NOT NULL,
+    template_name  varchar(200)   NOT NULL,
+    language       varchar(5)     NOT NULL,
+    building_ids   bigint[]       NOT NULL DEFAULT '{}',
+    status         varchar(12)    NOT NULL DEFAULT 'IN_PROGRESS'
+                   CHECK (status IN ('IN_PROGRESS', 'COMPLETED', 'CANCELLED')),
+    device_id      varchar(64)    NOT NULL,
+    device_name    varchar(100)   NOT NULL,
+    device_since   timestamptz    NOT NULL,
+    device_user_id bigint         DEFAULT current_app_user_id() REFERENCES app_user (id) ON DELETE SET NULL,
+    participants   varchar(500),
+    weather        varchar(200),
+    completed_at   timestamptz,
+    document_id    bigint,
+    inspection_id  bigint,
+    created_at     timestamptz    NOT NULL,
+    created_by     bigint         REFERENCES app_user (id),
+    updated_at     timestamptz    NOT NULL,
+    updated_by     bigint         REFERENCES app_user (id),
+    version        integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id),
+    FOREIGN KEY (inspection_id, tenant_id) REFERENCES inspection (id, tenant_id) ON DELETE SET NULL (inspection_id),
+    CONSTRAINT site_inspection_completed CHECK ((status = 'COMPLETED') = (completed_at IS NOT NULL))
+);
+CREATE INDEX site_inspection_tenant_id_idx ON site_inspection (tenant_id);
+CREATE INDEX site_inspection_property_id_idx ON site_inspection (property_id);
+CREATE UNIQUE INDEX site_inspection_running_idx ON site_inspection (property_id) WHERE status = 'IN_PROGRESS';
+
+CREATE TABLE site_inspection_item (
+    id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id           bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    site_inspection_id  bigint         NOT NULL,
+    client_id           uuid           NOT NULL,
+    position            integer        NOT NULL,
+    section             varchar(200)   NOT NULL,
+    text                varchar(500)   NOT NULL,
+    hint                varchar(500),
+    extra               boolean        NOT NULL DEFAULT false,
+    result              varchar(12)    CHECK (result IN ('OK', 'DEFECT', 'NOT_CHECKED')),
+    note                varchar(2000),
+    place               varchar(200),
+    building_id         bigint,
+    unit_id             bigint,
+    priority            varchar(10)    CHECK (priority IN ('LOW', 'NORMAL', 'HIGH', 'URGENT')),
+    ticket_id           bigint,
+    created_at          timestamptz    NOT NULL,
+    created_by          bigint         REFERENCES app_user (id),
+    updated_at          timestamptz    NOT NULL,
+    updated_by          bigint         REFERENCES app_user (id),
+    version             integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    UNIQUE (site_inspection_id, client_id),
+    FOREIGN KEY (site_inspection_id, tenant_id) REFERENCES site_inspection (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (building_id, tenant_id) REFERENCES building (id, tenant_id) ON DELETE SET NULL (building_id),
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE SET NULL (unit_id),
+    FOREIGN KEY (ticket_id, tenant_id) REFERENCES ticket (id, tenant_id) ON DELETE SET NULL (ticket_id)
+);
+CREATE INDEX site_inspection_item_tenant_id_idx ON site_inspection_item (tenant_id);
+
+CREATE TABLE site_inspection_photo (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id    bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    item_id      bigint         NOT NULL,
+    client_id    uuid           NOT NULL,
+    document_id  bigint,
+    created_at   timestamptz    NOT NULL,
+    created_by   bigint         REFERENCES app_user (id),
+    updated_at   timestamptz    NOT NULL,
+    updated_by   bigint         REFERENCES app_user (id),
+    version      integer        NOT NULL DEFAULT 0,
+    UNIQUE (item_id, client_id),
+    FOREIGN KEY (item_id, tenant_id) REFERENCES site_inspection_item (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id)
+);
+CREATE INDEX site_inspection_photo_tenant_id_idx ON site_inspection_photo (tenant_id);
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['checklist_template', 'site_inspection', 'site_inspection_item',
+                             'site_inspection_photo'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I
+            FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id())
+            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE site_inspection_photo;
+DROP TABLE site_inspection_item;
+DROP TABLE site_inspection;
+DROP TABLE checklist_template;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

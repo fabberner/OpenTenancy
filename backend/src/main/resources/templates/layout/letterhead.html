@@ -1,0 +1,4 @@
+<div th:class="${layout.letterheadClass}">
+  <img th:if="${layout.logo}" th:src="${layout.logo}" class="ot-logo" alt="Logo" />
+  <div th:unless="${layout.logo}" class="ot-letterhead-name" th:text="${layout.name}">Hausverwaltung</div>
+</div>

@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0020-payments" author="opentenancy">
+        <comment>
+            Bank accounts of the organization, bank statement imports, payments and their allocation to charges
+            (requirement 008), with RLS (ADR-002) and audit fields (ADR-013). Payments contain personal data.
+        </comment>
+        <createTable tableName="managed_bank_account">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="managed_bank_account_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="iban" type="varchar(34)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bic" type="varchar(11)"/>
+            <!-- Column mapping of the bank's CSV export (requirement 008); empty: CAMT.053 only. -->
+            <column name="csv_mapping" type="jsonb"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="managed_bank_account"
+                             columnNames="id, tenant_id"
+                             constraintName="managed_bank_account_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="managed_bank_account"
+                             columnNames="tenant_id, iban"
+                             constraintName="managed_bank_account_tenant_id_iban_key"/>
+        <addForeignKeyConstraint baseTableName="managed_bank_account"
+                                 baseColumnNames="created_by"
+                                 constraintName="managed_bank_account_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="managed_bank_account"
+                                 baseColumnNames="updated_by"
+                                 constraintName="managed_bank_account_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <!-- Properties whose rents are paid to the account (information only). -->
+        <createTable tableName="managed_bank_account_property">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="managed_bank_account_property_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bank_account_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="managed_bank_account_property"
+                             columnNames="bank_account_id, property_id"
+                             constraintName="managed_bank_account_property_bank_account_id_property_id_key"/>
+        <addForeignKeyConstraint baseTableName="managed_bank_account_property"
+                                 baseColumnNames="created_by"
+                                 constraintName="managed_bank_account_property_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="managed_bank_account_property"
+                                 baseColumnNames="updated_by"
+                                 constraintName="managed_bank_account_property_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="managed_bank_account_property"
+                                 baseColumnNames="bank_account_id, tenant_id"
+                                 constraintName="managed_bank_account_property_bank_account_id_tenant_id_fkey"
+                                 referencedTableName="managed_bank_account"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="managed_bank_account_property"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="managed_bank_account_property_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- One imported file; the file itself is not stored (GDPR). -->
+        <createTable tableName="bank_statement_import">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="bank_statement_import_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bank_account_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="format" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="file_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="file_hash" type="char(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="read_count" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="skipped_count" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="allocated_count" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="open_count" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE bank_statement_import ADD CONSTRAINT bank_statement_import_format_check CHECK (format IN ('CAMT053', 'CSV'));
+        ]]></sql>
+        <addUniqueConstraint tableName="bank_statement_import"
+                             columnNames="id, tenant_id"
+                             constraintName="bank_statement_import_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="bank_statement_import"
+                             columnNames="bank_account_id, file_hash"
+                             constraintName="bank_statement_import_bank_account_id_file_hash_key"/>
+        <addForeignKeyConstraint baseTableName="bank_statement_import"
+                                 baseColumnNames="created_by"
+                                 constraintName="bank_statement_import_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="bank_statement_import"
+                                 baseColumnNames="updated_by"
+                                 constraintName="bank_statement_import_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <!-- Accounts with imports cannot be deleted (bookkeeping, GoBD). -->
+        <addForeignKeyConstraint baseTableName="bank_statement_import"
+                                 baseColumnNames="bank_account_id, tenant_id"
+                                 constraintName="bank_statement_import_bank_account_id_tenant_id_fkey"
+                                 referencedTableName="managed_bank_account"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createTable tableName="payment">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="payment_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bank_account_id" type="bigint"/>
+            <column name="import_id" type="bigint"/>
+            <column name="booking_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value_date" type="date"/>
+            <column name="amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="direction" type="varchar(3)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Personal data: never logged. -->
+            <column name="counterparty_name" type="varchar(200)"/>
+            <column name="counterparty_iban" type="varchar(34)"/>
+            <column name="purpose" type="varchar(1000)"/>
+            <column name="bank_reference" type="varchar(100)"/>
+            <column name="source" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- The lease the payment belongs to; the part not allocated to charges is its credit. -->
+            <column name="lease_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE payment ADD CONSTRAINT payment_amount_check CHECK (amount > 0);
+ALTER TABLE payment ADD CONSTRAINT payment_direction_check CHECK (direction IN ('IN', 'OUT'));
+ALTER TABLE payment ADD CONSTRAINT payment_source_check CHECK (source IN ('BANK_IMPORT', 'MANUAL'));
+ALTER TABLE payment ADD CONSTRAINT payment_status_check
+    CHECK (status IN ('OPEN', 'ALLOCATED', 'PARTIALLY_ALLOCATED', 'IGNORED'));
+        ]]></sql>
+        <addUniqueConstraint tableName="payment" columnNames="id, tenant_id" constraintName="payment_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="payment"
+                                 baseColumnNames="created_by"
+                                 constraintName="payment_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="payment"
+                                 baseColumnNames="updated_by"
+                                 constraintName="payment_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="payment"
+                                 baseColumnNames="bank_account_id, tenant_id"
+                                 constraintName="payment_bank_account_id_tenant_id_fkey"
+                                 referencedTableName="managed_bank_account"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="payment"
+                                 baseColumnNames="import_id, tenant_id"
+                                 constraintName="payment_import_id_tenant_id_fkey"
+                                 referencedTableName="bank_statement_import"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="payment"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="payment_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <sql splitStatements="false"><![CDATA[
+CREATE UNIQUE INDEX payment_bank_reference_once ON payment (bank_account_id, bank_reference)
+    WHERE bank_reference IS NOT NULL;
+        ]]></sql>
+        <createIndex indexName="payment_lease_idx" tableName="payment">
+            <column name="lease_id"/>
+        </createIndex>
+        <createIndex indexName="payment_status_idx" tableName="payment">
+            <column name="tenant_id"/>
+            <column name="status"/>
+            <column name="booking_date"/>
+        </createIndex>
+        <createTable tableName="payment_allocation">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="payment_allocation_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="payment_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="charge_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE payment_allocation ADD CONSTRAINT payment_allocation_amount_check CHECK (amount > 0);
+        ]]></sql>
+        <addUniqueConstraint tableName="payment_allocation"
+                             columnNames="payment_id, charge_id"
+                             constraintName="payment_allocation_payment_id_charge_id_key"/>
+        <addForeignKeyConstraint baseTableName="payment_allocation"
+                                 baseColumnNames="created_by"
+                                 constraintName="payment_allocation_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="payment_allocation"
+                                 baseColumnNames="updated_by"
+                                 constraintName="payment_allocation_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="payment_allocation"
+                                 baseColumnNames="payment_id, tenant_id"
+                                 constraintName="payment_allocation_payment_id_tenant_id_fkey"
+                                 referencedTableName="payment"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- Charges with allocations cannot be deleted. -->
+        <addForeignKeyConstraint baseTableName="payment_allocation"
+                                 baseColumnNames="charge_id, tenant_id"
+                                 constraintName="payment_allocation_charge_id_tenant_id_fkey"
+                                 referencedTableName="charge"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="payment_allocation_charge_idx" tableName="payment_allocation">
+            <column name="charge_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['managed_bank_account', 'managed_bank_account_property', 'bank_statement_import',
+                             'payment', 'payment_allocation'] LOOP
+        EXECUTE format('CREATE INDEX %I ON %I (tenant_id)', t || '_tenant_idx', t);
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+                            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I
+                            USING (tenant_id = current_tenant_id())
+                            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END
+$$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE payment_allocation, payment, bank_statement_import, managed_bank_account_property, managed_bank_account;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

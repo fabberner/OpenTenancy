@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Protokoll</title>
+  <style>
+    @page { size: A4; margin: 20mm 18mm 20mm 22mm; }
+    body { font-family: 'Liberation Sans'; font-size: 9.5pt; color: #000; line-height: 1.35; }
+    h1 { font-size: 13pt; font-weight: bold; margin: 0 0 2mm; }
+    h2 { font-size: 11pt; font-weight: bold; margin: 5mm 0 1mm; }
+    table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9pt; }
+    th, td { padding: 1.1mm 1.4mm; text-align: left; border-bottom: 0.5pt solid #999; vertical-align: top; }
+    .muted { color: #555; }
+    .item { margin-bottom: 4mm; }
+    .sign { margin-top: 14mm; }
+    .sign td { border-bottom: none; border-top: 0.5pt solid #000; padding-top: 1mm; width: 33%; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${title}">Protokoll</h1>
+  <p><strong th:text="${community}">WEG</strong>, <span th:text="${propertyAddress}">Adresse</span></p>
+  <p th:text="${intro}">Versammlung am …</p>
+  <p><span th:text="${text.chair}">Versammlungsleitung</span>: <span th:text="${chair}">Name</span> ·
+    <span th:text="${text.writer}">Protokoll</span>: <span th:text="${writer}">Name</span></p>
+  <h2 th:text="${text.attendance}">Anwesenheit</h2>
+  <table>
+    <thead><tr><th th:text="${text.unit}">Einheit</th><th th:text="${text.share}">MEA</th>
+      <th th:text="${text.owners}">Eigentümer</th><th th:text="${text.mode}">Teilnahme</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${attendance}"><td th:text="${row.unit}">W1</td><td th:text="${row.share}">300</td>
+        <td th:text="${row.owners}">Name</td><td th:text="${row.mode}">anwesend</td></tr>
+    </tbody>
+  </table>
+  <p class="muted" th:text="${represented}">Vertreten</p>
+  <h2 th:text="${text.agenda}">Tagesordnung</h2>
+  <div class="item" th:each="item : ${items}">
+    <strong><span th:text="${item.position}">TOP 1</span>: <span th:text="${item.title}">Titel</span></strong>
+    <div th:if="${item.proposal}"><em th:text="${text.proposal}">Beschlussvorschlag</em>: <span th:text="${item.proposal}">…</span></div>
+    <div th:if="${item.result}"><strong th:text="${item.result}">angenommen</strong></div>
+    <div class="muted" th:if="${item.number}" th:text="${item.number}">Beschluss Nr. 1</div>
+  </div>
+  <p class="muted" th:text="${signatures}">Unterschriften</p>
+  <table class="sign"><tr><td th:text="${text.chair}">Versammlungsleitung</td><td>Wohnungseigentümer/in</td><td>Verwaltungsbeirat</td></tr></table>
+</body>
+</html>

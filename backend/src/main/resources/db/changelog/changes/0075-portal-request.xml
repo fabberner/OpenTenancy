@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0075-portal-request" author="opentenancy">
+        <comment>
+            Requests from the portal (requirement 059, ADR-029, decisions 168-172): one table for all types with the
+            type's data as JSON, the decision and the result; messages between requester and management (internal
+            notes are never shown in the portal); attachments are documents of the request; the review task refers
+            to the request.
+        </comment>
+        <createTable tableName="portal_request">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="portal_request_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="contact_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="portal_account_id" type="bigint"/>
+            <column name="property_id" type="bigint"/>
+            <column name="unit_id" type="bigint"/>
+            <column name="lease_id" type="bigint"/>
+            <column name="payload" type="jsonb">
+                <constraints nullable="false"/>
+            </column>
+            <column name="submitted_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="decided_by" type="bigint"/>
+            <column name="decided_at" type="timestamptz"/>
+            <column name="answer" type="text"/>
+            <column name="result_type" type="varchar(30)"/>
+            <column name="result_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="portal_request" columnNames="id, tenant_id"
+                             constraintName="portal_request_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="portal_request" baseColumnNames="tenant_id"
+                                 constraintName="portal_request_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="portal_request" baseColumnNames="contact_id, tenant_id"
+                                 constraintName="portal_request_contact_id_tenant_id_fkey"
+                                 referencedTableName="contact" referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="portal_request" baseColumnNames="property_id, tenant_id"
+                                 constraintName="portal_request_property_id_tenant_id_fkey"
+                                 referencedTableName="property" referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="portal_request" baseColumnNames="unit_id, tenant_id"
+                                 constraintName="portal_request_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit" referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="portal_request" baseColumnNames="lease_id, tenant_id"
+                                 constraintName="portal_request_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease" referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="portal_request" baseColumnNames="decided_by"
+                                 constraintName="portal_request_decided_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="portal_request" baseColumnNames="created_by"
+                                 constraintName="portal_request_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="portal_request" baseColumnNames="updated_by"
+                                 constraintName="portal_request_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <createIndex indexName="portal_request_contact_id_idx" tableName="portal_request">
+            <column name="contact_id"/>
+        </createIndex>
+        <createIndex indexName="portal_request_lease_id_idx" tableName="portal_request">
+            <column name="lease_id"/>
+        </createIndex>
+        <createIndex indexName="portal_request_property_id_idx" tableName="portal_request">
+            <column name="property_id"/>
+        </createIndex>
+        <createIndex indexName="portal_request_unit_id_idx" tableName="portal_request">
+            <column name="unit_id"/>
+        </createIndex>
+        <createIndex indexName="portal_request_portal_account_id_idx" tableName="portal_request">
+            <column name="portal_account_id"/>
+        </createIndex>
+
+        <createTable tableName="portal_request_message">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="portal_request_message_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="request_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="text" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="internal" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="question" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="portal_account_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="portal_request_message" baseColumnNames="tenant_id"
+                                 constraintName="portal_request_message_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="portal_request_message" baseColumnNames="request_id, tenant_id"
+                                 constraintName="portal_request_message_request_id_tenant_id_fkey"
+                                 referencedTableName="portal_request" referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="portal_request_message" baseColumnNames="created_by"
+                                 constraintName="portal_request_message_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="portal_request_message" baseColumnNames="updated_by"
+                                 constraintName="portal_request_message_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <createIndex indexName="portal_request_message_request_id_idx" tableName="portal_request_message">
+            <column name="request_id"/>
+        </createIndex>
+
+        <addColumn tableName="document">
+            <column name="portal_request_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="document" baseColumnNames="portal_request_id, tenant_id"
+                                 constraintName="document_portal_request_id_tenant_id_fkey"
+                                 referencedTableName="portal_request" referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="document_portal_request_id_idx" tableName="document">
+            <column name="portal_request_id"/>
+        </createIndex>
+        <addColumn tableName="task">
+            <column name="portal_request_id" type="bigint"/>
+        </addColumn>
+        <createIndex indexName="task_portal_request_id_idx" tableName="task">
+            <column name="portal_request_id"/>
+        </createIndex>
+
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE portal_request ADD CONSTRAINT portal_request_type_check
+    CHECK (type IN ('CONTACT_CHANGE', 'CO_RESIDENT', 'SUBLEASE', 'LANDLORD_CONFIRMATION', 'METER_READING', 'OTHER'));
+ALTER TABLE portal_request ADD CONSTRAINT portal_request_status_check
+    CHECK (status IN ('SUBMITTED', 'IN_REVIEW', 'WAITING_FOR_REQUESTER', 'APPROVED', 'REJECTED', 'WITHDRAWN'));
+ALTER TABLE portal_request ADD CONSTRAINT portal_request_answer_check CHECK (length(answer) <= 4000);
+ALTER TABLE portal_request ADD CONSTRAINT portal_request_portal_account_id_tenant_id_fkey
+    FOREIGN KEY (portal_account_id, tenant_id) REFERENCES portal_account (id, tenant_id)
+    ON DELETE SET NULL (portal_account_id);
+ALTER TABLE portal_request_message ADD CONSTRAINT portal_request_message_text_check
+    CHECK (length(text) BETWEEN 1 AND 4000);
+ALTER TABLE portal_request_message ADD CONSTRAINT portal_request_message_portal_account_id_tenant_id_fkey
+    FOREIGN KEY (portal_account_id, tenant_id) REFERENCES portal_account (id, tenant_id)
+    ON DELETE SET NULL (portal_account_id);
+-- Attachments of a request are its documents.
+ALTER TABLE document DROP CONSTRAINT document_one_owner;
+ALTER TABLE document ADD CONSTRAINT document_one_owner
+    CHECK (num_nonnulls(property_id, contact_id, lease_id, ticket_id, portal_request_id) = 1);
+-- The review task of a request.
+ALTER TABLE task ADD CONSTRAINT task_portal_request_id_tenant_id_fkey
+    FOREIGN KEY (portal_request_id, tenant_id) REFERENCES portal_request (id, tenant_id)
+    ON DELETE SET NULL (portal_request_id);
+
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON portal_request
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON portal_request
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON portal_request_message
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON portal_request_message
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE portal_request ENABLE ROW LEVEL SECURITY;
+ALTER TABLE portal_request FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON portal_request
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+ALTER TABLE portal_request_message ENABLE ROW LEVEL SECURITY;
+ALTER TABLE portal_request_message FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON portal_request_message
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+
+-- The data of a request holds personal data (names, addresses, bank accounts): masked in the audit log.
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES ('portal_request', 'payload', 'MASK');
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('portal_request_message', 'request_id', 'portal_request');
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM audit_parent WHERE table_name = 'portal_request_message';
+DELETE FROM audit_column_rule WHERE table_name = 'portal_request';
+ALTER TABLE task DROP CONSTRAINT task_portal_request_id_tenant_id_fkey;
+ALTER TABLE task DROP COLUMN portal_request_id;
+ALTER TABLE document DROP CONSTRAINT document_one_owner;
+DELETE FROM document WHERE portal_request_id IS NOT NULL;
+ALTER TABLE document DROP COLUMN portal_request_id;
+ALTER TABLE document ADD CONSTRAINT document_one_owner
+    CHECK (num_nonnulls(property_id, contact_id, lease_id, ticket_id) = 1);
+DROP TABLE portal_request_message;
+DROP TABLE portal_request;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

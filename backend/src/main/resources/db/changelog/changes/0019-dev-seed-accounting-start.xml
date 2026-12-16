@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0019-dev-seed-accounting-start" author="opentenancy" context="dev">
+        <comment>
+            Demo organizations start their accounting two months before the migration date, so the demo leases get the
+            charges of a few months instead of many years (local development only).
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+UPDATE organization
+SET accounting_start_date = (date_trunc('month', current_date) - interval '2 months')::date
+WHERE name IN ('Demo Property Management A', 'Demo Landlord B');
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+UPDATE organization SET accounting_start_date = NULL WHERE name IN ('Demo Property Management A', 'Demo Landlord B');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

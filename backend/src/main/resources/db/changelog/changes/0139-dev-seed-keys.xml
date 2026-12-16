@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0139-dev-seed-keys" author="opentenancy" context="dev">
+        <comment>
+            Demo key register of Wohnanlage Lindenhof (requirement 176, local development only): a locking system
+            with the group keys of WE 01 (two issued to the lease of Jonas Schulz, so the tenant portal shows them),
+            a master key held by the caretaker and a lost cellar key.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO locking_system (tenant_id, property_id, name, manufacturer, system_number, security_card_location)
+SELECT p.tenant_id, p.id, 'Schließanlage Lindenhof', 'ABUS', 'ZA-4711', 'Tresor im Büro'
+FROM property p WHERE p.name = 'Wohnanlage Lindenhof';
+INSERT INTO key_type (tenant_id, property_id, locking_system_id, name, kind)
+SELECT s.tenant_id, s.property_id, s.id, t.name, t.kind
+FROM (VALUES ('WE 01 – Gruppenschlüssel', 'APARTMENT'), ('Generalschlüssel', 'MASTER'), ('Keller', 'CELLAR'))
+     AS t (name, kind)
+JOIN locking_system s ON s.name = 'Schließanlage Lindenhof';
+INSERT INTO key_lock (tenant_id, key_type_id, name)
+SELECT k.tenant_id, k.id, l.lock
+FROM (VALUES ('WE 01 – Gruppenschlüssel', 'Haustür Haus A'), ('WE 01 – Gruppenschlüssel', 'Wohnung WE 01'),
+             ('WE 01 – Gruppenschlüssel', 'Keller WE 01'), ('Keller', 'Kellertür Haus A'))
+     AS l (type, lock)
+JOIN key_type k ON k.name = l.type;
+INSERT INTO key_item (tenant_id, key_type_id, number)
+SELECT k.tenant_id, k.id, n.number
+FROM key_type k
+JOIN (VALUES ('WE 01 – Gruppenschlüssel', '1'), ('WE 01 – Gruppenschlüssel', '2'),
+             ('WE 01 – Gruppenschlüssel', '3'), ('Generalschlüssel', '1'), ('Keller', '1'), ('Keller', '2'))
+     AS n (type, number) ON n.type = k.name;
+UPDATE key_item i SET status = 'ISSUED', lease_id = l.id, issued_on = l.start_date
+FROM key_type k, lease l
+JOIN lease_party lp ON lp.lease_id = l.id
+JOIN contact c ON c.id = lp.contact_id AND c.display_name = 'Schulz, Jonas'
+WHERE i.key_type_id = k.id AND k.name = 'WE 01 – Gruppenschlüssel' AND i.number IN ('1', '2')
+  AND l.tenant_id = k.tenant_id;
+UPDATE key_item i SET status = 'ISSUED', contact_id = c.id, issued_on = DATE '2024-01-01'
+FROM key_type k, contact c
+WHERE i.key_type_id = k.id AND k.name = 'Generalschlüssel' AND c.company_name = 'Hausmeisterservice Schmidt GmbH'
+  AND c.tenant_id = k.tenant_id;
+UPDATE key_item i SET status = 'LOST'
+FROM key_type k WHERE i.key_type_id = k.id AND k.name = 'Keller' AND i.number = '2';
+INSERT INTO key_event (tenant_id, key_item_id, kind, event_date, lease_id, contact_id)
+SELECT i.tenant_id, i.id, 'ISSUE', i.issued_on, i.lease_id, i.contact_id
+FROM key_item i WHERE i.status = 'ISSUED';
+INSERT INTO key_event (tenant_id, key_item_id, kind, event_date, note)
+SELECT i.tenant_id, i.id, 'LOSS', CURRENT_DATE - 20, 'Beim Ablesen verloren; Kosten trägt die Verwaltung.'
+FROM key_item i WHERE i.status = 'LOST';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM locking_system WHERE name = 'Schließanlage Lindenhof';
+DELETE FROM key_type WHERE name IN ('WE 01 – Gruppenschlüssel', 'Generalschlüssel', 'Keller');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,49 @@
+// Breakpoints of the interface (requirement 190, decision 554). Three ranges – phone below 600 px, tablet below
+// 960 px, desktop from 960 px – and nothing else; core/layout/breakpoints.ts has the same values for TypeScript.
+//
+// Layouts that depend on the room next to the menu (editors with a preview, master and detail panes) use the
+// content mixins instead: they ask the width of the main area (`container: main`), not of the window.
+$phone: 600px;
+$tablet: 960px;
+
+/// Phones (below 600 px).
+@mixin phone {
+  @media (max-width: #{$phone - 0.02px}) {
+    @content;
+  }
+}
+
+/// Phones and tablets (below 960 px).
+@mixin tablet {
+  @media (max-width: #{$tablet - 0.02px}) {
+    @content;
+  }
+}
+
+/// From tablets on (600 px and wider).
+@mixin from-tablet {
+  @media (min-width: $phone) {
+    @content;
+  }
+}
+
+/// Desktops (960 px and wider).
+@mixin desktop {
+  @media (min-width: $tablet) {
+    @content;
+  }
+}
+
+/// The main area is narrower than $width.
+@mixin content-below($width) {
+  @container main (width < #{$width}) {
+    @content;
+  }
+}
+
+/// The main area is at least $width wide.
+@mixin content-from($width) {
+  @container main (width >= #{$width}) {
+    @content;
+  }
+}

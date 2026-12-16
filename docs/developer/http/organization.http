@@ -1,0 +1,9 @@
+# Organization and users. Run auth.http first.
+
+### The organization
+GET {{host}}/api/v1/organization
+Authorization: Bearer {{token}}
+
+### Users (needs USER_ADMIN)
+GET {{host}}/api/v1/users
+Authorization: Bearer {{token}}

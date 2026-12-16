@@ -1,0 +1,16 @@
+// Spacing of the interface (requirement 190, decision 554): gaps, margins and paddings take one of these steps.
+// The custom properties are defined once in styles.scss; components use them through var(--ot-space-n).
+$steps: (
+  1: 4px,
+  2: 8px,
+  3: 12px,
+  4: 16px,
+  5: 24px,
+  6: 32px,
+);
+
+@mixin custom-properties {
+  @each $step, $value in $steps {
+    --ot-space-#{$step}: #{$value};
+  }
+}

@@ -1,0 +1,410 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <ot-accounting-tabs />
+  <ot-page-header
+    ><div class="ot-title">
+      <h1>{{ t('directDebit.title') }}</h1>
+      <ot-help-link chapter="direct-debit" anchor="runs" /></div
+  ></ot-page-header>
+  <p class="hint">{{ t('directDebit.hint') }}</p>
+  @if (busy() || runs.isLoading() || run.isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (creditorMissing()) {
+    <ot-notice tone="error" role="alert" data-testid="creditor-missing">
+      {{ t('directDebit.creditorId.missing') }}
+    </ot-notice>
+  }
+
+  <mat-tab-group mat-stretch-tabs="false" class="ot-segment-tabs">
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">event_repeat</mat-icon
+        >{{ t('directDebit.tabs.runs') }}</ng-template
+      >
+      @if (run.hasValue() && run.value(); as r) {
+        <div class="tab-actions start">
+          <button matButton type="button" data-testid="run-back" (click)="selectedId.set(null)">
+            <mat-icon>arrow_back</mat-icon>{{ t('directDebit.runs.back') }}
+          </button>
+        </div>
+        <mat-card appearance="outlined" data-testid="run-detail">
+          <mat-card-header>
+            <mat-card-title>{{ monthOf(r, lang) }} · {{ r.bankAccountName }}</mat-card-title>
+            <mat-card-subtitle>
+              {{ t('directDebit.runs.collectionDate') }} {{ formatDate(r.collectionDate, lang) }} ·
+              <span data-testid="run-status">{{ t('directDebit.runs.statuses.' + r.status) }}</span>
+              ·
+              {{
+                t('directDebit.runs.summary', {
+                  count: r.lineCount,
+                  total: formatMoney(r.total, lang),
+                })
+              }}
+              @if (r.returned) {
+                ·
+                <span class="error">{{
+                  t('directDebit.runs.returned', { count: r.returned })
+                }}</span>
+              }
+            </mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            @if (r.lines?.length) {
+              <div class="ot-scroll-x">
+                <table
+                  otPhoneCards="debtor"
+                  [phoneHidden]="['mandate', 'sequence']"
+                  class="lines"
+                  data-testid="run-lines"
+                >
+                  <thead>
+                    <tr>
+                      @if (r.status === 'DRAFT') {
+                        <th data-column="included" scope="col">
+                          {{ t('directDebit.runs.columns.included') }}
+                        </th>
+                      }
+                      <th data-column="debtor" scope="col">
+                        {{ t('directDebit.runs.columns.debtor') }}
+                      </th>
+                      <th data-column="mandate" scope="col">
+                        {{ t('directDebit.runs.columns.mandate') }}
+                      </th>
+                      <th data-column="sequence" scope="col">
+                        {{ t('directDebit.runs.columns.sequence') }}
+                      </th>
+                      <th data-column="amount" scope="col" class="amount">
+                        {{ t('directDebit.runs.columns.amount') }}
+                      </th>
+                      <th data-column="status" scope="col">
+                        {{ t('directDebit.runs.columns.status') }}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (l of r.lines; track l.id) {
+                      <tr [attr.data-testid]="'run-line-' + l.id" [class.excluded]="!l.included">
+                        @if (r.status === 'DRAFT') {
+                          <td>
+                            <mat-checkbox
+                              [checked]="l.included"
+                              [disabled]="busy() || !currentUser.canEditAccounting()"
+                              disabledInteractive
+                              [matTooltip]="
+                                !currentUser.canEditAccounting() ? t('common.roleMayNotChange') : ''
+                              "
+                              [aria-label]="
+                                t('directDebit.runs.columns.included') + ' ' + l.debtorName
+                              "
+                              (change)="setIncluded(l, $event.checked)"
+                            />
+                          </td>
+                        }
+                        <td>
+                          @if (l.leaseId) {
+                            <a
+                              [routerLink]="['/leases', l.leaseId]"
+                              [queryParams]="{ tab: 'account' }"
+                              >{{ l.debtorName }}</a
+                            >
+                          } @else if (l.unitAccountId) {
+                            <a [routerLink]="['/unit-accounts', l.unitAccountId]">{{
+                              l.debtorName
+                            }}</a>
+                          } @else {
+                            {{ l.debtorName }}
+                          }
+                        </td>
+                        <td>{{ l.mandateReference }}</td>
+                        <td>{{ t('directDebit.runs.sequence.' + l.sequenceType) }}</td>
+                        <td class="amount">{{ formatMoney(l.amount, lang) }}</td>
+                        <td>
+                          {{ t('directDebit.runs.lineStatuses.' + l.status) }}
+                          @if (l.returnReason) {
+                            <ot-notice tone="error">{{
+                              returnReason(l.returnReason, t)
+                            }}</ot-notice>
+                          }
+                          @if (l.notifyNeeded && r.status === 'DRAFT') {
+                            <ot-notice tone="warning" data-testid="line-notify-needed">
+                              {{ t('directDebit.runs.notifyNeeded') }}
+                              @if (currentUser.canEditAccounting()) {
+                                <button
+                                  matButton
+                                  type="button"
+                                  data-testid="line-mark-notified"
+                                  [disabled]="busy()"
+                                  (click)="markNotified(l)"
+                                >
+                                  {{ t('directDebit.runs.markNotified') }}
+                                </button>
+                              }
+                            </ot-notice>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <ot-empty-state [text]="t('directDebit.runs.noLines')" />
+            }
+            @if (r.status === 'DRAFT') {
+              <p class="hint">{{ t('directDebit.runs.fileHint') }}</p>
+            } @else if (r.fileCreatedAt) {
+              <p class="hint">{{ formatDateTime(r.fileCreatedAt, lang) }}</p>
+            }
+          </mat-card-content>
+          @if (currentUser.canEditAccounting()) {
+            <mat-card-actions align="end" class="wrap">
+              @if (r.status === 'DRAFT') {
+                <button
+                  matButton
+                  type="button"
+                  data-testid="run-delete"
+                  [disabled]="busy()"
+                  (click)="remove(lang)"
+                >
+                  {{ t('directDebit.runs.delete') }}
+                </button>
+                <button
+                  matButton="outlined"
+                  type="button"
+                  data-testid="run-pre-notify"
+                  [disabled]="busy() || !r.lineCount"
+                  disabledInteractive
+                  [matTooltip]="!r.lineCount ? t('directDebit.runs.noLines') : ''"
+                  (click)="preNotify()"
+                >
+                  <mat-icon>forward_to_inbox</mat-icon>{{ t('directDebit.runs.preNotify') }}
+                </button>
+                <button
+                  matButton="filled"
+                  type="button"
+                  data-testid="run-create-file"
+                  [disabled]="busy() || !r.lineCount"
+                  disabledInteractive
+                  [matTooltip]="!r.lineCount ? t('directDebit.runs.noLines') : ''"
+                  (click)="createFile()"
+                >
+                  <mat-icon>download</mat-icon>{{ t('directDebit.runs.createFile') }}
+                </button>
+              } @else {
+                <button
+                  matButton="outlined"
+                  type="button"
+                  data-testid="run-download"
+                  [disabled]="busy()"
+                  (click)="download()"
+                >
+                  <mat-icon>download</mat-icon>{{ t('directDebit.runs.download') }}
+                </button>
+                @if (r.status === 'CREATED') {
+                  <button
+                    matButton="filled"
+                    type="button"
+                    data-testid="run-submitted"
+                    [disabled]="busy()"
+                    (click)="submitted()"
+                  >
+                    <mat-icon>check</mat-icon>{{ t('directDebit.runs.submitted') }}
+                  </button>
+                }
+              }
+            </mat-card-actions>
+          }
+        </mat-card>
+      } @else {
+        @if (currentUser.canEditAccounting()) {
+          @if (creating()) {
+            <mat-card appearance="outlined" class="create" data-testid="run-create-card">
+              <mat-card-header>
+                <mat-card-title>{{ t('directDebit.runs.createTitle') }}</mat-card-title>
+              </mat-card-header>
+              <mat-card-content>
+                <div class="row">
+                  <mat-form-field>
+                    <mat-label>{{ t('directDebit.runs.account') }}</mat-label>
+                    <mat-select
+                      [value]="accountId()"
+                      (valueChange)="accountId.set($event)"
+                      data-testid="run-account"
+                    >
+                      @for (a of accounts.hasValue() ? accounts.value() : []; track a.id) {
+                        <mat-option [value]="a.id">{{ a.name }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field otMonthField>
+                    <mat-label>{{ t('directDebit.runs.month') }}</mat-label>
+                    <input
+                      [matDatepicker]="pickerRunMonth"
+                      matInput
+                      [ngModel]="month()"
+                      (ngModelChange)="month.set($event ?? '')"
+                      data-testid="run-month"
+                    />
+                    <mat-datepicker-toggle matIconSuffix [for]="pickerRunMonth" />
+                    <mat-datepicker #pickerRunMonth otMonthPicker />
+                  </mat-form-field>
+                  <mat-form-field>
+                    <mat-label>{{ t('directDebit.runs.collectionDate') }}</mat-label>
+                    <input
+                      [matDatepicker]="pickerCollection"
+                      matInput
+                      [ngModel]="collectionDate()"
+                      (ngModelChange)="collectionDate.set($event ?? '')"
+                      data-testid="run-collection-date"
+                    />
+                    <mat-datepicker-toggle matIconSuffix [for]="pickerCollection" />
+                    <mat-datepicker #pickerCollection />
+                  </mat-form-field>
+                </div>
+                <p class="hint">{{ t('directDebit.runs.collectionHint') }}</p>
+                <mat-checkbox
+                  [checked]="withStatements()"
+                  (change)="withStatements.set($event.checked)"
+                  data-testid="run-with-statements"
+                  >{{ t('directDebit.runs.withStatements') }}</mat-checkbox
+                >
+              </mat-card-content>
+              <mat-card-actions align="end">
+                <button matButton type="button" (click)="creating.set(false)">
+                  {{ t('common.cancel') }}
+                </button>
+                <button
+                  matButton="filled"
+                  type="button"
+                  data-testid="run-create"
+                  [disabled]="busy() || !accountId() || !month() || !collectionDate()"
+                  (click)="create()"
+                >
+                  {{ t('directDebit.runs.add') }}
+                </button>
+              </mat-card-actions>
+            </mat-card>
+          } @else {
+            <div class="tab-actions">
+              <button
+                matButton="filled"
+                type="button"
+                data-testid="run-add"
+                [disabled]="creditorMissing()"
+                disabledInteractive
+                [matTooltip]="creditorMissing() ? t('directDebit.runs.creditorMissing') : ''"
+                (click)="creating.set(true)"
+              >
+                <mat-icon>add</mat-icon>{{ t('directDebit.runs.add') }}
+              </button>
+            </div>
+          }
+        }
+        @for (r of runs.hasValue() ? runs.value().items : []; track r.id) {
+          <button type="button" class="run" [attr.data-testid]="'run-' + r.id" (click)="select(r)">
+            <span class="run-title">{{ monthOf(r, lang) }} · {{ r.bankAccountName }}</span>
+            <span class="hint">
+              {{ t('directDebit.runs.statuses.' + r.status) }} ·
+              {{ formatDate(r.collectionDate, lang) }} ·
+              {{
+                t('directDebit.runs.summary', {
+                  count: r.lineCount,
+                  total: formatMoney(r.total, lang),
+                })
+              }}
+              @if (r.returned) {
+                ·
+                <span class="error">{{
+                  t('directDebit.runs.returned', { count: r.returned })
+                }}</span>
+              }
+            </span>
+            <mat-icon aria-hidden="true">chevron_right</mat-icon>
+          </button>
+        } @empty {
+          @if (runs.hasValue()) {
+            <ot-empty-state [text]="t('directDebit.runs.empty')" />
+          }
+        }
+      }
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">badge</mat-icon
+        >{{ t('directDebit.tabs.settings') }}</ng-template
+      >
+      <div class="ot-title settings-title">
+        <h2>{{ t('directDebit.creditorId.title') }}</h2>
+        <ot-help-link chapter="direct-debit" anchor="creditor-id" />
+      </div>
+      <p class="hint">{{ t('directDebit.creditorId.hint') }}</p>
+      @if (creditor.hasValue()) {
+        <div class="row">
+          <mat-form-field
+            class="creditor"
+            [matTooltip]="
+              currentUser.canEditAccountingSettings() ? '' : t('common.roleMayNotChange')
+            "
+          >
+            <mat-label>{{ t('directDebit.creditorId.organization') }}</mat-label>
+            <input
+              matInput
+              [ngModel]="organizationId()"
+              (ngModelChange)="organizationId.set($event)"
+              [disabled]="!currentUser.canEditAccountingSettings()"
+              data-testid="creditor-id"
+            />
+          </mat-form-field>
+          @if (currentUser.canEditAccountingSettings()) {
+            <button
+              matButton="filled"
+              type="button"
+              data-testid="creditor-id-save"
+              [disabled]="busy()"
+              (click)="saveOrganizationId()"
+            >
+              {{ t('common.save') }}
+            </button>
+          }
+        </div>
+        @if (creditor.value().accounts.length) {
+          <h3>{{ t('directDebit.creditorId.accounts') }}</h3>
+          @for (a of creditor.value().accounts; track a.bankAccountId) {
+            <div class="row">
+              <mat-form-field
+                class="creditor"
+                [matTooltip]="
+                  currentUser.canEditAccountingSettings() ? '' : t('common.roleMayNotChange')
+                "
+              >
+                <mat-label>{{ t('directDebit.creditorId.account', { name: a.name }) }}</mat-label>
+                <input
+                  matInput
+                  [ngModel]="accountIds()[a.bankAccountId]"
+                  (ngModelChange)="setAccountId(a, $event)"
+                  [disabled]="!currentUser.canEditAccountingSettings()"
+                  [attr.data-testid]="'creditor-id-account-' + a.bankAccountId"
+                />
+                @if (!a.creditorId) {
+                  <mat-hint>{{ t('directDebit.creditorId.inherited') }}</mat-hint>
+                }
+              </mat-form-field>
+              @if (currentUser.canEditAccountingSettings()) {
+                <button
+                  matButton
+                  type="button"
+                  [attr.data-testid]="'creditor-id-account-save-' + a.bankAccountId"
+                  [disabled]="busy()"
+                  (click)="saveAccountId(a)"
+                >
+                  {{ t('common.save') }}
+                </button>
+              }
+            </div>
+          }
+        }
+      }
+    </mat-tab>
+  </mat-tab-group>
+</ng-container>

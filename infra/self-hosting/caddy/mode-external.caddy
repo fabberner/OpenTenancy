@@ -1,0 +1,5 @@
+# TLS mode "external": plain HTTP; the reverse proxy in front terminates TLS for OT_HOST.
+http:// {
+	import no-device-setup
+	import app
+}

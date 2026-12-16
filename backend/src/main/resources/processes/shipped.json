@@ -1,0 +1,1267 @@
+[
+  {
+    "code": "NEW_LETTING",
+    "objectType": "LEASE",
+    "reference": "LEASE_START",
+    "name": {
+      "de": "Neuvermietung",
+      "en": "New letting"
+    },
+    "description": {
+      "de": "Vom unterschriebenen Vertrag bis zur Wohnungsgeberbestätigung.",
+      "en": "From the signed contract to the landlord confirmation."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Unterschriebenen Mietvertrag erhalten",
+          "en": "Signed lease contract received"
+        },
+        "offsetDays": -14,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "UPLOAD_DOCUMENT",
+          "param": "CONTRACT"
+        }
+      },
+      {
+        "title": {
+          "de": "WBS prüfen (nur geförderte Wohnungen)",
+          "en": "Check the WBS (subsidized units only)"
+        },
+        "offsetDays": -14,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "lease:subsidy"
+        }
+      },
+      {
+        "title": {
+          "de": "Mietvertrag aktivieren",
+          "en": "Activate the lease"
+        },
+        "offsetDays": -7,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "ACTIVATE_LEASE",
+          "param": null
+        }
+      },
+      {
+        "title": {
+          "de": "Kaution erhalten (erste Rate)",
+          "en": "Deposit received (first instalment)"
+        },
+        "offsetDays": 0,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "DEPOSIT",
+          "param": "received"
+        }
+      },
+      {
+        "title": {
+          "de": "Übergabeprotokoll Einzug mit Zählerständen",
+          "en": "Move-in handover protocol with meter readings"
+        },
+        "offsetDays": 0,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "HANDOVER",
+          "param": "MOVE_IN"
+        }
+      },
+      {
+        "title": {
+          "de": "Wohnungsgeberbestätigung (§ 19 BMG, binnen zwei Wochen)",
+          "en": "Landlord confirmation (§ 19 BMG, within two weeks)"
+        },
+        "offsetDays": 14,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "LANDLORD_CONFIRMATION",
+          "param": null
+        }
+      },
+      {
+        "title": {
+          "de": "Messdienst über den neuen Mieter informieren",
+          "en": "Inform the metering service of the new tenant"
+        },
+        "offsetDays": 14,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Mieter in das Portal einladen",
+          "en": "Invite the tenants to the portal"
+        },
+        "offsetDays": 14,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "lease:parties"
+        }
+      },
+      {
+        "title": {
+          "de": "Begrüßungsschreiben",
+          "en": "Welcome letter"
+        },
+        "offsetDays": 14,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "WRITE_LETTER",
+          "param": "MOVE_IN_CONFIRMATION"
+        }
+      }
+    ]
+  },
+  {
+    "code": "TERMINATION",
+    "objectType": "LEASE",
+    "reference": "LEASE_END",
+    "name": {
+      "de": "Kündigung und Auszug",
+      "en": "Termination and move-out"
+    },
+    "description": {
+      "de": "Von der Kündigung bis zur Abrechnung der Kaution.",
+      "en": "From the termination to settling the deposit."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Kündigung prüfen (Eingang, Form, Frist) und Vertragsende eintragen",
+          "en": "Check the termination (receipt, form, notice) and enter the end date"
+        },
+        "offsetDays": 3,
+        "optional": false,
+        "waits": false,
+        "fromStart": true,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "lease:overview"
+        }
+      },
+      {
+        "title": {
+          "de": "Kündigung schriftlich bestätigen",
+          "en": "Confirm the termination in writing"
+        },
+        "offsetDays": 7,
+        "optional": false,
+        "waits": false,
+        "fromStart": true,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "WRITE_LETTER",
+          "param": "TENANT_LETTER"
+        }
+      },
+      {
+        "title": {
+          "de": "Vorabnahme ankündigen",
+          "en": "Announce the pre-inspection"
+        },
+        "offsetDays": -30,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "WRITE_LETTER",
+          "param": "APPOINTMENT"
+        }
+      },
+      {
+        "title": {
+          "de": "Vorabnahme: Reparaturen und Schönheitsreparaturen besprechen",
+          "en": "Pre-inspection: agree on repairs and decorative repairs"
+        },
+        "offsetDays": -21,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Neuvermietung planen",
+          "en": "Plan the re-letting"
+        },
+        "offsetDays": -21,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "unit"
+        }
+      },
+      {
+        "title": {
+          "de": "Übergabeprotokoll Auszug mit Zählerständen und Schlüsseln",
+          "en": "Move-out handover protocol with meter readings and keys"
+        },
+        "offsetDays": 0,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "HANDOVER",
+          "param": "MOVE_OUT"
+        }
+      },
+      {
+        "title": {
+          "de": "Alle Schlüssel aus dem Schlüsselbuch zurücknehmen",
+          "en": "Take back all keys of the register"
+        },
+        "offsetDays": 0,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "description": {
+          "de": "Noch an das Mietverhältnis ausgegebene Schlüssel stehen hier.",
+          "en": "Keys still issued to the lease are listed here."
+        },
+        "action": {
+          "kind": "RETURN_KEYS"
+        }
+      },
+      {
+        "title": {
+          "de": "Neue Anschrift des Mieters erfassen",
+          "en": "Record the forwarding address"
+        },
+        "offsetDays": 7,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "contact"
+        }
+      },
+      {
+        "title": {
+          "de": "Messdienst über den Wechsel informieren",
+          "en": "Inform the metering service of the change"
+        },
+        "offsetDays": 7,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Kaution abrechnen und zurückzahlen",
+          "en": "Settle and return the deposit"
+        },
+        "offsetDays": 180,
+        "optional": false,
+        "waits": true,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "description": {
+          "de": "Ein angemessener Betrag darf bis zur Nebenkostenabrechnung einbehalten werden.",
+          "en": "A reasonable amount may be kept until the utility statement."
+        },
+        "action": {
+          "kind": "DEPOSIT",
+          "param": "returned"
+        }
+      }
+    ]
+  },
+  {
+    "code": "DUNNING",
+    "objectType": "LEASE",
+    "reference": "START",
+    "name": {
+      "de": "Mahnung",
+      "en": "Dunning"
+    },
+    "description": {
+      "de": "Mahnstufen bis zum Ausgleich des Rückstands.",
+      "en": "Reminder levels until the arrears are settled."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Offene Posten und nicht zugeordnete Zahlungen prüfen",
+          "en": "Check open items and unallocated payments"
+        },
+        "offsetDays": 0,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "lease:account"
+        }
+      },
+      {
+        "title": {
+          "de": "Zahlungserinnerung",
+          "en": "Payment reminder"
+        },
+        "offsetDays": 1,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "DUNNING",
+          "param": "1"
+        }
+      },
+      {
+        "title": {
+          "de": "Zweite Mahnung",
+          "en": "Second reminder"
+        },
+        "offsetDays": 15,
+        "optional": false,
+        "waits": true,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "DUNNING",
+          "param": "2"
+        }
+      },
+      {
+        "title": {
+          "de": "Letzte Mahnung",
+          "en": "Final reminder"
+        },
+        "offsetDays": 29,
+        "optional": false,
+        "waits": true,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "DUNNING",
+          "param": "3"
+        }
+      },
+      {
+        "title": {
+          "de": "Fristlose Kündigung wegen Zahlungsverzugs prüfen (§ 543 Abs. 2 Nr. 3, § 569 Abs. 3 BGB)",
+          "en": "Check termination without notice for arrears (§ 543 (2) no. 3, § 569 (3) BGB)"
+        },
+        "offsetDays": 35,
+        "optional": true,
+        "waits": true,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Rückstand ausgeglichen",
+          "en": "Arrears settled"
+        },
+        "offsetDays": 60,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "lease:account"
+        }
+      }
+    ]
+  },
+  {
+    "code": "RENT_INCREASE",
+    "objectType": "LEASE",
+    "reference": "START",
+    "name": {
+      "de": "Mieterhöhung",
+      "en": "Rent increase"
+    },
+    "description": {
+      "de": "Von der Prüfung bis zur Zustimmung oder Klage.",
+      "en": "From the check to the consent or legal action."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Zulässigkeit prüfen (letzte Änderung, Kappungsgrenze, Wartefrist, Index oder Vergleichsmiete)",
+          "en": "Check the permissibility (last change, capping limit, waiting period, index or comparative rent)"
+        },
+        "offsetDays": 0,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "lease:rent"
+        }
+      },
+      {
+        "title": {
+          "de": "Mieterhöhung erklären",
+          "en": "Declare the rent increase"
+        },
+        "offsetDays": 7,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "RENT_INCREASE",
+          "param": "declared"
+        }
+      },
+      {
+        "title": {
+          "de": "Zustimmung erhalten oder Erhöhung wirksam",
+          "en": "Consent received or increase effective"
+        },
+        "offsetDays": 90,
+        "optional": false,
+        "waits": true,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "RENT_INCREASE",
+          "param": "effective"
+        }
+      },
+      {
+        "title": {
+          "de": "Ohne Zustimmung: Klage innerhalb der Frist prüfen (§ 558b Abs. 2 BGB)",
+          "en": "No consent: decide on legal action within the deadline (§ 558b (2) BGB)"
+        },
+        "offsetDays": 100,
+        "optional": true,
+        "waits": true,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Eigentümer informieren",
+          "en": "Inform the owner"
+        },
+        "offsetDays": 100,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      }
+    ]
+  },
+  {
+    "code": "UTILITY_STATEMENT",
+    "objectType": "PROPERTY",
+    "reference": "DATE",
+    "name": {
+      "de": "Nebenkostenabrechnung",
+      "en": "Utility statement"
+    },
+    "description": {
+      "de": "Vom Abrechnungszeitraum bis zum Versand an die Mieter; Bezugsdatum ist das Ende des Abrechnungszeitraums.",
+      "en": "From the statement period to sending it to the tenants; the reference date is the end of the period."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Zählerstände zum Ende des Zeitraums",
+          "en": "Meter readings at the end of the period"
+        },
+        "offsetDays": -14,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "READING_REQUEST",
+          "param": "create"
+        }
+      },
+      {
+        "title": {
+          "de": "Alle Rechnungen des Zeitraums erfasst",
+          "en": "All bills of the period recorded"
+        },
+        "offsetDays": 60,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "property:costs"
+        }
+      },
+      {
+        "title": {
+          "de": "Heizkostenabrechnung des Messdienstes erfasst",
+          "en": "Heating cost statement of the metering service entered"
+        },
+        "offsetDays": 90,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "property:costs"
+        }
+      },
+      {
+        "title": {
+          "de": "Abrechnungslauf anlegen und prüfen",
+          "en": "Create and check the statement run"
+        },
+        "offsetDays": 120,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "STATEMENT_RUN",
+          "param": "create"
+        }
+      },
+      {
+        "title": {
+          "de": "Abrechnungen abschließen",
+          "en": "Finalize the statements"
+        },
+        "offsetDays": 150,
+        "optional": false,
+        "waits": true,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "STATEMENT_RUN",
+          "param": "finalize"
+        }
+      },
+      {
+        "title": {
+          "de": "Abrechnungen versenden (Frist: 12 Monate nach dem Zeitraum)",
+          "en": "Send the statements (deadline: 12 months after the period)"
+        },
+        "offsetDays": 180,
+        "optional": false,
+        "waits": true,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "STATEMENT_RUN",
+          "param": "send"
+        }
+      },
+      {
+        "title": {
+          "de": "Vorauszahlungen anpassen (§ 560 Abs. 4 BGB)",
+          "en": "Adjust the prepayments (§ 560 (4) BGB)"
+        },
+        "offsetDays": 210,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "property:leases"
+        }
+      }
+    ]
+  },
+  {
+    "code": "REPAIR",
+    "objectType": "TICKET",
+    "reference": "TICKET_DATE",
+    "name": {
+      "de": "Reparatur",
+      "en": "Repair"
+    },
+    "description": {
+      "de": "Von der Schadensmeldung bis zur Rechnung.",
+      "en": "From the damage report to the invoice."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Schaden einschätzen (Melder kontaktieren, Fotos)",
+          "en": "Assess the damage (contact the reporter, photos)"
+        },
+        "offsetDays": 1,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "ticket"
+        }
+      },
+      {
+        "title": {
+          "de": "Angebote einholen",
+          "en": "Obtain quotes"
+        },
+        "offsetDays": 7,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Freigabe des Eigentümers über dem Kostenrahmen",
+          "en": "Owner approval above the cost limit"
+        },
+        "offsetDays": 10,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Handwerker beauftragen",
+          "en": "Order the contractor"
+        },
+        "offsetDays": 3,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "WRITE_LETTER",
+          "param": "CONTRACTOR_ORDER"
+        }
+      },
+      {
+        "title": {
+          "de": "Termin den Mietern ankündigen",
+          "en": "Announce the appointment to the tenants"
+        },
+        "offsetDays": 5,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Erledigte Arbeit prüfen",
+          "en": "Check the completed work"
+        },
+        "offsetDays": 21,
+        "optional": false,
+        "waits": true,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Rechnung des Handwerkers erfassen",
+          "en": "Record the contractor's bill"
+        },
+        "offsetDays": 35,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "property:costs"
+        }
+      },
+      {
+        "title": {
+          "de": "Ticket schließen",
+          "en": "Close the ticket"
+        },
+        "offsetDays": 35,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "TICKET_DONE",
+          "param": null
+        }
+      },
+      {
+        "title": {
+          "de": "Versicherungsschaden melden",
+          "en": "Report an insured damage to the insurance"
+        },
+        "offsetDays": 7,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      }
+    ]
+  },
+  {
+    "code": "ANNUAL_INSPECTION",
+    "objectType": "PROPERTY",
+    "reference": "DATE",
+    "name": {
+      "de": "Jahresbegehung",
+      "en": "Annual inspection"
+    },
+    "description": {
+      "de": "Begehung der Liegenschaft mit Checkliste; Bezugsdatum ist der Termin der Begehung.",
+      "en": "Walk-through of the property with a checklist; the reference date is the day of the inspection."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Begehung den Mietern ankündigen",
+          "en": "Announce the inspection to the tenants"
+        },
+        "offsetDays": -14,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Begehung mit Checkliste",
+          "en": "Walk-through with checklist"
+        },
+        "offsetDays": 0,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "description": {
+          "de": "Dach und Rinnen, Fassade, Fenster, Treppenhaus und Beleuchtung, Keller, Heizungsraum, Spielplatz, Außenanlagen und Bäume, Brandschutz (Fluchtwege, Rauchwarnmelder).",
+          "en": "Roof and gutters, facade, windows, staircase and lighting, basement, heating room, playground, outdoor areas and trees, fire safety (escape routes, smoke detectors)."
+        }
+      },
+      {
+        "title": {
+          "de": "Fällige Wartungen der Bauteile prüfen",
+          "en": "Check the due maintenance of components"
+        },
+        "offsetDays": 0,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "property:meters"
+        }
+      },
+      {
+        "title": {
+          "de": "Zustandsfotos aufnehmen",
+          "en": "Take condition pictures"
+        },
+        "offsetDays": 0,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "UPLOAD_DOCUMENT",
+          "param": "PICTURE"
+        }
+      },
+      {
+        "title": {
+          "de": "Mängel als Tickets erfassen",
+          "en": "Record defects as tickets"
+        },
+        "offsetDays": 3,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "CREATE_TICKET",
+          "param": null
+        }
+      },
+      {
+        "title": {
+          "de": "Bericht an Eigentümer oder Beirat",
+          "en": "Inspection report to the owner or advisory board"
+        },
+        "offsetDays": 14,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "UPLOAD_DOCUMENT",
+          "param": "PROTOCOL"
+        }
+      }
+    ]
+  },
+  {
+    "code": "REPAIR_NEEDS",
+    "objectType": "PROPERTY",
+    "reference": "START",
+    "name": {
+      "de": "Instandhaltungsbedarf erfassen",
+      "en": "Recording repair needs"
+    },
+    "description": {
+      "de": "Bedarf sammeln, schätzen, priorisieren und beschließen lassen.",
+      "en": "Collect, estimate, prioritize and have the needs approved."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Bedarf aus Begehung, Tickets und Alter der Bauteile sammeln",
+          "en": "Collect needs from inspection, tickets and component ages"
+        },
+        "offsetDays": 0,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "property:tickets"
+        }
+      },
+      {
+        "title": {
+          "de": "Kosten schätzen oder Angebote einholen",
+          "en": "Estimate costs or obtain quotes"
+        },
+        "offsetDays": 30,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Priorisieren: dringend, dieses Jahr, später",
+          "en": "Prioritize: urgent, this year, later"
+        },
+        "offsetDays": 35,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Mietobjekte: Freigabe des Eigentümers",
+          "en": "Rental properties: get the owner's approval"
+        },
+        "offsetDays": 45,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "WEG: Beschlussvorlage für Versammlung oder Wirtschaftsplan",
+          "en": "WEG: prepare the proposal for the meeting or the budget"
+        },
+        "offsetDays": 45,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "property:weg"
+        }
+      },
+      {
+        "title": {
+          "de": "Tickets für die beschlossenen Maßnahmen anlegen",
+          "en": "Create tickets for the approved measures"
+        },
+        "offsetDays": 60,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "CREATE_TICKET",
+          "param": null
+        }
+      }
+    ]
+  },
+  {
+    "code": "METER_READING",
+    "objectType": "PROPERTY",
+    "reference": "DATE",
+    "name": {
+      "de": "Zählerablesung",
+      "en": "Meter reading"
+    },
+    "description": {
+      "de": "Ableseaufforderung an die Mieter, Freigabe und Nachablesung; Bezugsdatum ist das Ablesedatum.",
+      "en": "Reading request to the tenants, approval and reading the rest; the reference date is the reading date."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Ableseaufforderung an die Mieter",
+          "en": "Open the reading request for the tenants"
+        },
+        "offsetDays": -14,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "READING_REQUEST",
+          "param": "create"
+        }
+      },
+      {
+        "title": {
+          "de": "Gemeldete Zählerstände freigeben",
+          "en": "Approve the reported readings"
+        },
+        "offsetDays": 14,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "requests"
+        }
+      },
+      {
+        "title": {
+          "de": "Fehlende Zähler selbst ablesen und Aufforderung abschließen",
+          "en": "Read the missing meters yourself and close the request"
+        },
+        "offsetDays": 21,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "READING_REQUEST",
+          "param": "close"
+        }
+      },
+      {
+        "title": {
+          "de": "Stände an den Messdienst übermitteln",
+          "en": "Pass the readings to the metering service"
+        },
+        "offsetDays": 28,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      }
+    ]
+  },
+  {
+    "code": "SHUT_OFF_VALVES",
+    "objectType": "PROPERTY",
+    "reference": "DATE",
+    "name": {
+      "de": "Absperrventile",
+      "en": "Shut-off valves"
+    },
+    "description": {
+      "de": "Regelmäßiges Betätigen der Absperrarmaturen der Trinkwasseranlage (DIN EN 806-5); Bezugsdatum ist der Termin.",
+      "en": "Regular operation of the shut-off valves of the drinking water installation (DIN EN 806-5); the reference date is the day of the check."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Kurze Wasserabsperrung den Mietern ankündigen",
+          "en": "Announce the short water interruption to the tenants"
+        },
+        "offsetDays": -7,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Haupt- und Etagenabsperrungen betätigen (ganz schließen, ganz öffnen, auf Dichtheit prüfen)",
+          "en": "Operate the main and floor shut-off valves (close fully, open fully, check for leaks)"
+        },
+        "offsetDays": 0,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      },
+      {
+        "title": {
+          "de": "Prüfung dokumentieren (Protokoll oder Notiz)",
+          "en": "Record the check (protocol or note)"
+        },
+        "offsetDays": 3,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "UPLOAD_DOCUMENT",
+          "param": "PROTOCOL"
+        }
+      },
+      {
+        "title": {
+          "de": "Defekte Ventile: Ticket anlegen",
+          "en": "Defective valves: create a ticket"
+        },
+        "offsetDays": 3,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "CREATE_TICKET",
+          "param": null
+        }
+      }
+    ]
+  },
+  {
+    "code": "OWNER_CHANGE",
+    "objectType": "OWNERSHIP_CHANGE",
+    "reference": "TRANSFER",
+    "name": {
+      "de": "Eigentümerwechsel",
+      "en": "Change of owner"
+    },
+    "description": {
+      "de": "Vom Kaufvertrag bis zum Portalzugang des Käufers; die Fristen zählen ab dem Übergang von Nutzen und Lasten.",
+      "en": "From the purchase contract to the buyer's portal access; the deadlines count from the transfer of benefits and burdens."
+    },
+    "steps": [
+      {
+        "title": {
+          "de": "Kaufvertrag liegt vor",
+          "en": "Purchase contract on file"
+        },
+        "offsetDays": 7,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "UPLOAD_DOCUMENT",
+          "param": "CONTRACT"
+        }
+      },
+      {
+        "title": {
+          "de": "Mieter über das Vorkaufsrecht informieren (§ 577 BGB)",
+          "en": "Inform the tenants about their pre-emption right (§ 577 BGB)"
+        },
+        "description": {
+          "de": "Erster Verkauf nach der Aufteilung in Wohnungseigentum: Der Mieter kann innerhalb von zwei Monaten nach der Mitteilung des Kaufvertrags in den Vertrag eintreten.",
+          "en": "First sale after the division into condominiums: the tenant may enter into the contract within two months after being told about it."
+        },
+        "offsetDays": 7,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "reference": "CONTRACT_DATE",
+        "condition": "PRE_EMPTION"
+      },
+      {
+        "title": {
+          "de": "Zustimmung des Verwalters (§ 12 WEG)",
+          "en": "Administrator consent (§ 12 WEG)"
+        },
+        "offsetDays": 14,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "WRITE_LETTER",
+          "param": "WEG_SALE_CONSENT"
+        },
+        "reference": "CONTRACT_DATE",
+        "condition": "WEG_CONSENT"
+      },
+      {
+        "title": {
+          "de": "Datum der Grundbucheintragung erfassen",
+          "en": "Record the date of the land register entry"
+        },
+        "offsetDays": 90,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "LAND_REGISTER",
+          "param": null
+        }
+      },
+      {
+        "title": {
+          "de": "Mieter über den Vermieterwechsel informieren (§ 566 BGB)",
+          "en": "Inform the tenants about the change of landlord (§ 566 BGB)"
+        },
+        "offsetDays": 14,
+        "optional": false,
+        "waits": true,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "WRITE_LETTER",
+          "param": "CHANGE_OF_LANDLORD"
+        },
+        "reference": "LAND_REGISTER",
+        "condition": "LET"
+      },
+      {
+        "title": {
+          "de": "Kautionen an den Käufer übergeben (§ 566a BGB)",
+          "en": "Pass the deposits on to the buyer (§ 566a BGB)"
+        },
+        "description": {
+          "de": "Die Kautionen der Mietverträge gehen mit ihren Zinsen auf den Käufer über; halten Sie die Übergabe fest.",
+          "en": "The deposits of the leases pass to the buyer with their interest; record the handover."
+        },
+        "offsetDays": 30,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "sale:deposits"
+        },
+        "condition": "LET"
+      },
+      {
+        "title": {
+          "de": "Eigentümerabrechnung für den Verkäufer bis zum Übergang",
+          "en": "Final owner statement for the seller up to the transfer"
+        },
+        "offsetDays": 60,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "owner-statements"
+        },
+        "condition": "LET"
+      },
+      {
+        "title": {
+          "de": "Nebenkostenabrechnungen zuordnen",
+          "en": "Assign the utility statements"
+        },
+        "description": {
+          "de": "Abrechnungszeiträume, die vor dem Übergang endeten, rechnet die Verkäuferseite ab; den laufenden Zeitraum rechnet die Käuferseite insgesamt ab.",
+          "en": "Periods that ended before the transfer are settled for the seller; the running period is settled as a whole for the buyer."
+        },
+        "offsetDays": 30,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "condition": "LET"
+      },
+      {
+        "title": {
+          "de": "WEG: Hausgeld und Rückstände des Verkäufers abschließen",
+          "en": "WEG: final house money and arrears of the seller"
+        },
+        "offsetDays": 30,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "sale:unit-accounts"
+        },
+        "condition": "WEG"
+      },
+      {
+        "title": {
+          "de": "Käufer ins Eigentümerportal einladen und Dokumente freigeben",
+          "en": "Invite the buyer to the owner portal and share the documents"
+        },
+        "offsetDays": 14,
+        "optional": false,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE",
+        "action": {
+          "kind": "OPEN_PAGE",
+          "param": "sale:buyers"
+        }
+      },
+      {
+        "title": {
+          "de": "Verwaltervertrag und Auszahlungskonto des Eigentümers aktualisieren",
+          "en": "Update the management contract and the owner's payout account"
+        },
+        "offsetDays": 30,
+        "optional": true,
+        "waits": false,
+        "fromStart": false,
+        "assignee": "RESPONSIBLE"
+      }
+    ]
+  }
+]

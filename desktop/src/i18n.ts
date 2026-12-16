@@ -1,0 +1,352 @@
+/** Texts of the app's own pages and dialogs; the product is called OpenTenancy in both languages (decision 314). */
+export type Language = 'de' | 'en';
+
+export const TEXTS = {
+  de: {
+    appName: 'OpenTenancy',
+    title: 'Installation wählen',
+    intro:
+      'Öffnen Sie Ihre Installation von OpenTenancy, zum Beispiel auf Ihrem NAS oder einem gemieteten Server. Die Adresse erfahren Sie von der Person, die sie eingerichtet hat.',
+    address: 'Adresse',
+    addressHint: 'z. B. https://192.168.1.20:8443 oder https://verwaltung.example.com',
+    name: 'Name (optional)',
+    add: 'Hinzufügen',
+    open: 'Öffnen',
+    remove: 'Entfernen',
+    empty: 'Noch keine Installation gespeichert.',
+    checking: 'Prüfe die Adresse …',
+    unreachable: 'Unter dieser Adresse antwortet keine Installation von OpenTenancy.',
+    invalid: 'Bitte eine Adresse mit http:// oder https:// eingeben.',
+    version: 'Version',
+    trustTitle: 'Unbekanntes Zertifikat',
+    trustMessage:
+      'Die Installation {host} verwendet ein Zertifikat, dem Ihr Computer nicht vertraut. Das ist bei einem NAS im lokalen Netz üblich.\n\nVergleichen Sie den Fingerabdruck mit dem, den die Installation anzeigt, bevor Sie vertrauen:\n\n{fingerprint}',
+    trust: 'Vertrauen',
+    cancel: 'Abbrechen',
+    changedTitle: 'Zertifikat geändert',
+    changedMessage:
+      'Das Zertifikat von {host} ist ein anderes als das, dem Sie vertraut haben. Die Verbindung wird nicht aufgebaut.\n\nWurde die Installation neu eingerichtet, entfernen Sie sie in der Liste und fügen Sie sie neu hinzu.',
+    offlineTitle: 'Nicht erreichbar',
+    offlineMessage: 'Die Installation {url} antwortet nicht.',
+    retry: 'Erneut versuchen',
+    choose: 'Andere Installation wählen',
+    menuApp: 'OpenTenancy',
+    menuSwitch: 'Installation wählen …',
+    lastUsed: 'Zuletzt verwendet',
+    openDirectly: 'Beim Start die zuletzt verwendete Installation direkt öffnen',
+    menuAbout: 'Über OpenTenancy',
+    menuView: 'Ansicht',
+    menuNavigate: 'Navigation',
+    menuBack: 'Zurück',
+    menuForward: 'Vorwärts',
+    menuReload: 'Neu laden',
+    menuEdit: 'Bearbeiten',
+    menuUndo: 'Widerrufen',
+    menuRedo: 'Wiederholen',
+    menuCut: 'Ausschneiden',
+    menuCopy: 'Kopieren',
+    menuPaste: 'Einsetzen',
+    menuSelectAll: 'Alles auswählen',
+    menuResetZoom: 'Originalgröße',
+    menuZoomIn: 'Vergrößern',
+    menuZoomOut: 'Verkleinern',
+    menuFullscreen: 'Vollbild',
+    menuWindow: 'Fenster',
+    menuMinimize: 'Minimieren',
+    menuHide: 'OpenTenancy ausblenden',
+    menuHideOthers: 'Andere ausblenden',
+    menuShowAll: 'Alle einblenden',
+    menuQuit: 'Beenden',
+    serverTitle: 'Eine Installation nutzen',
+    localTitle: 'Auf diesem Computer arbeiten',
+    localIntro:
+      'OpenTenancy läuft ganz auf diesem Computer, ohne Server und ohne Internet. Ein Portal für Mieter und Eigentümer gibt es dabei nicht.',
+    localSetUp: 'Einrichten',
+    organization: 'Name Ihrer Verwaltung',
+    yourName: 'Ihr Name',
+    email: 'E-Mail-Adresse (Ihr Anmeldename)',
+    password: 'Passwort (mindestens 10 Zeichen)',
+    passwordRepeat: 'Passwort wiederholen',
+    folder: 'Ordner für die Daten',
+    chooseFolder: 'Ordner wählen …',
+    encryptionHint:
+      'Die Daten liegen unverschlüsselt in diesem Ordner. Schützen Sie den Computer mit der Verschlüsselung des Betriebssystems (BitLocker, FileVault oder LUKS).',
+    mismatch: 'Die Passwörter stimmen nicht überein.',
+    tooShort: 'Das Passwort braucht mindestens 10 Zeichen.',
+    networkFolder:
+      'Ein Netzlaufwerk geht nicht. Bitte wählen Sie einen Ordner auf diesem Computer.',
+    localLabel: 'Auf diesem Computer',
+    startingTitle: 'OpenTenancy startet …',
+    stepUnpack: 'Programme vorbereiten',
+    stepDatabase: 'Datenbank starten',
+    stepBackend: 'Anwendung starten',
+    signToLet: 'Zu vermieten',
+    signLet: 'Vermietet',
+    startFailedTitle: 'Start fehlgeschlagen',
+    startFailedMessage: 'OpenTenancy konnte nicht starten. Einzelheiten stehen in {log}.',
+    databaseStartFailedMessage:
+      'Die Datenbank von OpenTenancy ist nicht gestartet, zum Beispiel weil Dateien im Datenordner beschädigt sind. Einzelheiten stehen in {log}.\n\nSie können eine Sicherung zurückspielen. Die jetzigen Daten bleiben dabei im Ordner „before-restore“ erhalten.',
+    restoreFromBackup: 'Sicherung zurückspielen …',
+    showLogFile: 'Protokolldatei zeigen',
+    close: 'Schließen',
+    menuMail: 'E-Mail-Versand …',
+    menuBackup: 'Sicherung …',
+    menuExportFolder: 'Ordner für den Export …',
+    exportFolderTitle: 'Ordner für den automatischen Export',
+    exportFolderSet:
+      'Der automatische Export verwendet jetzt den Ordner {folder}. Schalten Sie ihn unter „Einstellungen“ › „Organisation“ › „Daten exportieren und importieren“ ein.',
+    backupTitle: 'Sicherung',
+    backupIntro:
+      'Beim Beenden, höchstens einmal am Tag, sichert die App Datenbank und Dokumente verschlüsselt in den gewählten Ordner, am besten auf einem USB-Laufwerk oder einem anderen Gerät. Die letzten 30 Sicherungen bleiben erhalten.',
+    backupFolder: 'Ordner für die Sicherungen',
+    backupPassword: 'Sicherungspasswort (mindestens 10 Zeichen)',
+    backupPasswordHint:
+      'Ohne dieses Passwort lässt sich keine Sicherung zurückspielen. Bewahren Sie es getrennt vom Computer auf.',
+    backupSave: 'Sicherung einrichten',
+    backupNow: 'Jetzt sichern',
+    backupLast: 'Letzte Sicherung: {date}',
+    backupNever: 'Noch keine Sicherung.',
+    backupList: 'Vorhandene Sicherungen',
+    backupRestore: 'Zurückspielen',
+    backupRestorePassword: 'Sicherungspasswort',
+    backupRestoreTitle: 'Sicherung zurückspielen?',
+    backupRestoreMessage:
+      'Die Daten von {date} ersetzen die heutigen. Alles, was seitdem eingegeben wurde, geht verloren. Die heutigen Daten bleiben bis zum nächsten Zurückspielen im Ordner „before-restore“.',
+    backupRestoreAction: 'Zurückspielen',
+    wrongPassword: 'Das Passwort passt nicht zu dieser Sicherung.',
+    backupWarningTitle: 'Keine aktuelle Sicherung',
+    backupWarningNone:
+      'Für diese Installation ist keine Sicherung eingerichtet. Ohne Sicherung sind die Daten verloren, wenn der Computer ausfällt.',
+    backupWarningOld: 'Die letzte Sicherung ist älter als 7 Tage.',
+    backupWarningMissing:
+      'Der Sicherungsordner {folder} ist nicht erreichbar, zum Beispiel weil das USB-Laufwerk fehlt.',
+    backupWarningNever: 'Seit der Einrichtung der Sicherung hat noch keine stattgefunden.',
+    backupFailedTitle: 'Sicherung fehlgeschlagen',
+    backupFailedMessage: 'Die Sicherung am {date} hat nicht geklappt: {reason}',
+    backupLastGood: 'Die letzte gelungene Sicherung ist vom {date}.',
+    backupNoneGood: 'Es gibt noch keine gelungene Sicherung.',
+    backupReasonFolder:
+      'Der Sicherungsordner war nicht erreichbar, zum Beispiel weil das USB-Laufwerk fehlte.',
+    backupReasonSpace: 'Der Speicherplatz reicht nicht aus.',
+    backupReasonPermission: 'Die App darf dort nicht schreiben.',
+    backupReasonPassword:
+      'Das gespeicherte Sicherungspasswort ist nicht lesbar. Bitte richten Sie die Sicherung neu ein.',
+    backupReasonInterrupted:
+      'Die App wurde währenddessen beendet, zum Beispiel beim Herunterfahren des Computers.',
+    backupReasonOther: 'Ein unerwarteter Fehler ist aufgetreten.',
+    backupFolderUnusable:
+      'In diesen Ordner kann die App nicht schreiben. Bitte wählen Sie einen anderen oder verbinden Sie das Laufwerk.',
+    backupSettings: 'Einstellungen der Sicherung',
+    backupUnreadable:
+      'Diese Sicherung ist nicht lesbar. Ist das Laufwerk verbunden und die Datei vollständig?',
+    restoreFailedTitle: 'Zurückspielen fehlgeschlagen',
+    restoreFailedMessage:
+      'Die Sicherung wurde nicht zurückgespielt: {reason}\n\nSie arbeiten weiter mit den heutigen Daten.',
+    backupSetUp: 'Sicherung einrichten',
+    later: 'Später',
+    saved: 'Gespeichert.',
+    working: 'Bitte warten …',
+    mailTitle: 'E-Mail-Versand',
+    mailIntro:
+      'Briefe, Abrechnungen und Mahnungen per E-Mail gehen über Ihr eigenes E-Mail-Konto. Ohne Konto bleiben sie im Postausgang; Sie können sie als PDF drucken.',
+    mailHost: 'SMTP-Server',
+    mailPort: 'Port',
+    mailSecurity: 'Verschlüsselung',
+    mailUsername: 'Benutzername',
+    mailPassword: 'Passwort (leer lassen, um es zu behalten)',
+    mailFrom: 'Absenderadresse',
+    mailSave: 'Speichern und neu starten',
+    mailRemove: 'Konto entfernen',
+    updateFailedTitle: 'Update fehlgeschlagen',
+    updateFailedMessage:
+      'Die neue Version konnte die Datenbank nicht umstellen. Die Daten von vorher sind wiederhergestellt. Bitte installieren Sie wieder die Version {version} und melden Sie den Fehler.',
+    databaseVersionMessage:
+      'Die Daten in diesem Ordner stammen von einer App mit PostgreSQL {cluster}; diese Version bringt PostgreSQL {bundled} mit und kann sie noch nicht übernehmen. Ihre Daten sind unverändert. Bitte installieren Sie wieder die vorherige Version der App.',
+    aboutDetail:
+      'Desktop-App {app}\nInstallation: {url}\nVersion der Installation: {version}\n\nQuelltext: {source}\nLizenzen: siehe Hilfe › Lizenzen in der Anwendung',
+  },
+  en: {
+    appName: 'OpenTenancy',
+    title: 'Choose an installation',
+    intro:
+      'Open your OpenTenancy installation, for example on your NAS or a rented server. Ask the person who set it up for the address.',
+    address: 'Address',
+    addressHint: 'e.g. https://192.168.1.20:8443 or https://ot.example.com',
+    name: 'Name (optional)',
+    add: 'Add',
+    open: 'Open',
+    remove: 'Remove',
+    empty: 'No installation stored yet.',
+    checking: 'Checking the address …',
+    unreachable: 'No OpenTenancy installation answers at this address.',
+    invalid: 'Please enter an address with http:// or https://.',
+    version: 'Version',
+    trustTitle: 'Unknown certificate',
+    trustMessage:
+      'The installation {host} uses a certificate your computer does not trust. This is common for a NAS in the local network.\n\nCompare the fingerprint with the one the installation shows before you trust it:\n\n{fingerprint}',
+    trust: 'Trust',
+    cancel: 'Cancel',
+    changedTitle: 'Certificate changed',
+    changedMessage:
+      'The certificate of {host} differs from the one you trusted. The connection is not made.\n\nIf the installation was set up again, remove it from the list and add it again.',
+    offlineTitle: 'Not reachable',
+    offlineMessage: 'The installation {url} does not answer.',
+    retry: 'Try again',
+    choose: 'Choose another installation',
+    menuApp: 'OpenTenancy',
+    menuSwitch: 'Choose installation …',
+    lastUsed: 'Last used',
+    openDirectly: 'Open the last installation directly at start',
+    menuAbout: 'About OpenTenancy',
+    menuView: 'View',
+    menuNavigate: 'Navigate',
+    menuBack: 'Back',
+    menuForward: 'Forward',
+    menuReload: 'Reload',
+    menuEdit: 'Edit',
+    menuUndo: 'Undo',
+    menuRedo: 'Redo',
+    menuCut: 'Cut',
+    menuCopy: 'Copy',
+    menuPaste: 'Paste',
+    menuSelectAll: 'Select all',
+    menuResetZoom: 'Actual size',
+    menuZoomIn: 'Zoom in',
+    menuZoomOut: 'Zoom out',
+    menuFullscreen: 'Full screen',
+    menuWindow: 'Window',
+    menuMinimize: 'Minimize',
+    menuHide: 'Hide OpenTenancy',
+    menuHideOthers: 'Hide others',
+    menuShowAll: 'Show all',
+    menuQuit: 'Quit',
+    serverTitle: 'Use an installation',
+    localTitle: 'Work on this computer',
+    localIntro:
+      'OpenTenancy runs entirely on this computer, without server and without internet. There is no portal for tenants and owners then.',
+    localSetUp: 'Set up',
+    organization: 'Name of your management',
+    yourName: 'Your name',
+    email: 'Email address (your login)',
+    password: 'Password (at least 10 characters)',
+    passwordRepeat: 'Repeat password',
+    folder: 'Folder for the data',
+    chooseFolder: 'Choose folder …',
+    encryptionHint:
+      'The data are stored unencrypted in this folder. Protect the computer with the encryption of the operating system (BitLocker, FileVault or LUKS).',
+    mismatch: 'The passwords do not match.',
+    tooShort: 'The password needs at least 10 characters.',
+    networkFolder: 'A network drive does not work. Please choose a folder on this computer.',
+    localLabel: 'On this computer',
+    startingTitle: 'OpenTenancy is starting …',
+    stepUnpack: 'Preparing the programs',
+    stepDatabase: 'Starting the database',
+    stepBackend: 'Starting the application',
+    signToLet: 'To let',
+    signLet: 'Let',
+    startFailedTitle: 'Start failed',
+    startFailedMessage: 'OpenTenancy could not start. The details are in {log}.',
+    databaseStartFailedMessage:
+      'The database of OpenTenancy did not start, for example because files in the data folder are damaged. The details are in {log}.\n\nYou can restore a backup. The current data are kept in the folder "before-restore".',
+    restoreFromBackup: 'Restore from backup …',
+    showLogFile: 'Show log file',
+    close: 'Close',
+    menuMail: 'Sending emails …',
+    menuBackup: 'Backup …',
+    menuExportFolder: 'Folder for the export …',
+    exportFolderTitle: 'Folder of the automatic export',
+    exportFolderSet:
+      'The automatic export now uses the folder {folder}. Switch it on under "Settings" › "Organization" › "Export and import data".',
+    backupTitle: 'Backup',
+    backupIntro:
+      'When you quit, at most once a day, the app backs up the database and the documents encrypted into the chosen folder, best on a USB drive or another device. The last 30 backups are kept.',
+    backupFolder: 'Folder for the backups',
+    backupPassword: 'Backup password (at least 10 characters)',
+    backupPasswordHint:
+      'Without this password no backup can be restored. Keep it apart from the computer.',
+    backupSave: 'Set up backup',
+    backupNow: 'Back up now',
+    backupLast: 'Last backup: {date}',
+    backupNever: 'No backup yet.',
+    backupList: 'Backups',
+    backupRestore: 'Restore',
+    backupRestorePassword: 'Backup password',
+    backupRestoreTitle: 'Restore the backup?',
+    backupRestoreMessage:
+      "The data of {date} replace today's. Everything entered since then is lost. Today's data stay in the folder “before-restore” until the next restore.",
+    backupRestoreAction: 'Restore',
+    wrongPassword: 'The password does not fit this backup.',
+    backupWarningTitle: 'No recent backup',
+    backupWarningNone:
+      'No backup is set up for this installation. Without a backup the data are lost when the computer fails.',
+    backupWarningOld: 'The last backup is older than 7 days.',
+    backupWarningMissing:
+      'The backup folder {folder} cannot be reached, for example because the USB drive is missing.',
+    backupWarningNever: 'No backup has been made since the backup was set up.',
+    backupFailedTitle: 'Backup failed',
+    backupFailedMessage: 'The backup on {date} did not work: {reason}',
+    backupLastGood: 'The last backup that worked is from {date}.',
+    backupNoneGood: 'No backup has worked yet.',
+    backupReasonFolder:
+      'The backup folder could not be reached, for example because the USB drive was missing.',
+    backupReasonSpace: 'There is not enough space.',
+    backupReasonPermission: 'The app may not write there.',
+    backupReasonPassword:
+      'The stored backup password cannot be read. Please set up the backup again.',
+    backupReasonInterrupted:
+      'The app was ended in the meantime, for example by shutting down the computer.',
+    backupReasonOther: 'An unexpected error occurred.',
+    backupFolderUnusable:
+      'The app cannot write to this folder. Please choose another one or connect the drive.',
+    backupSettings: 'Backup settings',
+    backupUnreadable: 'This backup cannot be read. Is the drive connected and the file complete?',
+    restoreFailedTitle: 'Restore failed',
+    restoreFailedMessage:
+      "The backup was not restored: {reason}\n\nYou keep working with today's data.",
+    backupSetUp: 'Set up backup',
+    later: 'Later',
+    saved: 'Saved.',
+    working: 'Please wait …',
+    mailTitle: 'Sending emails',
+    mailIntro:
+      'Letters, statements and reminders by email go through your own email account. Without an account they stay in the outbox; you can print them as PDF.',
+    mailHost: 'SMTP server',
+    mailPort: 'Port',
+    mailSecurity: 'Encryption',
+    mailUsername: 'User name',
+    mailPassword: 'Password (leave empty to keep it)',
+    mailFrom: 'Sender address',
+    mailSave: 'Save and restart',
+    mailRemove: 'Remove account',
+    updateFailedTitle: 'Update failed',
+    updateFailedMessage:
+      'The new version could not convert the database. The data from before are back. Please install version {version} again and report the error.',
+    databaseVersionMessage:
+      'The data in this folder come from an app with PostgreSQL {cluster}; this version brings PostgreSQL {bundled} and cannot take them over yet. Your data are unchanged. Please install the previous version of the app again.',
+    aboutDetail:
+      'Desktop app {app}\nInstallation: {url}\nVersion of the installation: {version}\n\nSource code: {source}\nLicenses: see Help › Licenses in the application',
+  },
+} as const;
+
+export type TextKey = keyof (typeof TEXTS)['en'];
+
+/** German for German system languages, otherwise English. */
+export function languageOf(locale: string): Language {
+  return locale.toLowerCase().startsWith('de') ? 'de' : 'en';
+}
+
+export function text(
+  language: Language,
+  key: TextKey,
+  params: Record<string, string> = {},
+): string {
+  return Object.entries(params).reduce(
+    (result, [name, value]) => result.replaceAll(`{${name}}`, value),
+    TEXTS[language][key] as string,
+  );
+}
+
+/** All texts of a language, for the start page. */
+export function texts(language: Language): Readonly<Record<TextKey, string>> {
+  return TEXTS[language];
+}

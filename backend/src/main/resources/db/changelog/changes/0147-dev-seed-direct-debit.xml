@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0147-dev-seed-direct-debit" author="opentenancy" context="dev">
+        <comment>
+            SEPA direct debit demo data of organization A (requirement 181, local development only): the Bundesbank
+            test creditor identifier and active mandates, signed a year ago, for the two running flat leases of
+            Lindenhof (Jonas Schulz and the lease of WE 02), named after their first tenant with an email address.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+UPDATE organization SET creditor_id = 'DE98ZZZ09999999999' WHERE name = 'Demo Property Management A';
+INSERT INTO sepa_mandate (tenant_id, lease_id, debtor_name, iban, reference, signed_on, status)
+SELECT l.tenant_id, l.id,
+       (SELECT c.first_name || ' ' || c.last_name FROM lease_party lp JOIN contact c ON c.id = lp.contact_id
+        WHERE lp.lease_id = l.id AND lp.role = 'TENANT' ORDER BY c.email IS NULL, c.id LIMIT 1),
+       s.iban, l.reference || '-01', CURRENT_DATE - 365, 'ACTIVE'
+FROM (VALUES (DATE '2019-04-01', 'DE89370400440532013000'),
+             (DATE '2021-09-01', 'DE12500105170648489890')) AS s (start_date, iban)
+JOIN lease l ON l.start_date = s.start_date AND l.usage = 'RESIDENTIAL'
+JOIN property p ON p.id = l.property_id AND p.name = 'Wohnanlage Lindenhof';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM sepa_mandate WHERE reference LIKE 'M-%-01' AND iban IN ('DE89370400440532013000', 'DE12500105170648489890');
+UPDATE organization SET creditor_id = NULL WHERE name = 'Demo Property Management A';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

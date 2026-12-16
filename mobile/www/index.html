@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self' capacitor: https://localhost; object-src 'none'; base-uri 'none'"
+    />
+    <title>OpenTenancy</title>
+    <link rel="stylesheet" href="start.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icon.svg" alt="" width="40" height="40" />
+        <h1 data-text="title"></h1>
+      </header>
+      <p class="intro" data-text="intro"></p>
+
+      <ul id="installations" class="installations" data-testid="installations"></ul>
+      <p id="empty" class="empty" data-text="empty"></p>
+
+      <form id="add-form" class="card" novalidate>
+        <label for="address" data-text="address"></label>
+        <input
+          id="address"
+          name="address"
+          type="url"
+          inputmode="url"
+          autocapitalize="off"
+          autocomplete="url"
+          required
+          data-placeholder="addressHint"
+          data-testid="installation-url"
+        />
+        <label for="name" data-text="name"></label>
+        <input id="name" name="name" type="text" data-testid="installation-name" />
+        <div class="actions">
+          <button
+            id="scan"
+            type="button"
+            class="secondary"
+            data-text="scan"
+            data-testid="installation-scan"
+          ></button>
+          <button type="submit" data-text="add" data-testid="installation-add"></button>
+        </div>
+        <p id="message" class="message" role="status" data-testid="installation-message"></p>
+      </form>
+      <p class="hint" data-text="back"></p>
+    </main>
+
+    <dialog id="scanner" class="scanner">
+      <video id="scanner-video" muted playsinline></video>
+      <button id="scanner-cancel" type="button" data-text="cancel"></button>
+    </dialog>
+    <script type="module" src="start.js"></script>
+  </body>
+</html>

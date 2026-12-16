@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0076-dev-seed-portal-requests" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 059 (local development only): the tenant Jonas Schulz (portal login tenant.a)
+            of "Demo Property Management A" has an open "other request" with its review task and an approved one
+            with a question, his answer and the answer of the management.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+DECLARE
+    org bigint := (SELECT id FROM organization WHERE name = 'Demo Property Management A');
+    jonas bigint;
+    account bigint;
+    lease_id bigint;
+    property bigint;
+    open_request bigint;
+    done_request bigint;
+BEGIN
+    SELECT id INTO jonas FROM contact WHERE tenant_id = org AND display_name = 'Schulz, Jonas';
+    SELECT id INTO account FROM portal_account WHERE tenant_id = org AND contact_id = jonas;
+    SELECT l.id, l.property_id INTO lease_id, property FROM lease l
+        JOIN lease_party p ON p.lease_id = l.id AND p.contact_id = jonas AND p.role = 'TENANT'
+        WHERE l.tenant_id = org ORDER BY l.start_date LIMIT 1;
+    IF jonas IS NULL OR lease_id IS NULL THEN
+        RETURN;
+    END IF;
+
+    INSERT INTO portal_request (tenant_id, type, status, contact_id, portal_account_id, property_id, lease_id,
+                                payload, submitted_at, created_at, updated_at)
+    VALUES (org, 'OTHER', 'SUBMITTED', jonas, account, property, lease_id,
+            '{"text": "Das Licht im Treppenhaus im 2. OG geht seit gestern nicht mehr. Können Sie bitte jemanden schicken?"}',
+            now() - interval '2 hours', now(), now())
+    RETURNING id INTO open_request;
+    INSERT INTO task (tenant_id, type, title, due_date, status, property_id, lease_id, contact_id, source, kind,
+                      subject, source_key, portal_request_id, created_at, updated_at)
+    VALUES (org, 'REMINDER', NULL, current_date, 'OPEN', property, lease_id, jonas, 'GENERATED', 'PORTAL_REQUEST',
+            'Schulz, Jonas', 'portal-request:request:' || open_request, open_request, now(), now());
+
+    INSERT INTO portal_request (tenant_id, type, status, contact_id, portal_account_id, property_id, lease_id,
+                                payload, submitted_at, decided_at, answer, created_at, updated_at)
+    VALUES (org, 'OTHER', 'APPROVED', jonas, account, property, lease_id,
+            '{"text": "Wir bekommen ein Paket mit einem Schrank. Dürfen wir es für zwei Tage im Keller abstellen?"}',
+            now() - interval '5 days', now() - interval '3 days',
+            'Ja, gerne. Bitte stellen Sie das Paket in den Fahrradkeller und entfernen Sie es bis Freitag.',
+            now(), now())
+    RETURNING id INTO done_request;
+    INSERT INTO portal_request_message (tenant_id, request_id, text, question, created_at, updated_at)
+    VALUES (org, done_request, 'Wie groß ist das Paket ungefähr?', true, now() - interval '4 days',
+            now() - interval '4 days');
+    INSERT INTO portal_request_message (tenant_id, request_id, text, portal_account_id, created_at, updated_at)
+    VALUES (org, done_request, 'Etwa 2 m × 60 cm × 40 cm.', account, now() - interval '4 days',
+            now() - interval '4 days');
+END $$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM task WHERE kind = 'PORTAL_REQUEST' AND portal_request_id IS NOT NULL;
+DELETE FROM portal_request;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

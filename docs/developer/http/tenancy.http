@@ -1,0 +1,25 @@
+# Leases (demo: lease 1). Run auth.http first.
+
+### List leases
+GET {{host}}/api/v1/leases?page=0&size=20
+Authorization: Bearer {{token}}
+
+### One lease with parties, units and rent terms
+GET {{host}}/api/v1/leases/1
+Authorization: Bearer {{token}}
+
+### Rent account of a lease (charges and payments)
+GET {{host}}/api/v1/leases/1/account
+Authorization: Bearer {{token}}
+
+### Charges of a lease
+GET {{host}}/api/v1/leases/1/charges
+Authorization: Bearer {{token}}
+
+### Deposit account
+GET {{host}}/api/v1/leases/1/deposit/account
+Authorization: Bearer {{token}}
+
+### Leases of a property
+GET {{host}}/api/v1/properties/3/leases
+Authorization: Bearer {{token}}

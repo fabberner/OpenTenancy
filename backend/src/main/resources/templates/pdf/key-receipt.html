@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Schlüsselquittung</title>
+  <style>
+    @page { size: A4; margin: 25mm 20mm 25mm 25mm; }
+    body { font-family: 'Liberation Sans'; font-size: 10.5pt; color: #000; line-height: 1.4; }
+    h1 { font-size: 14pt; margin: 0 0 2mm; }
+    .organization { color: #444; margin: 0 0 8mm; }
+    table.facts td { border: none; padding: 0.5mm 4mm 0.5mm 0; }
+    table.keys { width: 100%; border-collapse: collapse; margin: 6mm 0 8mm; }
+    table.keys th, table.keys td { text-align: left; padding: 1.5mm 2mm; border-bottom: 0.3pt solid #999; }
+    table.keys th { border-bottom: 0.8pt solid #000; }
+    .signature { margin-top: 12mm; }
+    .signature img { height: 22mm; }
+    .line { border-top: 0.5pt solid #000; width: 80mm; padding-top: 1mm; color: #444; }
+  </style>
+</head>
+<body>
+  <!-- Key receipt of the key register (requirement 176, decision 479); not a customizable document template. -->
+  <h1 th:text="${title}">Schlüsselquittung</h1>
+  <p class="organization" th:text="${organization}">Organisation</p>
+  <table class="facts">
+    <tr><td th:text="${head.property}">Liegenschaft</td><td th:text="${property}">Wohnanlage Lindenhof</td></tr>
+    <tr><td th:text="${head.holder}">Empfänger</td><td th:text="${holder}">M-000001</td></tr>
+    <tr><td th:text="${head.date}">Datum</td><td th:text="${date}">01.03.2027</td></tr>
+  </table>
+  <table class="keys">
+    <thead><tr><th th:text="${head.type}">Schlüssel</th><th th:text="${head.number}">Nummer</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${rows}"><td th:text="${row.type}">Wohnung 3</td><td th:text="${row.number}">1</td></tr>
+    </tbody>
+  </table>
+  <p th:text="${confirmation}">Bestätigung</p>
+  <div class="signature">
+    <img th:if="${signature}" th:src="${signature}" alt="" />
+    <div class="line" th:text="${signature} ? ${head.signature} : ${head.signedOnPaper}">Unterschrift</div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0149-consumption-information" author="opentenancy">
+        <comment>
+            Monthly consumption information (requirement 183, decisions 522–526, ADR-057): accesses to metering
+            companies (bved web service "consumption-data" 1.2.1 or file import), their billing units (property) and
+            residential units (unit), the monthly consumption per service and the information sent to the tenants.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE metering_service (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id        bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    name             varchar(100)   NOT NULL,
+    base_url         varchar(500),
+    auth_type        varchar(10)    NOT NULL DEFAULT 'FILE' CHECK (auth_type IN ('FILE', 'BASIC', 'OAUTH2')),
+    username         varchar(200),
+    secret           text,
+    token_url        varchar(500),
+    client_id        varchar(200),
+    file_profile     jsonb,
+    last_fetch_at    timestamptz,
+    last_problem     varchar(40),
+    failures         integer        NOT NULL DEFAULT 0,
+    created_at       timestamptz    NOT NULL,
+    created_by       bigint         REFERENCES app_user (id),
+    updated_at       timestamptz    NOT NULL,
+    updated_by       bigint         REFERENCES app_user (id),
+    version          integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT metering_service_name_key UNIQUE (tenant_id, name),
+    CONSTRAINT metering_service_access CHECK (auth_type = 'FILE' OR base_url IS NOT NULL)
+);
+CREATE INDEX metering_service_tenant_id_idx ON metering_service (tenant_id);
+
+CREATE TABLE metering_billing_unit (
+    id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id           bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    metering_service_id bigint         NOT NULL,
+    msc_number          varchar(20)    NOT NULL,
+    pm_number           varchar(20),
+    property_id         bigint,
+    consumption_data    boolean        NOT NULL DEFAULT true,
+    service_start       date,
+    last_period         date,
+    remark_codes        varchar(30)[]  NOT NULL DEFAULT '{}',
+    period_updates      jsonb          NOT NULL DEFAULT '{}',
+    created_at          timestamptz    NOT NULL,
+    created_by          bigint         REFERENCES app_user (id),
+    updated_at          timestamptz    NOT NULL,
+    updated_by          bigint         REFERENCES app_user (id),
+    version             integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT metering_billing_unit_number_key UNIQUE (metering_service_id, msc_number),
+    FOREIGN KEY (metering_service_id, tenant_id) REFERENCES metering_service (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE SET NULL (property_id)
+);
+CREATE INDEX metering_billing_unit_tenant_id_idx ON metering_billing_unit (tenant_id);
+CREATE INDEX metering_billing_unit_property_id_idx ON metering_billing_unit (property_id);
+
+CREATE TABLE metering_residential_unit (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id        bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    billing_unit_id  bigint         NOT NULL,
+    msc_number       varchar(20)    NOT NULL,
+    pm_number        varchar(30),
+    unit_id          bigint,
+    remark_codes     varchar(30)[]  NOT NULL DEFAULT '{}',
+    created_at       timestamptz    NOT NULL,
+    created_by       bigint         REFERENCES app_user (id),
+    updated_at       timestamptz    NOT NULL,
+    updated_by       bigint         REFERENCES app_user (id),
+    version          integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT metering_residential_unit_number_key UNIQUE (billing_unit_id, msc_number),
+    FOREIGN KEY (billing_unit_id, tenant_id) REFERENCES metering_billing_unit (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE SET NULL (unit_id)
+);
+CREATE INDEX metering_residential_unit_tenant_id_idx ON metering_residential_unit (tenant_id);
+CREATE INDEX metering_residential_unit_unit_id_idx ON metering_residential_unit (unit_id);
+
+CREATE TABLE monthly_consumption (
+    id                   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id            bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    residential_unit_id  bigint         NOT NULL,
+    period               date           NOT NULL CHECK (extract(day FROM period) = 1),
+    service              varchar(10)    NOT NULL CHECK (service IN ('HEATING', 'HOT_WATER', 'COOLING', 'COLD_WATER')),
+    amount               numeric(14, 3),
+    unit_of_measure      varchar(3)     NOT NULL CHECK (unit_of_measure IN ('KWH', 'HCU', 'M3')),
+    converted            boolean        NOT NULL DEFAULT false,
+    estimated            boolean        NOT NULL DEFAULT false,
+    errors               boolean        NOT NULL DEFAULT false,
+    remark_codes         varchar(30)[]  NOT NULL DEFAULT '{}',
+    benchmark            numeric(14, 3),
+    source               varchar(4)     NOT NULL CHECK (source IN ('API', 'FILE')),
+    created_at           timestamptz    NOT NULL,
+    created_by           bigint         REFERENCES app_user (id),
+    updated_at           timestamptz    NOT NULL,
+    updated_by           bigint         REFERENCES app_user (id),
+    version              integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT monthly_consumption_period_key UNIQUE (residential_unit_id, period, service),
+    FOREIGN KEY (residential_unit_id, tenant_id) REFERENCES metering_residential_unit (id, tenant_id)
+        ON DELETE CASCADE
+);
+CREATE INDEX monthly_consumption_tenant_id_idx ON monthly_consumption (tenant_id);
+
+CREATE TABLE consumption_information (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id        bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    lease_id         bigint         NOT NULL,
+    unit_id          bigint         NOT NULL,
+    period           date           NOT NULL CHECK (extract(day FROM period) = 1),
+    channel          varchar(6)     NOT NULL CHECK (channel IN ('PORTAL', 'EMAIL', 'LETTER')),
+    document_id      bigint,
+    created_at       timestamptz    NOT NULL,
+    created_by       bigint         REFERENCES app_user (id),
+    updated_at       timestamptz    NOT NULL,
+    updated_by       bigint         REFERENCES app_user (id),
+    version          integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT consumption_information_period_key UNIQUE (lease_id, unit_id, period),
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id)
+);
+CREATE INDEX consumption_information_tenant_id_idx ON consumption_information (tenant_id);
+CREATE INDEX consumption_information_unit_id_idx ON consumption_information (unit_id);
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['metering_service', 'metering_billing_unit', 'metering_residential_unit',
+            'monthly_consumption', 'consumption_information'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id())
+            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+
+-- Accesses and the mapping are changed by people and kept in the audit log; the fetched data are not.
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON metering_service
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON metering_billing_unit
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON metering_residential_unit
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES
+    ('metering_service', 'secret', 'EXCLUDE'),
+    ('metering_service', 'file_profile', 'EXCLUDE'),
+    ('metering_service', 'last_fetch_at', 'EXCLUDE'),
+    ('metering_service', 'last_problem', 'EXCLUDE'),
+    ('metering_service', 'failures', 'EXCLUDE'),
+    ('metering_billing_unit', 'period_updates', 'EXCLUDE'),
+    ('metering_billing_unit', 'last_period', 'EXCLUDE'),
+    ('metering_billing_unit', 'remark_codes', 'EXCLUDE'),
+    ('metering_residential_unit', 'remark_codes', 'EXCLUDE');
+
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT',
+                    'PORTAL_CIRCULAR', 'METERING_FAILED'));
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'METERING_FAILED'));
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION', 'DIRECT_DEBIT', 'CONSUMPTION'));
+]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM outgoing_email WHERE source = 'CONSUMPTION';
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION', 'DIRECT_DEBIT'));
+DELETE FROM notification_preference WHERE kind = 'METERING_FAILED';
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT'));
+DELETE FROM notification WHERE kind = 'METERING_FAILED';
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT',
+                    'PORTAL_CIRCULAR'));
+DELETE FROM audit_column_rule WHERE table_name IN ('metering_service', 'metering_billing_unit',
+    'metering_residential_unit');
+DROP TABLE consumption_information;
+DROP TABLE monthly_consumption;
+DROP TABLE metering_residential_unit;
+DROP TABLE metering_billing_unit;
+DROP TABLE metering_service;
+]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

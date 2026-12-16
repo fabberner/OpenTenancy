@@ -1,0 +1,10 @@
+Page 1 of 1
+Hausversammlung
+Dear Kim Beispiel,
+Einladung.
+{organization}
+{organization}
+Kim Beispiel
+Lindenstraße 12
+10969 Berlin
+Date {today:long-en}

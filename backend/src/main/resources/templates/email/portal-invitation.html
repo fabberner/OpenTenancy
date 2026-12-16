@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${text.subject}">Einladung in das Mieterportal: Hausverwaltung</title>
+</head>
+<body>
+  <p th:text="${text.greeting}">Guten Tag,</p>
+  <p th:text="${text.intro}">Die Hausverwaltung lädt Sie in das Mieterportal ein …</p>
+  <p th:text="${text.request}">Bitte öffnen Sie innerhalb von 30 Tagen den folgenden Link …</p>
+  <p th:text="${link}">https://hausverwaltung.example/portal/join?token=…</p>
+  <p th:text="${text.ignore}">Wenn Sie diese Einladung nicht erwartet haben, können Sie diese E-Mail ignorieren.</p>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+</body>
+</html>

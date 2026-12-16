@@ -1,0 +1,8 @@
+#!/bin/sh
+# The owner role ot_owner of the schema (requirement 188, ADR-061): creates it or sets its password and gives it the
+# schema and all its objects. Idempotent. Run by the init script of a new installation, by update.sh before the
+# backend of a new version migrates, and by restore.sh after a restore (a backup from before the switch).
+set -eu
+: "${OT_OWNER_PASSWORD:?OT_OWNER_PASSWORD is missing}"
+psql -q -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-pm}" --dbname "${POSTGRES_DB:-opentenancy}" \
+    -v owner_password="$OT_OWNER_PASSWORD" -f /usr/local/lib/ot-backup/owner-role.sql > /dev/null

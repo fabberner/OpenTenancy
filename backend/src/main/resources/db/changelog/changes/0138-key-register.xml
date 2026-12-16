@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0138-key-register" author="opentenancy">
+        <comment>
+            Key register (requirement 176, decisions 478–481): locking systems of a property, key types with the locks
+            they open, numbered keys with their current holder, and the history of issue, return, loss and found.
+            Handover protocols name the register keys they hand over (key_handover); completing them books the issue
+            or return.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE locking_system (
+    id                      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id               bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    property_id             bigint        NOT NULL,
+    name                    varchar(100)  NOT NULL,
+    manufacturer            varchar(100),
+    system_number           varchar(100),
+    security_card_location  varchar(200),
+    note                    varchar(2000),
+    created_at              timestamptz   NOT NULL,
+    created_by              bigint        REFERENCES app_user (id),
+    updated_at              timestamptz   NOT NULL,
+    updated_by              bigint        REFERENCES app_user (id),
+    version                 integer       NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE
+);
+CREATE INDEX locking_system_tenant_id_idx ON locking_system (tenant_id);
+CREATE INDEX locking_system_property_id_idx ON locking_system (property_id);
+
+CREATE TABLE key_type (
+    id                 bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id          bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    property_id        bigint        NOT NULL,
+    locking_system_id  bigint,
+    name               varchar(100)  NOT NULL,
+    kind               varchar(15)   NOT NULL CHECK (kind IN ('HOUSE_DOOR', 'APARTMENT', 'MAILBOX', 'CELLAR', 'GARAGE',
+                                                              'COMMON_ROOM', 'MASTER', 'OTHER')),
+    note               varchar(2000),
+    created_at         timestamptz   NOT NULL,
+    created_by         bigint        REFERENCES app_user (id),
+    updated_at         timestamptz   NOT NULL,
+    updated_by         bigint        REFERENCES app_user (id),
+    version            integer       NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (locking_system_id, tenant_id) REFERENCES locking_system (id, tenant_id)
+        ON DELETE SET NULL (locking_system_id)
+);
+CREATE INDEX key_type_tenant_id_idx ON key_type (tenant_id);
+CREATE INDEX key_type_property_id_idx ON key_type (property_id);
+
+CREATE TABLE key_lock (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id    bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    key_type_id  bigint        NOT NULL,
+    name         varchar(100)  NOT NULL,
+    building_id  bigint,
+    unit_id      bigint,
+    created_at   timestamptz   NOT NULL,
+    created_by   bigint        REFERENCES app_user (id),
+    updated_at   timestamptz   NOT NULL,
+    updated_by   bigint        REFERENCES app_user (id),
+    version      integer       NOT NULL DEFAULT 0,
+    FOREIGN KEY (key_type_id, tenant_id) REFERENCES key_type (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (building_id, tenant_id) REFERENCES building (id, tenant_id) ON DELETE SET NULL (building_id),
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE SET NULL (unit_id)
+);
+CREATE INDEX key_lock_tenant_id_idx ON key_lock (tenant_id);
+CREATE INDEX key_lock_key_type_id_idx ON key_lock (key_type_id);
+
+CREATE TABLE key_item (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id     bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    key_type_id   bigint        NOT NULL,
+    number        varchar(30)   NOT NULL,
+    status        varchar(10)   NOT NULL DEFAULT 'IN_STOCK'
+                  CHECK (status IN ('IN_STOCK', 'ISSUED', 'LOST', 'DESTROYED')),
+    lease_id      bigint,
+    contact_id    bigint,
+    user_id       bigint        REFERENCES app_user (id) ON DELETE SET NULL,
+    holder_name   varchar(200),
+    issued_on     date,
+    created_at    timestamptz   NOT NULL,
+    created_by    bigint        REFERENCES app_user (id),
+    updated_at    timestamptz   NOT NULL,
+    updated_by    bigint        REFERENCES app_user (id),
+    version       integer       NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (key_type_id, tenant_id) REFERENCES key_type (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE SET NULL (lease_id),
+    FOREIGN KEY (contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE SET NULL (contact_id),
+    CONSTRAINT key_item_key_type_id_number_key UNIQUE (key_type_id, number),
+    CONSTRAINT key_item_one_holder CHECK (num_nonnulls(lease_id, contact_id, user_id, holder_name) <= 1)
+);
+CREATE INDEX key_item_tenant_id_idx ON key_item (tenant_id);
+CREATE INDEX key_item_lease_id_idx ON key_item (lease_id);
+CREATE INDEX key_item_contact_id_idx ON key_item (contact_id);
+
+CREATE TABLE key_event (
+    id                    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id             bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    key_item_id           bigint        NOT NULL,
+    kind                  varchar(10)   NOT NULL CHECK (kind IN ('ISSUE', 'RETURN', 'LOSS', 'FOUND')),
+    event_date            date          NOT NULL,
+    lease_id              bigint,
+    contact_id            bigint,
+    user_id               bigint        REFERENCES app_user (id) ON DELETE SET NULL,
+    holder_name           varchar(200),
+    note                  varchar(2000),
+    document_id           bigint,
+    handover_protocol_id  bigint,
+    created_at            timestamptz   NOT NULL,
+    created_by            bigint        REFERENCES app_user (id),
+    updated_at            timestamptz   NOT NULL,
+    updated_by            bigint        REFERENCES app_user (id),
+    version               integer       NOT NULL DEFAULT 0,
+    FOREIGN KEY (key_item_id, tenant_id) REFERENCES key_item (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE SET NULL (lease_id),
+    FOREIGN KEY (contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE SET NULL (contact_id),
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id),
+    FOREIGN KEY (handover_protocol_id, tenant_id) REFERENCES handover_protocol (id, tenant_id)
+        ON DELETE SET NULL (handover_protocol_id)
+);
+CREATE INDEX key_event_tenant_id_idx ON key_event (tenant_id);
+CREATE INDEX key_event_key_item_id_idx ON key_event (key_item_id);
+
+CREATE TABLE key_handover (
+    id                    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id             bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    handover_protocol_id  bigint        NOT NULL,
+    key_item_id           bigint        NOT NULL,
+    created_at            timestamptz   NOT NULL,
+    created_by            bigint        REFERENCES app_user (id),
+    updated_at            timestamptz   NOT NULL,
+    updated_by            bigint        REFERENCES app_user (id),
+    version               integer       NOT NULL DEFAULT 0,
+    FOREIGN KEY (handover_protocol_id, tenant_id) REFERENCES handover_protocol (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (key_item_id, tenant_id) REFERENCES key_item (id, tenant_id) ON DELETE CASCADE,
+    CONSTRAINT key_handover_handover_protocol_id_key_item_id_key UNIQUE (handover_protocol_id, key_item_id)
+);
+CREATE INDEX key_handover_tenant_id_idx ON key_handover (tenant_id);
+CREATE INDEX key_handover_key_item_id_idx ON key_handover (key_item_id);
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['locking_system', 'key_type', 'key_lock', 'key_item', 'key_event', 'key_handover'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I
+            FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id())
+            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE key_handover;
+DROP TABLE key_event;
+DROP TABLE key_item;
+DROP TABLE key_lock;
+DROP TABLE key_type;
+DROP TABLE locking_system;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

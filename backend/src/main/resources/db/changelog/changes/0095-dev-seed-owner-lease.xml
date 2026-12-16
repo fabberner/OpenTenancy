@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0095-dev-seed-owner-lease" author="opentenancy" context="dev">
+        <comment>
+            Charts in the owner portal (requirement 073): W1 in "Ahornweg 5" of Olivia Ahorn (portal login owner.a)
+            is let and its rent is managed by the organization, so the owner portal shows its development. The
+            tenant pays since the accounting start (changeset 0019); the payments are credit that the charge
+            generation allocates at startup, like changeset 0021. Local development only (Liquibase context "dev");
+            all persons are fictitious.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO contact (tenant_id, kind, salutation, first_name, last_name)
+SELECT o.id, 'PERSON', 'MS', 'Hanna', 'Lindqvist'
+FROM organization o WHERE o.name = 'Demo Property Management A';
+INSERT INTO lease (tenant_id, property_id, usage, contract_date, start_date, notice_period_months,
+                   handover_of_keys_date, move_in_date, rent_type, activated_at)
+SELECT p.tenant_id, p.id, 'RESIDENTIAL', DATE '2024-03-01', DATE '2024-04-01', 3, DATE '2024-04-01',
+       DATE '2024-04-01', 'STANDARD', DATE '2024-03-01'
+FROM property p JOIN organization o ON o.id = p.tenant_id AND o.name = 'Demo Property Management A'
+WHERE p.name = 'Ahornweg 5';
+UPDATE lease SET reference = 'M-' || lpad(id::text, 6, '0') WHERE activated_at IS NOT NULL AND reference IS NULL;
+INSERT INTO lease_unit (tenant_id, lease_id, unit_id)
+SELECT l.tenant_id, l.id, u.id
+FROM lease l JOIN property p ON p.id = l.property_id AND p.name = 'Ahornweg 5'
+JOIN building b ON b.property_id = p.id JOIN unit u ON u.building_id = b.id AND u.name = 'W1'
+WHERE l.start_date = DATE '2024-04-01';
+INSERT INTO lease_party (tenant_id, lease_id, contact_id, role)
+SELECT l.tenant_id, l.id, c.id, 'TENANT'
+FROM lease l JOIN property p ON p.id = l.property_id AND p.name = 'Ahornweg 5'
+JOIN contact c ON c.tenant_id = l.tenant_id AND c.first_name = 'Hanna' AND c.last_name = 'Lindqvist'
+WHERE l.start_date = DATE '2024-04-01';
+INSERT INTO rent_term (tenant_id, lease_id, valid_from, reason)
+SELECT l.tenant_id, l.id, l.start_date, 'INITIAL'
+FROM lease l JOIN property p ON p.id = l.property_id AND p.name = 'Ahornweg 5'
+WHERE l.start_date = DATE '2024-04-01';
+INSERT INTO rent_component (tenant_id, rent_term_id, type, amount)
+SELECT t.tenant_id, t.id, c.type, c.amount
+FROM rent_term t JOIN lease l ON l.id = t.lease_id JOIN property p ON p.id = l.property_id AND p.name = 'Ahornweg 5'
+CROSS JOIN (VALUES ('BASE_RENT', 790.00), ('UTILITY_PREPAYMENT', 210.00)) AS c (type, amount)
+WHERE l.start_date = DATE '2024-04-01';
+INSERT INTO occupancy_period (tenant_id, lease_id, valid_from, number_of_persons)
+SELECT l.tenant_id, l.id, l.start_date, 1
+FROM lease l JOIN property p ON p.id = l.property_id AND p.name = 'Ahornweg 5'
+WHERE l.start_date = DATE '2024-04-01';
+-- Months since the accounting start: 0, 1 and 2 (the current month).
+INSERT INTO payment (tenant_id, bank_account_id, booking_date, value_date, amount, direction, counterparty_name,
+                     purpose, bank_reference, source, status, lease_id)
+SELECT l.tenant_id, a.id, d.booking_date, d.booking_date, 1000.00, 'IN', 'Hanna Lindqvist',
+       'Miete ' || to_char(d.booking_date, 'MM/YYYY') || ' ' || l.reference, 'DEMO-' || l.reference || '-' || m.month,
+       'BANK_IMPORT', 'PARTIALLY_ALLOCATED', l.id
+FROM lease l JOIN property p ON p.id = l.property_id AND p.name = 'Ahornweg 5'
+JOIN managed_bank_account a ON a.tenant_id = l.tenant_id AND a.name = 'Mietkonto Musterbank'
+CROSS JOIN (VALUES (0), (1), (2)) AS m (month)
+CROSS JOIN LATERAL (SELECT (date_trunc('month', current_date) + make_interval(months => m.month - 2))::date + 2
+                           AS booking_date) d
+WHERE l.start_date = DATE '2024-04-01';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM payment WHERE counterparty_name = 'Hanna Lindqvist';
+DELETE FROM lease l USING property p WHERE p.id = l.property_id AND p.name = 'Ahornweg 5'
+  AND l.start_date = DATE '2024-04-01';
+DELETE FROM contact WHERE first_name = 'Hanna' AND last_name = 'Lindqvist';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

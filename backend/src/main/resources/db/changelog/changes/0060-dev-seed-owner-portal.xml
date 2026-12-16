@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0060-dev-seed-owner-portal" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 032 (local development only): the portal login owner.a (subject as in
+            infra/keycloak/realm-opentenancy.json) is the portal account of Olivia Ahorn, owner of W1 in "WEG
+            Ahornweg 5" and chair of its advisory board.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO portal_account (tenant_id, contact_id, subject, activated_at, login_email)
+SELECT c.tenant_id, c.id, '99999999-9999-4999-8999-999999999999', now() - interval '30 days', 'owner.a@example.com'
+FROM contact c JOIN organization o ON o.id = c.tenant_id
+WHERE o.name = 'Demo Property Management A' AND c.display_name = 'Ahorn, Olivia';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM portal_account WHERE subject = '99999999-9999-4999-8999-999999999999';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

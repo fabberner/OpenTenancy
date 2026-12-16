@@ -1,0 +1,135 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <!-- Decision 541: the pages of the menu entry as tabs. -->
+  <ot-area-tabs area="leases" />
+  <ot-page-header>
+    <div class="ot-title">
+      <h1>{{ t('leases.title') }}</h1>
+      <ot-help-link chapter="leases" anchor="list" />
+    </div>
+    <ng-container ngProjectAs="[pageHeaderActions]">
+      <!-- The page actions together on the right (requirement 131). -->
+      <div class="page-actions">
+        <a matButton routerLink="/leases/adjustments" data-testid="to-adjustments">
+          <mat-icon>trending_up</mat-icon>
+          {{ t('rentAdjustments.title') }}
+        </a>
+        @if (currentUser.canExportReports()) {
+          <ot-export-button [exporter]="exporter" fileName="leases" testId="lease-export" />
+        }
+        @if (currentUser.canEditMasterData()) {
+          <button matButton="filled" type="button" data-testid="lease-create" (click)="create()">
+            <mat-icon>add</mat-icon>
+            {{ t('leases.create') }}
+          </button>
+        }
+      </div>
+    </ng-container>
+  </ot-page-header>
+
+  <ot-list-toolbar [list]="list" [searchLabel]="t('leases.search')" searchTestId="lease-search">
+    <ot-filter-chip
+      [list]="list"
+      name="status"
+      [label]="t('leases.fields.status')"
+      [options]="statusOptions()"
+      [multiple]="true"
+      testId="lease-status-filter"
+    />
+    <ot-filter-chip
+      [list]="list"
+      name="propertyId"
+      [label]="t('leases.fields.property')"
+      [options]="properties.options()"
+      testId="lease-property-filter"
+    />
+  </ot-list-toolbar>
+
+  @if (list.isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (list.error()) {
+    <ot-notice tone="error" role="alert">{{ t('common.errors.loadFailed') }}</ot-notice>
+  } @else {
+    <table
+      mat-table
+      otPhoneCards="tenant"
+      [phoneHidden]="['units', 'period']"
+      matSort
+      [matSortActive]="list.sortActive()"
+      [matSortDirection]="list.sortDirection()"
+      class="table"
+      [dataSource]="list.items()"
+      (matSortChange)="list.onSort($event)"
+      data-testid="lease-table"
+    >
+      <ng-container matColumnDef="tenant">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('leases.tenants') }}</th>
+        <td mat-cell *matCellDef="let l">
+          <a [routerLink]="['/leases', l.id]" [attr.data-testid]="'lease-link-' + l.id">{{
+            l.tenantNames.join('; ') || '–'
+          }}</a>
+          @if (wbsWarnings().has(l.id)) {
+            <mat-icon
+              class="wbs-warning"
+              [attr.data-testid]="'wbs-warning-' + l.id"
+              [attr.aria-label]="t('leases.subsidy.listWarning')"
+              [matTooltip]="t('leases.subsidy.listWarning')"
+              >warning</mat-icon
+            >
+          }
+          @if (l.reference) {
+            <div class="reference">{{ l.reference }}</div>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="property">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>
+          {{ t('leases.fields.property') }}
+        </th>
+        <td mat-cell *matCellDef="let l">{{ l.propertyName }}</td>
+      </ng-container>
+      <ng-container matColumnDef="units">
+        <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.units') }}</th>
+        <td mat-cell *matCellDef="let l">{{ l.unitNames.join(', ') }}</td>
+      </ng-container>
+      <ng-container matColumnDef="period">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header="startDate">
+          {{ t('leases.fields.period') }}
+        </th>
+        <td mat-cell *matCellDef="let l">{{ formatPeriod(l.startDate, l.endDate, lang) }}</td>
+      </ng-container>
+      <ng-container matColumnDef="status">
+        <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.status') }}</th>
+        <td mat-cell *matCellDef="let l">
+          <ot-status [value]="l.status" [hint]="t('leases.statusHints.' + l.status)">
+            {{ t('leases.statuses.' + l.status) }}
+          </ot-status>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="rent">
+        <th mat-header-cell *matHeaderCellDef class="number">{{ t('leases.fields.rent') }}</th>
+        <td mat-cell *matCellDef="let l" class="number">{{ formatMoney(l.currentRent, lang) }}</td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr
+        mat-row
+        otRowLink
+        *matRowDef="let l; columns: columns"
+        [attr.data-testid]="'lease-row-' + l.id"
+      ></tr>
+      <tr class="mat-row" *matNoDataRow>
+        <td class="mat-cell empty" [attr.colspan]="columns.length">{{ t('leases.empty') }}</td>
+      </tr>
+    </table>
+
+    <mat-paginator
+      [length]="list.totalItems()"
+      [pageIndex]="list.pageIndex()"
+      [pageSize]="list.pageSize()"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="list.onPage($event)"
+    />
+  }
+</ng-container>

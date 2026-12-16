@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0135-dev-seed-service-contracts" author="opentenancy" context="dev">
+        <comment>
+            Demo service contracts of Wohnanlage Lindenhof (requirement 174, local development only): the caretaker
+            with a price increase, the heating maintenance and a stairwell cleaning whose last day of notice is near,
+            so the list shows the reminder. The two demo contractors become service providers with trades.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+UPDATE contact SET service_provider = true, trades = ARRAY['Hausmeister', 'Reinigung'],
+       emergency_phone = '+49 30 98765432'
+WHERE company_name = 'Hausmeisterservice Schmidt GmbH';
+UPDATE contact SET service_provider = true, trades = ARRAY['Sanitär/Heizung'], emergency_phone = '+49 30 5551234'
+WHERE company_name = 'Heizungsbau Krüger GmbH';
+
+INSERT INTO service_contract (tenant_id, property_id, contact_id, subject, trade, contract_number, cost_type_id,
+                              apportionable, start_date, minimum_term_months, renewal_months, notice_amount,
+                              notice_unit, notice_to, notes)
+SELECT p.tenant_id, p.id, c.id, s.subject, s.trade, s.number, t.id, true, s.start_date, s.minimum_term,
+       s.renewal, s.notice_amount, s.notice_unit, s.notice_to, s.notes
+FROM (VALUES
+        ('Hausmeisterservice Schmidt GmbH', 'Hausmeisterdienst', 'Hausmeister', 'HS-V-2024-03', 'BETRKV_14_CARETAKER',
+         DATE '2024-01-01', 24, 12, 3, 'MONTHS', 'TERM', 'Inklusive Kontrolle der Außenanlagen, ohne Reparaturen.'),
+        ('Heizungsbau Krüger GmbH', 'Wartung der Heizungsanlage', 'Sanitär/Heizung', 'WV-1187', 'BETRKV_04_HEATING',
+         DATE '2025-04-01', NULL, 0, 3, 'MONTHS', 'YEAR', NULL),
+        ('Hausmeisterservice Schmidt GmbH', 'Treppenhausreinigung', 'Reinigung', NULL, 'BETRKV_09_BUILDING_CLEANING',
+         (date_trunc('month', CURRENT_DATE) - interval '10 months')::date, 12, 12, 1, 'MONTHS', 'TERM',
+         'Wöchentlich, Haus A und Haus B.'))
+     AS s (vendor, subject, trade, number, cost_type, start_date, minimum_term, renewal, notice_amount, notice_unit,
+           notice_to, notes)
+JOIN property p ON p.name = 'Wohnanlage Lindenhof'
+JOIN contact c ON c.company_name = s.vendor AND c.tenant_id = p.tenant_id
+JOIN cost_type t ON t.code = s.cost_type AND t.tenant_id = p.tenant_id;
+
+INSERT INTO service_contract_amount (tenant_id, service_contract_id, valid_from, amount, period)
+SELECT sc.tenant_id, sc.id, a.valid_from, a.amount, a.period
+FROM (VALUES
+        ('Hausmeisterdienst', DATE '2024-01-01', 380.00, 'MONTH'),
+        ('Hausmeisterdienst', DATE '2026-01-01', 395.00, 'MONTH'),
+        ('Wartung der Heizungsanlage', DATE '2025-04-01', 450.00, 'YEAR'))
+     AS a (subject, valid_from, amount, period)
+JOIN service_contract sc ON sc.subject = a.subject;
+INSERT INTO service_contract_amount (tenant_id, service_contract_id, valid_from, amount, period)
+SELECT sc.tenant_id, sc.id, sc.start_date, 210.00, 'MONTH'
+FROM service_contract sc WHERE sc.subject = 'Treppenhausreinigung';
+
+UPDATE bill SET service_contract_id = sc.id
+FROM service_contract sc
+WHERE bill.invoice_number = 'HS-2025-12' AND sc.subject = 'Hausmeisterdienst' AND sc.tenant_id = bill.tenant_id;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+UPDATE bill SET service_contract_id = NULL WHERE service_contract_id IS NOT NULL;
+DELETE FROM service_contract WHERE subject IN ('Hausmeisterdienst', 'Wartung der Heizungsanlage',
+                                               'Treppenhausreinigung');
+UPDATE contact SET service_provider = false, trades = '{}', emergency_phone = NULL
+WHERE company_name IN ('Hausmeisterservice Schmidt GmbH', 'Heizungsbau Krüger GmbH');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

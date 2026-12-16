@@ -1,0 +1,149 @@
+Page 1 of 4
+Your utility statement 2026
+01/01/2026 – 31/12/2026 ·  · Lindenhof 12, Köln Wohnung 3
+Contents: 1 Result · 2 Operating costs · 3 Heating and hot water · 4 Tax certificate and explanations
+Additional payment
+€196.68
+please transfer by 16/03/2027
+Your costs 2026 €3,436.68
+Your prepayments − €3,240.00
+Additional payment €196.68
+Previous year 2025 (costs) €3,301.20
+Dear Sir or Madam,
+we have prepared the statement of the utility costs for 2026. Your costs were 4.1 % higher than in the previous
+year, mainly in the position "Heating and hot water".
+How to pay
+Recipient Hausverwaltung Beispiel GmbH
+IBAN DE12 3704 0044 0532 0130 00
+Reference UC 2026 M-000014
+Your new prepayment from 01/04/2027
+before new
+Operating costs €150.00 €159.44
+Heating and hot water €120.00 €127.56
+Monthly €270.00 €287.00
+The new prepayment is one twelfth of your costs 2026,
+rounded up to whole euros.
+The next pages show how your costs are made up. You can inspect the bills at our office by appointment.
+How your statement comes about is explained step by step in the help of the tenant portal: http://localhost:4200
+/portal/help/portal-utility-statement
+Kind regards
+Hausverwaltung Beispiel GmbH
+Hausverwaltung Beispiel GmbH
+Hausverwaltung Beispiel GmbH
+Jonas Schulz
+Lindenhof 12
+50823 Köln
+Date 14 February 2027
+Reference M-000014
+Hausverwaltung Beispiel GmbH
+Page 2 of 4
+Operating costs
+How it is calculated: total costs of the building ÷ all shares × your shares. Your amount is in the highlighted
+column.
+Position and
+allocation
+Costs of the building Shares of the building Your shares Your amount Previous year
+Grundsteuer
+by living area
+€1,890.00 420.00 m² 72.00 m² €324.00 €324.00
+Water and sewage
+by persons
+Wasserversorgung
+€1,825.00 +
+Entwässerung
+€1,460.00
+€3,285.00 5,110 person-days 730 person-days €469.28 €451.80
++ 3.9 %
+Müll und
+Straßenreinigung
+by persons
+€1,533.00 5,110 person-days 730 person-days €219.00 €214.10
+Hausreinigung
+by living area
+€2,100.00 420.00 m² 72.00 m² €360.00 €348.00
++ 3.4 %
+Gartenpflege
+by living area
+€840.00 420.00 m² 72.00 m² €144.00 €144.00
+Allgemeinstrom
+by living area
+€504.00 420.00 m² 72.00 m² €86.40 €91.20
+− 5.3 %
+Versicherungen
+by living area
+€1,680.00 420.00 m² 72.00 m² €288.00 €270.00
++ 6.7 %
+Schornsteinfeger
+by units
+€246.00 6 units 1 units €41.00 €41.00
+Rauchwarnmelder
+(Wartung)
+by units
+€108.00 6 units 1 units €18.00 €18.00
+Operating costs
+total
+€12,186.00 €1,949.68 €1,902.10
+What the keys mean
+By living area: your apartment has 72.00 m² of 420.00 m² in the building.
+By persons: 2 persons × 365 days = 730 person-days, in the building together 5,110.
+By units: each of the 6 units bears the same part.
+Your data in this statement
+Living area 72.00 m²
+Persons 2
+Lease period in the billing period 01/01/2026 – 31/12/2026 (365 days)
+Rounded to the cent per line · the total is the sum of the lines
+Hausverwaltung Beispiel GmbH
+Page 3 of 4
+Heating and hot water
+30 % by living area, 70 % by your measured consumption.
+Costs of the heating system
+Gas €8,900.00
+Wartung der Heizung €300.00
+Strom der Heizungspumpe €180.00
+Messdienst und Ablesung €420.00
+Energy used 52,300 kWh
+Total €9,800.00
+of which hot water (22 %, § 9 HeizkostenV) €2,156.00
+of which heating €7,644.00
+Heating
+30 % area: €2,293.20 ÷ 420.00 m² × 72.00 m² €393.12
+70 % consumption: €5,350.80 ÷ 12,400 units × 1,850 units €798.30
+Heating €1,191.42
+Hot water
+30 % area: €646.80 ÷ 420.00 m² × 72.00 m² €110.88
+70 % consumption: €1,509.20 ÷ 98.0 m³ × 14.5 m³ €223.30
+Hot water €334.18
+CO2 costs
+The building emits 25.0 kg CO2 per m² and year. Under the Carbon Dioxide Cost Allocation Act the landlord
+bears 40 % of the CO2 costs at this value. Of your share of the CO2 costs (€96.51) the landlord pays €38.60.
+Heating €1,191.42
+Hot water €334.18
+less the CO2 share of the landlord − €38.60
+Your heating and hot water costs €1,487.00
+Your consumption
+Meter Start End Consumption
+Hot water meter Bad 112.3 m³ 126.8 m³ 14.5 m³
+If the heating costs are not billed by consumption, you may reduce your share by 15 % (§ 12 HeizkostenV).
+Hausverwaltung Beispiel GmbH
+Page 4 of 4
+Certificate for your tax return
+Labour costs under § 35a of the German Income Tax Act contained in your utility costs 2026. You can deduct
+20 % of them from your income tax.
+Household services (§ 35a (2) EStG)
+Hausreinigung €360.00
+Gartenpflege €115.20
+Total €475.20
+Services of craftsmen (§ 35a (3) EStG)
+Schornsteinfeger €24.60
+Rauchwarnmelder (Wartung) €12.60
+Heizung €31.13
+Total €68.33
+Good to know
+Billing period: The costs of one billing year. Bills for several years are split by days.
+Prepayments: The amounts that were due with the rent, not only those paid. Open amounts stay in your rent
+account.
+Inspecting the bills: You can inspect the receipts at our office. Please make an appointment.
+Objections: You can raise objections to this statement until 29/02/2028, twelve months after you received it (§
+556 (3) BGB).
+Questions?
+Frau Lehmann · abrechnung@example.org · or in the tenant portal under "Requests"

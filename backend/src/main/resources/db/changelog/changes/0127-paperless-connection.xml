@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0127-paperless-connection" author="opentenancy">
+        <comment>
+            The optional Paperless-ngx connection of an organization (requirement 163, ADR-050, decisions 420–423): at
+            most one row per organization with the address, the API token encrypted (SecretBox, APP_SECRET_KEY), the
+            names of the tags and custom fields used, and the result of the last check. No audit log of the
+            row: it holds the encrypted token.
+        </comment>
+        <createTable tableName="paperless_connection">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" unique="true" uniqueConstraintName="paperless_connection_tenant_id_key"
+                             foreignKeyName="paperless_connection_tenant_id_fkey" references="organization(id)"/>
+            </column>
+            <column name="base_url" type="varchar(500)"><constraints nullable="false"/></column>
+            <column name="token_secret" type="text"><constraints nullable="false"/></column>
+            <column name="inbox_tag" type="varchar(128)"><constraints nullable="false"/></column>
+            <column name="filed_tag" type="varchar(128)"><constraints nullable="false"/></column>
+            <column name="ignored_tag" type="varchar(128)"><constraints nullable="false"/></column>
+            <column name="invoice_number_field" type="varchar(128)"><constraints nullable="false"/></column>
+            <column name="amount_field" type="varchar(128)"><constraints nullable="false"/></column>
+            <column name="api_version" type="integer"/>
+            <column name="server_version" type="varchar(40)"/>
+            <column name="last_checked_at" type="timestamptz"/>
+            <column name="last_problem" type="varchar(40)"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE paperless_connection ADD CONSTRAINT paperless_connection_base_url_check
+    CHECK (base_url ~ '^https?://');
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON paperless_connection
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE paperless_connection ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paperless_connection FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON paperless_connection
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE paperless_connection;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

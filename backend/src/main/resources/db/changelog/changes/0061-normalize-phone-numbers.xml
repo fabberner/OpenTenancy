@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0061-normalize-phone-numbers" author="opentenancy">
+        <comment>
+            Phone numbers of existing contacts in the international format (ADR-023), e.g. "030 1234567" becomes
+            "+49 30 1234567". Invalid numbers stay unchanged. Runs with the schema owner, which bypasses row level
+            security like the other data changesets. Not reversible: the original spelling is not kept.
+        </comment>
+        <customChange class="org.opentenancy.migration.NormalizePhoneNumbers"/>
+        <rollback>
+            <!-- Nothing to undo: the normalized numbers stay valid. -->
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

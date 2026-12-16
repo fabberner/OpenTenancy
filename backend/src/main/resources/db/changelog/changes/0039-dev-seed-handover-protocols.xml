@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0039-dev-seed-handover-protocols" author="opentenancy" context="dev">
+        <comment>
+            Demo data for handover protocols (local development only): a completed move-in protocol of the demo lease
+            M-000002, signed on paper (the demo has no PDF), with rooms, one defect and keys.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO handover_protocol (tenant_id, lease_id, kind, protocol_date, status, remarks, signed_on_paper,
+                               completed_at)
+SELECT l.tenant_id, l.id, 'MOVE_IN', l.start_date, 'COMPLETED', 'Wohnung besenrein übergeben.', true, now()
+FROM lease l WHERE l.reference = 'M-000002';
+INSERT INTO handover_participant (tenant_id, protocol_id, contact_id, name, role, sort_order)
+SELECT p.tenant_id, p.id, c.id, c.first_name || ' ' || c.last_name, 'TENANT', row_number() OVER (ORDER BY c.id)
+FROM handover_protocol p
+JOIN lease l ON l.id = p.lease_id AND l.reference = 'M-000002'
+JOIN lease_party lp ON lp.lease_id = l.id AND lp.role = 'TENANT'
+JOIN contact c ON c.id = lp.contact_id;
+INSERT INTO handover_participant (tenant_id, protocol_id, name, role, sort_order)
+SELECT p.tenant_id, p.id, 'Mia Manager', 'LANDLORD', 99
+FROM handover_protocol p JOIN lease l ON l.id = p.lease_id AND l.reference = 'M-000002';
+INSERT INTO handover_room (tenant_id, protocol_id, name, sort_order)
+SELECT p.tenant_id, p.id, r.name, r.sort_order
+FROM handover_protocol p JOIN lease l ON l.id = p.lease_id AND l.reference = 'M-000002'
+CROSS JOIN (VALUES ('Flur', 0), ('Küche', 1), ('Bad', 2), ('Wohnzimmer', 3)) AS r (name, sort_order);
+INSERT INTO handover_item (tenant_id, room_id, name, condition, note, sort_order)
+SELECT r.tenant_id, r.id, i.name,
+       CASE WHEN r.name = 'Bad' AND i.name = 'Einbauten' THEN 'DEFECT' ELSE 'OK' END,
+       CASE WHEN r.name = 'Bad' AND i.name = 'Einbauten' THEN 'Spiegelschrank: Tür klemmt' END,
+       i.sort_order
+FROM handover_room r
+JOIN handover_protocol p ON p.id = r.protocol_id
+JOIN lease l ON l.id = p.lease_id AND l.reference = 'M-000002'
+CROSS JOIN (VALUES ('Wände', 0), ('Boden', 1), ('Decke', 2), ('Fenster', 3), ('Türen', 4), ('Einbauten', 5))
+    AS i (name, sort_order);
+INSERT INTO handover_key (tenant_id, protocol_id, type, count, sort_order)
+SELECT p.tenant_id, p.id, k.type, k.count, k.sort_order
+FROM handover_protocol p JOIN lease l ON l.id = p.lease_id AND l.reference = 'M-000002'
+CROSS JOIN (VALUES ('HOUSE_DOOR', 2, 0), ('APARTMENT', 2, 1), ('MAILBOX', 1, 2)) AS k (type, count, sort_order);
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM handover_protocol;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

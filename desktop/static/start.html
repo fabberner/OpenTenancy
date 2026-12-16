@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenTenancy</title>
+    <link rel="stylesheet" href="start.css" />
+  </head>
+  <body>
+    <main>
+      <h1 id="title"></h1>
+      <p id="intro" class="hint"></p>
+      <ul id="list" data-testid="installations"></ul>
+      <p id="empty" class="hint" hidden></p>
+      <label id="open-directly-row" class="checkbox" hidden>
+        <input id="open-directly" type="checkbox" data-testid="open-directly" />
+        <span id="open-directly-label"></span>
+      </label>
+      <h2 id="server-title"></h2>
+      <form id="form">
+        <label>
+          <span id="address-label"></span>
+          <input
+            id="url"
+            name="url"
+            type="text"
+            required
+            autocomplete="url"
+            data-testid="installation-url"
+          />
+          <small id="address-hint" class="hint"></small>
+        </label>
+        <label>
+          <span id="name-label"></span>
+          <input id="name" name="name" type="text" maxlength="80" data-testid="installation-name" />
+        </label>
+        <button type="submit" id="add" data-testid="installation-add"></button>
+        <p id="message" role="status" data-testid="installation-message"></p>
+      </form>
+      <section id="local" hidden>
+        <h2 id="local-title"></h2>
+        <p id="local-intro" class="hint"></p>
+        <button type="button" id="local-open" class="secondary" data-testid="local-open"></button>
+        <form id="local-form" hidden>
+          <label
+            ><span id="organization-label"></span>
+            <input
+              id="organization"
+              type="text"
+              required
+              maxlength="200"
+              data-testid="local-organization"
+          /></label>
+          <label
+            ><span id="your-name-label"></span>
+            <input
+              id="your-name"
+              type="text"
+              required
+              maxlength="200"
+              autocomplete="name"
+              data-testid="local-name"
+          /></label>
+          <label
+            ><span id="email-label"></span>
+            <input
+              id="email"
+              type="email"
+              required
+              maxlength="254"
+              autocomplete="email"
+              data-testid="local-email"
+          /></label>
+          <label
+            ><span id="password-label"></span>
+            <input
+              id="password"
+              type="password"
+              required
+              minlength="10"
+              maxlength="128"
+              autocomplete="new-password"
+              data-testid="local-password"
+          /></label>
+          <label
+            ><span id="password-repeat-label"></span>
+            <input
+              id="password-repeat"
+              type="password"
+              required
+              autocomplete="new-password"
+              data-testid="local-password-repeat"
+          /></label>
+          <label
+            ><span id="folder-label"></span>
+            <span class="folder"
+              ><input id="folder" type="text" required data-testid="local-folder" />
+              <button type="button" id="choose-folder" class="secondary"></button></span
+          ></label>
+          <small id="encryption-hint" class="hint"></small>
+          <button type="submit" id="local-submit" data-testid="local-submit"></button>
+          <p id="local-message" role="status" data-testid="local-message"></p>
+        </form>
+      </section>
+    </main>
+    <script src="start.js"></script>
+  </body>
+</html>

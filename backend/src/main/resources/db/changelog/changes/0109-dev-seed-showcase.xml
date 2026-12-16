@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0109-dev-seed-showcase" author="opentenancy" context="dev">
+        <comment>
+            Demo data that show the features well (requirement 105, decision 320), local development only (Liquibase
+            context "dev"): the parking space TG 02 and both offices of the commercial building are let, with rent and
+            the payments since the accounting start, so the dashboard shows a realistic vacancy (WE 03 stays vacant:
+            the reports and E2E tests use it); the description of the Lindenhof is German like the rest of organization A. The names are
+            fictitious. The cover pictures come from DemoPictures (the document storage is not in the database).
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+UPDATE property SET description = 'Zwei Wohnhäuser mit Tiefgarage'
+WHERE name = 'Wohnanlage Lindenhof' AND description = 'Two residential buildings with an underground car park';
+
+INSERT INTO contact (tenant_id, kind, salutation, first_name, last_name, company_name, email)
+SELECT o.id, c.kind, c.salutation, c.first_name, c.last_name, c.company, c.email
+FROM (VALUES
+        ('PERSON', 'MR', 'Ole', 'Brandt', NULL, NULL),
+        ('COMPANY', NULL, NULL, NULL, 'Steuerkanzlei Albrecht & Partner', 'kanzlei@albrecht-partner.example'),
+        ('COMPANY', NULL, NULL, NULL, 'Nordlicht Architekten GmbH', 'buero@nordlicht-architekten.example'))
+     AS c (kind, salutation, first_name, last_name, company, email)
+JOIN organization o ON o.name = 'Demo Property Management A';
+
+CREATE TEMPORARY TABLE showcase_lease (property, unit, contact, start_date, usage, notice, base_rent, utility,
+                                       heating, parking, sender) ON COMMIT DROP AS
+VALUES
+    ('Wohnanlage Lindenhof', 'TG 02', 'Brandt, Ole', DATE '2023-07-01', 'RESIDENTIAL', 3, NULL::numeric, NULL::numeric,
+     NULL::numeric, 75.00, 'Ole Brandt'),
+    ('Geschäftshaus am Markt', 'Büro 1', 'Steuerkanzlei Albrecht & Partner', DATE '2021-01-01', 'COMMERCIAL', 6,
+     1680.00, 320.00, NULL, NULL, 'Steuerkanzlei Albrecht und Partner'),
+    ('Geschäftshaus am Markt', 'Büro 2', 'Nordlicht Architekten GmbH', DATE '2024-04-01', 'COMMERCIAL', 6, 1420.00,
+     280.00, NULL, NULL, 'Nordlicht Architekten GmbH');
+
+INSERT INTO lease (tenant_id, property_id, usage, contract_date, start_date, notice_period_months,
+                   handover_of_keys_date, move_in_date, rent_type, activated_at)
+SELECT p.tenant_id, p.id, s.usage, s.start_date - 30, s.start_date, s.notice, s.start_date, s.start_date,
+       'STANDARD', s.start_date - 30
+FROM showcase_lease s
+JOIN property p ON p.name = s.property;
+UPDATE lease SET reference = 'M-' || lpad(id::text, 6, '0') WHERE activated_at IS NOT NULL AND reference IS NULL;
+
+CREATE TEMPORARY TABLE showcase_lease_id ON COMMIT DROP AS
+SELECT l.id, l.tenant_id, l.reference, s.*
+FROM showcase_lease s
+JOIN property p ON p.name = s.property
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date;
+
+INSERT INTO lease_unit (tenant_id, lease_id, unit_id)
+SELECT l.tenant_id, l.id, u.id
+FROM showcase_lease_id l
+JOIN property p ON p.name = l.property
+JOIN building b ON b.property_id = p.id
+JOIN unit u ON u.building_id = b.id AND u.name = l.unit;
+
+INSERT INTO lease_party (tenant_id, lease_id, contact_id, role, valid_from)
+SELECT l.tenant_id, l.id, c.id, 'TENANT', NULL
+FROM showcase_lease_id l
+JOIN contact c ON c.display_name = l.contact AND c.tenant_id = l.tenant_id;
+
+INSERT INTO rent_term (tenant_id, lease_id, valid_from, reason, justification)
+SELECT l.tenant_id, l.id, l.start_date, 'INITIAL', NULL
+FROM showcase_lease_id l;
+
+INSERT INTO rent_component (tenant_id, rent_term_id, type, amount)
+SELECT t.tenant_id, t.id, c.type, c.amount
+FROM showcase_lease_id l
+JOIN rent_term t ON t.lease_id = l.id
+CROSS JOIN LATERAL (VALUES ('BASE_RENT', l.base_rent), ('UTILITY_PREPAYMENT', l.utility),
+                           ('HEATING_PREPAYMENT', l.heating), ('PARKING', l.parking)) AS c (type, amount)
+WHERE c.amount IS NOT NULL;
+
+-- The rent of the months since the accounting start (changeset 0019: two months before the migration), paid on the
+-- third of each month; the charge generation at startup allocates them.
+INSERT INTO payment (tenant_id, bank_account_id, booking_date, value_date, amount, direction, counterparty_name,
+                     purpose, bank_reference, source, status, lease_id)
+SELECT l.tenant_id, a.id, d.booking_date, d.booking_date,
+       coalesce(l.base_rent, 0) + coalesce(l.utility, 0) + coalesce(l.heating, 0) + coalesce(l.parking, 0), 'IN',
+       l.sender, 'Miete ' || to_char(d.booking_date, 'MM/YYYY') || ' ' || l.reference,
+       'SHOWCASE-' || l.reference || '-' || m.month, 'BANK_IMPORT', 'PARTIALLY_ALLOCATED', l.id
+FROM showcase_lease_id l
+JOIN managed_bank_account a ON a.tenant_id = l.tenant_id AND a.iban = 'DE02120300000000202051'
+CROSS JOIN generate_series(0, 2) AS m (month)
+CROSS JOIN LATERAL (SELECT (date_trunc('month', current_date) + make_interval(months => m.month - 2))::date + 2
+                           AS booking_date) d;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM payment WHERE bank_reference LIKE 'SHOWCASE-%';
+DELETE FROM lease WHERE id IN (SELECT lp.lease_id FROM lease_party lp JOIN contact c ON c.id = lp.contact_id
+                               WHERE c.display_name IN ('Brandt, Ole', 'Steuerkanzlei Albrecht & Partner',
+                                                        'Nordlicht Architekten GmbH'));
+DELETE FROM contact WHERE display_name IN ('Brandt, Ole', 'Steuerkanzlei Albrecht & Partner',
+                                           'Nordlicht Architekten GmbH');
+UPDATE property SET description = 'Two residential buildings with an underground car park'
+WHERE name = 'Wohnanlage Lindenhof' AND description = 'Zwei Wohnhäuser mit Tiefgarage';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

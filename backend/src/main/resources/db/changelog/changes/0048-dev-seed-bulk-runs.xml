@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0048-dev-seed-bulk-runs" author="opentenancy" context="dev">
+        <comment>
+            Demo data for bulk runs (requirement 026, local development only): Café Linde (M-000004) becomes a second
+            index lease, and Altbau Gartenstraße gets bills of 2025, so bulk runs have more than one item.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+UPDATE lease SET rent_type = 'INDEX', index_base_month = DATE '2022-08-01', index_base_value = 111.0
+WHERE reference = 'M-000004';
+INSERT INTO bill (tenant_id, property_id, vendor_contact_id, cost_type_id, invoice_number, invoice_date,
+                  service_period_from, service_period_to, gross_amount, apportionable_amount, description)
+SELECT p.tenant_id, p.id, c.id, t.id, b.invoice_number, b.invoice_date, DATE '2025-01-01', DATE '2025-12-31',
+       b.amount, b.amount, b.description
+FROM (VALUES
+        ('Bezirkskasse Musterstadt', 'BETRKV_01_PUBLIC_CHARGES', 'GS-2025-4712', DATE '2025-02-15', 640.80,
+         'Grundsteuer 2025 Gartenstraße'),
+        ('Abfallbetrieb Musterstadt', 'BETRKV_08_STREET_CLEANING_WASTE', 'A-2025-0816', DATE '2025-01-10', 480.00,
+         'Müllabfuhr 2025 Gartenstraße'))
+     AS b (vendor, cost_type, invoice_number, invoice_date, amount, description)
+JOIN property p ON p.name = 'Altbau Gartenstraße'
+JOIN contact c ON c.display_name = b.vendor AND c.tenant_id = p.tenant_id
+JOIN cost_type t ON t.code = b.cost_type AND t.tenant_id = p.tenant_id;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM bill WHERE invoice_number IN ('GS-2025-4712', 'A-2025-0816');
+UPDATE lease SET rent_type = 'STANDARD', index_base_month = NULL, index_base_value = NULL WHERE reference = 'M-000004';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

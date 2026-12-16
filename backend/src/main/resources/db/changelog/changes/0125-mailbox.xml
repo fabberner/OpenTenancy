@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0125-mailbox" author="opentenancy">
+        <comment>
+            Mailboxes (requirement 158, ADR-049, decisions 413–415, 419): shared ones of the organization (user_id
+            empty) and personal ones of a user, read live through IMAP and sending through SMTP. The password or the
+            OAuth token is stored encrypted (SecretBox, APP_SECRET_KEY) and never returned. No audit log of the rows:
+            they hold the encrypted secret.
+        </comment>
+        <createTable tableName="mailbox">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" foreignKeyName="mailbox_tenant_id_fkey" references="organization(id)"/>
+            </column>
+            <column name="user_id" type="bigint"/>
+            <column name="address" type="varchar(200)"><constraints nullable="false"/></column>
+            <column name="display_name" type="varchar(200)"/>
+            <column name="auth_kind" type="varchar(20)" defaultValue="PASSWORD"><constraints nullable="false"/></column>
+            <column name="imap_host" type="varchar(200)"><constraints nullable="false"/></column>
+            <column name="imap_port" type="integer"><constraints nullable="false"/></column>
+            <column name="imap_security" type="varchar(10)"><constraints nullable="false"/></column>
+            <column name="smtp_host" type="varchar(200)"><constraints nullable="false"/></column>
+            <column name="smtp_port" type="integer"><constraints nullable="false"/></column>
+            <column name="smtp_security" type="varchar(10)"><constraints nullable="false"/></column>
+            <column name="username" type="varchar(200)"><constraints nullable="false"/></column>
+            <column name="secret" type="text"/>
+            <column name="last_checked_at" type="timestamptz"/>
+            <column name="last_problem" type="varchar(40)"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="mailbox" baseColumnNames="user_id" constraintName="mailbox_user_id_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id" onDelete="CASCADE"/>
+        <createIndex tableName="mailbox" indexName="mailbox_tenant_id_idx"><column name="tenant_id"/></createIndex>
+        <createIndex tableName="mailbox" indexName="mailbox_user_id_idx"><column name="user_id"/></createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE mailbox ADD CONSTRAINT mailbox_auth_kind_check
+    CHECK (auth_kind IN ('PASSWORD', 'OAUTH_MICROSOFT', 'OAUTH_GOOGLE'));
+ALTER TABLE mailbox ADD CONSTRAINT mailbox_imap_security_check CHECK (imap_security IN ('SSL', 'STARTTLS', 'NONE'));
+ALTER TABLE mailbox ADD CONSTRAINT mailbox_smtp_security_check CHECK (smtp_security IN ('SSL', 'STARTTLS', 'NONE'));
+ALTER TABLE mailbox ADD CONSTRAINT mailbox_ports_check
+    CHECK (imap_port BETWEEN 1 AND 65535 AND smtp_port BETWEEN 1 AND 65535);
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON mailbox
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE mailbox ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mailbox FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON mailbox
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE mailbox;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

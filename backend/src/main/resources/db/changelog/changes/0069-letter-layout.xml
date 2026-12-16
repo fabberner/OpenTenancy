@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0069-letter-layout" author="opentenancy">
+        <comment>
+            Letter layout (requirement 055, decisions 154, 155): the image library of an organization (PNG or JPEG,
+            stored in the database – at most 20 images and 5 MB) and one layout per organization with logo,
+            sender line, footer columns, accent colour, fold marks and page numbers; the letterhead, the header of
+            following pages, the footer and additional CSS can be replaced by own HTML (restricted template
+            language, ADR-027). An organization without a layout row uses the shipped neutral layout.
+        </comment>
+        <createTable tableName="template_image">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="template_image_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Name used in templates: ${images.<name>}; a lower case letter, then lower case letters and digits. -->
+            <column name="name" type="varchar(40)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="media_type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content" type="bytea">
+                <constraints nullable="false"/>
+            </column>
+            <column name="width" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="height" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="size" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="template_image" columnNames="id, tenant_id"
+                             constraintName="template_image_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="template_image" columnNames="tenant_id, name"
+                             constraintName="template_image_tenant_id_name_key"/>
+        <addForeignKeyConstraint baseTableName="template_image" baseColumnNames="tenant_id"
+                                 constraintName="template_image_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="template_image" baseColumnNames="created_by"
+                                 constraintName="template_image_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="template_image" baseColumnNames="updated_by"
+                                 constraintName="template_image_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+
+        <createTable tableName="letter_layout">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="letter_layout_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="logo_image_id" type="bigint"/>
+            <column name="logo_position" type="varchar(5)" defaultValue="RIGHT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sender_line" type="varchar(200)"/>
+            <!-- Up to four columns of lines: [["Demo Hausverwaltung A", "Musterstraße 1"], ["Tel. …"]]. -->
+            <column name="footer_columns" type="jsonb" defaultValueComputed="'[]'::jsonb">
+                <constraints nullable="false"/>
+            </column>
+            <column name="accent_color" type="varchar(7)" defaultValue="#000000">
+                <constraints nullable="false"/>
+            </column>
+            <column name="fold_marks" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="page_numbers" type="boolean" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Own HTML and CSS (advanced view); null: generated from the fields above. -->
+            <column name="letterhead_html" type="text"/>
+            <column name="follow_header_html" type="text"/>
+            <column name="footer_html" type="text"/>
+            <column name="css" type="text"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="letter_layout" columnNames="tenant_id"
+                             constraintName="letter_layout_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="letter_layout" baseColumnNames="tenant_id"
+                                 constraintName="letter_layout_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="letter_layout" baseColumnNames="logo_image_id, tenant_id"
+                                 constraintName="letter_layout_logo_image_id_tenant_id_fkey"
+                                 referencedTableName="template_image" referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="letter_layout" baseColumnNames="created_by"
+                                 constraintName="letter_layout_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="letter_layout" baseColumnNames="updated_by"
+                                 constraintName="letter_layout_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <createIndex indexName="letter_layout_logo_image_id_idx" tableName="letter_layout">
+            <column name="logo_image_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE template_image ADD CONSTRAINT template_image_name_check CHECK (name ~ '^[a-z][a-z0-9]{0,39}$');
+ALTER TABLE template_image ADD CONSTRAINT template_image_media_type_check
+    CHECK (media_type IN ('image/png', 'image/jpeg'));
+ALTER TABLE template_image ADD CONSTRAINT template_image_size_check CHECK (size BETWEEN 1 AND 1048576);
+ALTER TABLE letter_layout ADD CONSTRAINT letter_layout_logo_position_check CHECK (logo_position IN ('LEFT', 'RIGHT'));
+ALTER TABLE letter_layout ADD CONSTRAINT letter_layout_accent_color_check CHECK (accent_color ~ '^#[0-9a-f]{6}$');
+ALTER TABLE letter_layout ADD CONSTRAINT letter_layout_footer_columns_check
+    CHECK (jsonb_typeof(footer_columns) = 'array' AND jsonb_array_length(footer_columns) <= 4);
+
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON template_image
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON letter_layout
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+-- Layout and images are recorded in the audit log; the image content is not (only name, type and size).
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON letter_layout
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON template_image
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES ('template_image', 'content', 'EXCLUDE');
+
+ALTER TABLE template_image ENABLE ROW LEVEL SECURITY;
+ALTER TABLE template_image FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON template_image
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+ALTER TABLE letter_layout ENABLE ROW LEVEL SECURITY;
+ALTER TABLE letter_layout FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON letter_layout
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM audit_column_rule WHERE table_name = 'template_image';
+DROP TABLE letter_layout;
+DROP TABLE template_image;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

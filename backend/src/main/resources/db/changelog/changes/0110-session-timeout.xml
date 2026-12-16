@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0110-session-timeout" author="opentenancy">
+        <comment>
+            Automatic logout (requirement 113, decision 309): after this many minutes without activity staff and portal
+            users of the organization are logged out; 30 by default, 5 to 480.
+        </comment>
+        <addColumn tableName="organization">
+            <column name="session_timeout_minutes" type="integer" defaultValueNumeric="30"
+                    remarks="Minutes without activity until the automatic logout">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql splitStatements="false">
+ALTER TABLE organization ADD CONSTRAINT organization_session_timeout_minutes_check
+    CHECK (session_timeout_minutes BETWEEN 5 AND 480);
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+ALTER TABLE organization DROP CONSTRAINT organization_session_timeout_minutes_check;
+ALTER TABLE organization DROP COLUMN session_timeout_minutes;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

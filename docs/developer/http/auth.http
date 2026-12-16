@@ -1,0 +1,17 @@
+# Token of a demo user of the dev realm (client ot-dev-cli, requirement 078).
+# IntelliJ: choose the environment "local" or "docker"; the handler stores the token for all files.
+# VS Code (REST Client): run this request, copy access_token into "token" of your environment.
+# Users: admin.a, manager.a, clerk.a, accountant.a, reader.a (organization A), admin.b; password "password".
+
+### Token
+# @name login
+POST {{keycloak}}/realms/opentenancy/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=ot-dev-cli&username={{user}}&password=password
+
+> {% client.global.set("token", response.body.access_token); %}
+
+### Who am I
+GET {{host}}/api/v1/me
+Authorization: Bearer {{token}}

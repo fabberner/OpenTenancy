@@ -1,0 +1,252 @@
+/*
+ * The loading screen (requirement 212): the street of the login page as a film. Only `transform` and `opacity` are
+ * animated, on layers of their own (`will-change`), so nothing is repainted while the start keeps the computer busy.
+ */
+:root {
+  --ink: #191c20;
+  --ink-night: #f1f3ff;
+  /* As on the login page (login.css), so the street stays where it is when that page opens. */
+  --street: clamp(180px, 44vh, 540px);
+}
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: #f9f9ff;
+  color: var(--ink);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  user-select: none;
+}
+body.evening,
+body.morning {
+  background: #1b2340;
+  color: var(--ink-night);
+}
+main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 10vh 24px 0;
+  text-align: center;
+}
+main img {
+  display: block;
+}
+h1 {
+  margin: 8px 0 0;
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+#step {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+/* Layers. */
+#sky,
+#sky > .air {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+#sky > .air,
+.layer {
+  will-change: opacity;
+}
+.air.day {
+  background: linear-gradient(#bccbff, #f9f9ff 75%);
+}
+.air.night {
+  background: linear-gradient(#121936, #3a4778 80%);
+}
+.air.dawn {
+  background: linear-gradient(#2c3c7c, #5b6cb0 40%, #f2a98a 70%);
+}
+.air.sunrise {
+  background: linear-gradient(#b9cdfb, #e4e6fb 40%, #ffd9ae 70%);
+}
+/* The sky of the login page: a picture 1600 pixels wide, centred at the top. */
+#heaven {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1600px;
+  height: 100%;
+  margin-left: -800px;
+}
+#stage {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 1600px;
+  height: 300px;
+  margin-left: -800px;
+  transform-origin: 50% 100%;
+}
+/* The street goes on to the left and right on wide windows. */
+#stage > .street {
+  position: absolute;
+  inset: 0 -1600px;
+  background-repeat: repeat-x;
+  background-position: center bottom;
+  background-size: 1600px 300px;
+}
+.street.day {
+  background-image: url('street/day.svg');
+}
+.street.day-empty {
+  background-image: url('street/day-empty.svg');
+}
+.street.night {
+  background-image: url('street/night.svg');
+}
+.street.evening {
+  background-image: url('street/evening.svg');
+}
+.street.dawn {
+  background-image: url('street/dawn.svg');
+}
+.street.sunrise {
+  background-image: url('street/sunrise.svg');
+}
+/* The picture with all lights on, only beside the houses whose windows light up one by one. */
+#stage > .street.left {
+  right: 1600px;
+  background-position: right bottom;
+}
+#stage > .street.right {
+  left: 1600px;
+  background-position: left bottom;
+}
+.thing {
+  position: absolute;
+  will-change: transform, opacity;
+}
+.thing img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+}
+.sun {
+  border-radius: 50%;
+  background: #ffd66b;
+}
+.light {
+  border-radius: 2px;
+  background: #ffd36b;
+}
+.light.door {
+  border-radius: 3px;
+}
+.glow {
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #ffe7a8 0 23%,
+    rgb(255 211 107 / 0.3) 24%,
+    rgb(255 211 107 / 0)
+  );
+}
+.sign {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: #ffd66b;
+  color: #191c20;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.sign.let {
+  background: #2f4db3;
+  color: #ffffff;
+}
+.leg {
+  width: 4.4px;
+  height: 16px;
+  border-radius: 2.2px;
+  background: #3b4260;
+  transform-origin: 50% 0;
+}
+.leg.back {
+  background: #2b3150;
+}
+
+/* What keeps moving while the film waits for the start. */
+.drift {
+  animation: drift 40s ease-in-out infinite alternate;
+}
+.drift.slow {
+  animation-duration: 60s;
+  animation-direction: alternate-reverse;
+}
+.twinkle {
+  animation: twinkle 5s ease-in-out infinite alternate;
+}
+.wave {
+  transform-origin: 2px 14px;
+  animation: wave 0.5s ease-in-out infinite alternate;
+}
+.wag {
+  animation: wag 0.35s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-30px);
+  }
+  to {
+    transform: translateX(90px);
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+@keyframes wave {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(22deg);
+  }
+}
+@keyframes wag {
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift,
+  .twinkle,
+  .wave,
+  .wag {
+    animation: none;
+  }
+}
+/* High contrast (forced colours): no picture. */
+@media (forced-colors: active) {
+  #sky,
+  #stage {
+    display: none;
+  }
+}

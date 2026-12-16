@@ -1,0 +1,65 @@
+.spacer {
+  flex: 1;
+}
+
+.termination {
+  display: inline-block;
+  padding: 0.125rem var(--ot-space-2);
+  border-radius: var(--mat-sys-corner-small);
+  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-error-container);
+  font: var(--mat-sys-label-medium);
+  white-space: nowrap;
+}
+
+.settings {
+  max-width: 48rem;
+  margin-top: var(--ot-space-4);
+}
+
+.row {
+  display: flex;
+  gap: var(--ot-space-4);
+  flex-wrap: wrap;
+}
+
+.row > mat-form-field {
+  flex: 1 1 10rem;
+}
+
+.totals {
+  max-width: 40rem;
+  margin-top: var(--ot-space-4);
+}
+
+.totals-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.totals-table th,
+.totals-table td {
+  padding: var(--ot-space-2) var(--ot-space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.totals-table thead th {
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.totals-table tfoot th {
+  border-bottom: none;
+}
+
+.totals-table .number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.export-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--ot-space-2);
+}

@@ -1,0 +1,316 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <ot-page-header>
+    <div class="ot-title">
+      <h1>{{ t('dashboard.title') }}</h1>
+      <ot-help-link chapter="dashboard" anchor="todo" />
+    </div>
+    <ng-container ngProjectAs="[pageHeaderActions]">
+      <!-- Requirement 193: the property as a filter chip like in the lists. -->
+      <ot-filter-chip
+        [list]="filters"
+        name="propertyId"
+        [label]="t('dashboard.property')"
+        [options]="propertyOptions()"
+        testId="dashboard-property"
+      />
+    </ng-container>
+    <div pageHeaderInfo>
+      <!-- Requirement 172: greeting, today and how much needs attention. -->
+      <p class="greeting" data-testid="dashboard-greeting">
+        @let name = firstName();
+        {{
+          name
+            ? t('dashboard.greeting.' + greeting(), { name })
+            : t('dashboard.greeting.' + greeting() + 'Plain')
+        }}
+        – {{ today(lang) }}.
+        @if (dashboard.hasValue() && mayWorkOnTodos()) {
+          @let count = attention();
+          {{
+            count === 0
+              ? t('dashboard.attention.none')
+              : t('dashboard.attention.' + (count === 1 ? 'one' : 'other'), { count })
+          }}
+        }
+      </p>
+    </div>
+  </ot-page-header>
+
+  <!-- Requirement 208: what does not work, for those who can do something about it. -->
+  @if (currentUser.isAdmin()) {
+    <ot-operating-problems />
+  }
+
+  <!-- Requirement 154: until the setup is finished, the overview leads back to the assistant. -->
+  @if (session.setupPending()) {
+    <mat-card appearance="outlined" class="setup-card" data-testid="setup-card">
+      <mat-card-header>
+        <mat-icon mat-card-avatar>rocket_launch</mat-icon>
+        <mat-card-title data-testid="setup-card-title">{{
+          setupProgress() === null
+            ? t('setup.card.title')
+            : t('setup.card.progress', setupProgress()!)
+        }}</mat-card-title>
+        <mat-card-subtitle>{{ t('setup.card.hint') }}</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-actions>
+        <a matButton="filled" routerLink="/setup" data-testid="setup-card-open">{{
+          t('setup.card.open')
+        }}</a>
+        <!-- Requirement 222 (decision 639): hiding finishes the setup. -->
+        <button matButton type="button" data-testid="setup-card-hide" (click)="hideSetup()">
+          {{ t('setup.card.hide') }}
+        </button>
+      </mat-card-actions>
+    </mat-card>
+  }
+
+  @if (dashboard.isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (dashboard.error()) {
+    <ot-notice tone="error" role="alert">{{ t('dashboard.loadFailed') }}</ot-notice>
+  }
+
+  @if (dashboard.hasValue()) {
+    @let d = dashboard.value();
+    <!-- The key figures in one band (requirement 172); each opens its list. -->
+    <mat-card appearance="outlined" class="figures" data-tour="dashboard" data-testid="figures">
+      <a class="figure" routerLink="/properties" data-testid="kpi-vacancy">
+        <span class="label">{{ t('dashboard.vacancy.title') }}</span>
+        <span class="value" data-testid="vacancy-rate"
+          >{{ formatDecimal(d.vacancy.vacancyRate, lang, 1) }} %</span
+        >
+        <span class="hint">{{
+          t('dashboard.vacancy.units', {
+            vacant: vacantUnits(d),
+            total: totalUnits(d),
+          })
+        }}</span>
+      </a>
+      <a class="figure" routerLink="/accounting/dunning" data-testid="kpi-open-items">
+        <span class="label">{{ t('dashboard.openItems.title') }}</span>
+        <span class="value" data-testid="overdue-total">{{
+          formatMoney(d.openItems.overdueTotal, lang)
+        }}</span>
+        <span class="hint" data-testid="leases-in-arrears">{{
+          t(
+            'dashboard.openItems.leasesCount.' +
+              (d.openItems.leasesInArrears === 1 ? 'one' : 'other'),
+            { count: d.openItems.leasesInArrears }
+          )
+        }}</span>
+      </a>
+      <a
+        class="figure"
+        routerLink="/tickets"
+        [queryParams]="withProperty()"
+        data-testid="kpi-tickets"
+      >
+        <span class="label">{{ t('dashboard.tickets.open') }}</span>
+        <span class="value" data-testid="tickets-open">{{ openTickets(d) }}</span>
+        <span class="hint">{{ t('dashboard.tickets.urgent', { count: d.tickets.urgent }) }}</span>
+      </a>
+      <a
+        class="figure"
+        routerLink="/tasks"
+        [queryParams]="{ due: 'OVERDUE' }"
+        data-testid="kpi-tasks"
+      >
+        <span class="label">{{ t('dashboard.tasks.title') }}</span>
+        <span class="value" data-testid="tasks-overdue">{{ d.tasks.overdue }}</span>
+        <span class="hint">{{ t('dashboard.tasks.overdue') }}</span>
+      </a>
+    </mat-card>
+
+    <div class="columns">
+      <div class="main">
+        @if (mayWorkOnTodos()) {
+          <mat-card appearance="outlined" class="list-card" data-testid="todo">
+            <h2>{{ t('dashboard.todo.title') }}</h2>
+            <ul class="rows">
+              @for (item of todos(); track item.key) {
+                <li>
+                  <a
+                    class="row"
+                    [routerLink]="item.link"
+                    [queryParams]="item.query"
+                    [attr.data-testid]="'todo-' + item.key"
+                  >
+                    <!-- The level by colour and shape, and in words for screen readers. -->
+                    <mat-icon [class]="'level ' + item.level" aria-hidden="true">{{
+                      levelIcon[item.level]
+                    }}</mat-icon>
+                    <span class="ot-visually-hidden">{{
+                      t('dashboard.todo.levels.' + item.level)
+                    }}</span>
+                    <span class="count">{{ item.count }}</span>
+                    <span class="text">{{
+                      t('dashboard.todo.' + item.key + (item.count === 1 ? '.one' : '.other'))
+                    }}</span>
+                    <span class="area">{{ t('nav.' + item.area) }}</span>
+                    <mat-icon class="chevron" aria-hidden="true">chevron_right</mat-icon>
+                  </a>
+                </li>
+              } @empty {
+                <li class="empty" data-testid="todo-done">
+                  <mat-icon aria-hidden="true">check_circle</mat-icon>
+                  {{ t('dashboard.todo.done') }}
+                </li>
+              }
+            </ul>
+          </mat-card>
+        }
+
+        <mat-card appearance="outlined" class="list-card" data-testid="deadlines">
+          <h2>{{ t('dashboard.deadlines.title') }}</h2>
+          @for (day of deadlineDays(); track day.date) {
+            <h3 class="day">{{ dayLabel(day.date, lang) }}</h3>
+            <ul class="deadlines">
+              @for (row of day.rows; track $index) {
+                @if (row.deadlines.length === 1) {
+                  @let deadline = row.deadlines[0];
+                  @let text = deadlineText(deadline);
+                  <li [attr.data-testid]="'deadline-' + deadline.kind">
+                    <a [routerLink]="deadlineLink(deadline)">{{ t(text.key, text.params) }}</a>
+                    @if (deadline.propertyName) {
+                      <span class="area">{{ deadline.propertyName }}</span>
+                    }
+                  </li>
+                } @else {
+                  <li [attr.data-testid]="'deadline-' + row.kind + '-group'">
+                    <details>
+                      <summary>
+                        {{
+                          t('dashboard.deadlines.group.' + row.kind, {
+                            count: row.deadlines.length,
+                            year: row.deadlines[0].subject ?? '',
+                          })
+                        }}
+                      </summary>
+                      <ul>
+                        @for (deadline of row.deadlines; track $index) {
+                          @let text = deadlineText(deadline);
+                          <li [attr.data-testid]="'deadline-' + deadline.kind">
+                            <a [routerLink]="deadlineLink(deadline)">{{
+                              t(text.key, text.params)
+                            }}</a>
+                            @if (deadline.propertyName) {
+                              <span class="area">{{ deadline.propertyName }}</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    </details>
+                  </li>
+                }
+              }
+            </ul>
+          } @empty {
+            <ot-empty-state [text]="t('dashboard.deadlines.none')" />
+          }
+        </mat-card>
+      </div>
+
+      <div class="side">
+        <!-- Requirement 068: developments of the last 12 months, linked to the reports. -->
+        <mat-card appearance="outlined" class="chart-card" data-testid="tile-vacancy-chart">
+          <h2>
+            <a routerLink="/reports/letting">{{ t('dashboard.charts.vacancy') }}</a>
+          </h2>
+          <ot-chart
+            type="line"
+            format="percent"
+            [height]="150"
+            [title]="t('reports.letting.vacancyRate')"
+            [labels]="chartLabels()"
+            [series]="vacancySeries()"
+            [empty]="t('reports.letting.noUnits')"
+            testId="dashboard-chart-vacancy"
+            fileName="vacancy"
+          />
+        </mat-card>
+        <mat-card appearance="outlined" class="chart-card" data-testid="tile-money-chart">
+          <h2>
+            @if (currentUser.canReadFinances()) {
+              <a routerLink="/reports/finances">{{ t('dashboard.charts.finances') }}</a>
+            } @else {
+              <a routerLink="/reports/rents">{{ t('dashboard.charts.received') }}</a>
+            }
+          </h2>
+          <ot-chart
+            [height]="150"
+            [stacked]="!currentUser.canReadFinances()"
+            [title]="
+              t(
+                currentUser.canReadFinances()
+                  ? 'dashboard.charts.finances'
+                  : 'dashboard.charts.received'
+              )
+            "
+            [labels]="chartLabels()"
+            [series]="moneySeries()"
+            [empty]="t('reports.finances.empty')"
+            testId="dashboard-chart-money"
+            fileName="income-and-expenses"
+          />
+        </mat-card>
+
+        <mat-card appearance="outlined" class="list-card" data-testid="vacant-units">
+          <h2>{{ t('dashboard.vacancy.list') }}</h2>
+          <ul class="rows">
+            @for (u of d.vacancy.vacantUnits.slice(0, 8); track u.unitId) {
+              <li>
+                <a class="row compact" [routerLink]="['/units', u.unitId]">
+                  <span class="text">{{ u.unitName }}</span>
+                  <span class="area">{{ u.propertyName }}</span>
+                  <mat-icon class="chevron" aria-hidden="true">chevron_right</mat-icon>
+                </a>
+              </li>
+            } @empty {
+              <li class="empty">{{ t('dashboard.vacancy.noneVacant') }}</li>
+            }
+          </ul>
+          <dl class="facts">
+            <dt>{{ t('dashboard.vacancy.residential') }}</dt>
+            <dd data-testid="vacancy-residential">
+              {{
+                t('dashboard.vacancy.ofUnits', {
+                  vacant: d.vacancy.residentialVacant,
+                  total: d.vacancy.residentialUnits,
+                })
+              }}
+            </dd>
+            <dt>{{ t('dashboard.vacancy.commercial') }}</dt>
+            <dd>
+              {{
+                t('dashboard.vacancy.ofUnits', {
+                  vacant: d.vacancy.commercialVacant,
+                  total: d.vacancy.commercialUnits,
+                })
+              }}
+            </dd>
+            @if (d.vacancy.otherUnits) {
+              <dt>{{ t('dashboard.vacancy.other') }}</dt>
+              <dd>
+                {{
+                  t('dashboard.vacancy.ofUnits', {
+                    vacant: d.vacancy.otherVacant,
+                    total: d.vacancy.otherUnits,
+                  })
+                }}
+              </dd>
+            }
+            <dt>{{ t('dashboard.vacancy.area') }}</dt>
+            <dd>{{ formatDecimal(d.vacancy.vacantArea, lang) }} m²</dd>
+            <dt>{{ t('dashboard.vacancy.lostRent') }}</dt>
+            <dd data-testid="vacancy-lost-rent">{{ formatMoney(d.vacancy.lostBaseRent, lang) }}</dd>
+          </dl>
+        </mat-card>
+      </div>
+    </div>
+  }
+  @if (currentUser.canSeeDonationNotice()) {
+    <ot-donation-notice />
+  }
+</ng-container>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0089-dev-seed-loan" author="opentenancy" context="dev">
+        <comment>
+            Loans (requirement 070): an annuity loan of the bank "Stadtsparkasse Musterstadt" for Lindenhof of
+            organization A, paid out in 2019, with a special repayment; its fixed interest ends in five months, so
+            the task appears. Local development only (Liquibase context "dev"); the bank is fictitious.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO contact (tenant_id, kind, company_name)
+SELECT o.id, 'COMPANY', 'Stadtsparkasse Musterstadt'
+FROM organization o WHERE o.name = 'Demo Property Management A';
+INSERT INTO loan (tenant_id, lender_contact_id, loan_number, purpose, type, principal, payout_date, interest_rate,
+                  fixed_until, instalment, first_instalment_date, notes)
+SELECT c.tenant_id, c.id, 'DE-4711-2019', 'PURCHASE', 'ANNUITY', 320000.00, DATE '2019-06-01', 1.450,
+       (date_trunc('month', current_date) + interval '5 months' - interval '1 day')::date, 1250.00,
+       DATE '2019-07-01', 'Finanzierung des Kaufs'
+FROM contact c WHERE c.company_name = 'Stadtsparkasse Musterstadt';
+INSERT INTO loan_property (tenant_id, loan_id, property_id, share_percent)
+SELECT l.tenant_id, l.id, p.id, 100
+FROM loan l JOIN property p ON p.tenant_id = l.tenant_id AND p.name = 'Wohnanlage Lindenhof'
+WHERE l.loan_number = 'DE-4711-2019';
+INSERT INTO loan_event (tenant_id, loan_id, event_date, type, amount)
+SELECT l.tenant_id, l.id, DATE '2023-07-01', 'SPECIAL_REPAYMENT', 15000.00
+FROM loan l WHERE l.loan_number = 'DE-4711-2019';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM loan WHERE loan_number = 'DE-4711-2019';
+DELETE FROM contact WHERE company_name = 'Stadtsparkasse Musterstadt';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0148-e-invoices" author="opentenancy">
+        <comment>
+            E-invoices (requirement 182, decisions 516–521, ADR-056): documents detected as XRechnung or ZUGFeRD are
+            marked; a bill keeps the received XML as original beside its readable PDF view; service providers are
+            recognized by their VAT identification number.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE document ADD COLUMN e_invoice boolean NOT NULL DEFAULT false;
+
+ALTER TABLE bill ADD COLUMN e_invoice_document_id bigint;
+ALTER TABLE bill ADD CONSTRAINT bill_e_invoice_document_id_tenant_id_fkey
+    FOREIGN KEY (e_invoice_document_id, tenant_id) REFERENCES document (id, tenant_id)
+    ON DELETE SET NULL (e_invoice_document_id);
+CREATE INDEX bill_e_invoice_document_idx ON bill (e_invoice_document_id);
+
+ALTER TABLE contact ADD COLUMN vat_id varchar(20);
+ALTER TABLE contact ADD CONSTRAINT contact_vat_id_check CHECK (vat_id ~ '^[A-Z]{2}[0-9A-Z+*.]{2,18}$');
+CREATE INDEX contact_vat_id_idx ON contact (tenant_id, vat_id) WHERE vat_id IS NOT NULL;
+]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP INDEX contact_vat_id_idx;
+ALTER TABLE contact DROP COLUMN vat_id;
+DROP INDEX bill_e_invoice_document_idx;
+ALTER TABLE bill DROP COLUMN e_invoice_document_id;
+ALTER TABLE document DROP COLUMN e_invoice;
+]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

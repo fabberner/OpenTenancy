@@ -1,0 +1,16 @@
+.component {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ot-space-4);
+  max-width: 22rem;
+}
+
+.amount,
+.total {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.current {
+  background: var(--mat-sys-surface-container-low);
+}

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0100-installation-bootstrap" author="opentenancy">
+        <comment>
+            First organization of a self-hosted installation (requirement 081, decisions 251): the application role
+            cannot insert an organization under row-level security, so this function creates one, but only while the
+            installation has no organization at all. It returns the new ID, or null if an organization exists.
+            organization_awaiting_admin() names the only organization while it has neither an active administrator
+            nor an open invitation for one, so an expired first invitation is replaced on the next start.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE FUNCTION bootstrap_organization(p_name varchar, p_language varchar)
+    RETURNS bigint
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+DECLARE
+    new_id bigint;
+BEGIN
+    -- One bootstrap at a time; a second caller waits and then sees the organization.
+    LOCK TABLE organization IN SHARE ROW EXCLUSIVE MODE;
+    IF EXISTS (SELECT 1 FROM organization) THEN
+        RETURN NULL;
+    END IF;
+    INSERT INTO organization (name, language, created_at, updated_at)
+    VALUES (p_name, coalesce(p_language, 'de'), now(), now())
+    RETURNING id INTO new_id;
+    RETURN new_id;
+END
+$$;
+REVOKE ALL ON FUNCTION bootstrap_organization(varchar, varchar) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION bootstrap_organization(varchar, varchar) TO app_rw;
+
+CREATE FUNCTION organization_awaiting_admin()
+    RETURNS bigint
+    LANGUAGE sql
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+    SELECT o.id FROM organization o
+    WHERE (SELECT count(*) FROM organization) = 1
+      AND NOT EXISTS (SELECT 1 FROM app_user u JOIN user_role r ON r.user_id = u.id AND r.tenant_id = u.tenant_id
+                      WHERE u.tenant_id = o.id AND u.status = 'ACTIVE' AND r.role = 'ADMIN')
+      AND NOT EXISTS (SELECT 1 FROM invitation i
+                      WHERE i.tenant_id = o.id AND i.status = 'OPEN' AND i.expires_at > now()
+                        AND 'ADMIN' = ANY (i.roles))
+$$;
+REVOKE ALL ON FUNCTION organization_awaiting_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION organization_awaiting_admin() TO app_rw;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP FUNCTION organization_awaiting_admin();
+DROP FUNCTION bootstrap_organization(varchar, varchar);
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

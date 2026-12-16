@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Verbrauchsinformation</title>
+  <style>
+    body { font-size: 10pt; line-height: 1.45; }
+    h1 { font-size: 14pt; margin: 0 0 5mm; }
+    table.values { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; }
+    table.values th { text-align: left; border-bottom: 0.6pt solid #000; padding: 1.2mm 2mm 1.2mm 0; font-size: 9pt; }
+    table.values td { border-bottom: 0.3pt solid #999; padding: 1.5mm 2mm 1.5mm 0; vertical-align: top; }
+    .num { text-align: right; white-space: nowrap; }
+    .change { color: #444; font-size: 8.5pt; }
+    .note { color: #444; font-size: 8.5pt; }
+    p { margin: 0 0 3mm; }
+    p.small { font-size: 8.5pt; color: #333; }
+  </style>
+</head>
+<body>
+  <!-- Monthly consumption information (§ 6a HeizkostenV, requirement 183, decision 524). -->
+  <h1 th:text="${title}">Verbrauchsinformation November 2026</h1>
+  <p th:text="${intro}">Ihr Verbrauch in der Wohnung WE 01 im November 2026:</p>
+  <table class="values">
+    <thead>
+      <tr>
+        <th th:text="${label.service}">Verbrauch</th>
+        <th class="num" th:text="${label.amount}">Diesen Monat</th>
+        <th class="num" th:text="${label.previousMonth}">Vormonat</th>
+        <th class="num" th:text="${label.previousYear}">Vorjahresmonat</th>
+        <th class="num" th:text="${label.benchmark}">Durchschnittsnutzer</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="line : ${lines}">
+        <td>
+          <div th:text="${line.service} + ' (' + ${line.unit} + ')'">Heizung (kWh)</div>
+          <div class="note" th:each="note : ${line.notes}" th:text="${note}">geschätzt</div>
+        </td>
+        <td class="num" th:text="${line.amount}">412,5</td>
+        <td class="num"><span th:text="${line.previousMonth}">275</span><br /><span class="change" th:text="${line.changeToPreviousMonth}">+50 %</span></td>
+        <td class="num"><span th:text="${line.previousYear}">450</span><br /><span class="change" th:text="${line.changeToPreviousYear}">−8 %</span></td>
+        <td class="num"><span th:text="${line.benchmark}">500</span><br /><span class="change" th:text="${line.changeToBenchmark}">−18 %</span></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="small" th:text="${legal}">Rechtlicher Hintergrund …</p>
+  <p class="small" th:text="${contact}">Fragen …</p>
+</body>
+</html>

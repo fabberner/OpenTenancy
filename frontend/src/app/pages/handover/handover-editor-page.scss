@@ -1,0 +1,64 @@
+// Tablet friendly: large touch targets, wrapping rows.
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-3);
+  align-items: center;
+}
+
+.row mat-form-field {
+  flex: 1 1 12rem;
+}
+
+.full {
+  width: 100%;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ot-space-3);
+  padding: var(--ot-space-2) 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.item-name {
+  min-width: 7rem;
+  font-weight: 500;
+}
+
+.item mat-button-toggle-group {
+  min-height: 48px;
+}
+
+.item .note {
+  flex: 1 1 14rem;
+}
+
+.photos {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-1);
+}
+
+.meter-name {
+  flex: 1 1 10rem;
+}
+
+.signatures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--ot-space-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-2);
+  justify-content: flex-end;
+}
+
+.field-error {
+  color: var(--mat-sys-error);
+}

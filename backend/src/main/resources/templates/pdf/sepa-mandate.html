@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">SEPA-Lastschriftmandat</title>
+  <style>
+    @page { size: A4; margin: 25mm 20mm 25mm 25mm; }
+    body { font-family: 'Liberation Sans'; font-size: 10pt; color: #000; line-height: 1.45; }
+    h1 { font-size: 15pt; margin: 0 0 6mm; }
+    table { width: 100%; border-collapse: collapse; margin: 0 0 6mm; }
+    td { padding: 1.5mm 2mm 1.5mm 0; vertical-align: top; }
+    td.label { width: 55mm; color: #444; }
+    .field td { border-bottom: 0.4pt solid #000; height: 9mm; }
+    p { margin: 0 0 3mm; }
+    .box { border: 0.6pt solid #000; padding: 3mm; margin: 0 0 6mm; }
+  </style>
+</head>
+<body>
+  <!-- SEPA direct debit mandate with pre-notification (requirement 181, decisions 511–512). -->
+  <h1 th:text="${title}">SEPA-Lastschriftmandat</h1>
+  <table>
+    <tr><td class="label" th:text="${label.creditor}">Zahlungsempfänger</td><td th:text="${creditor}">Hausverwaltung</td></tr>
+    <tr><td class="label" th:text="${label.creditorId}">Gläubiger-ID</td><td th:text="${creditorId}">DE98ZZZ09999999999</td></tr>
+    <tr><td class="label" th:text="${label.reference}">Mandatsreferenz</td><td th:text="${reference}">M-000001-01</td></tr>
+  </table>
+  <div class="box">
+    <p th:text="${authorisation}">Ich ermächtige …</p>
+    <p th:text="${note}">Hinweis: …</p>
+  </div>
+  <p th:if="${prenotification}" th:text="${prenotification}">Vorabankündigung …</p>
+  <table>
+    <tr><td class="label" th:text="${label.debtor}">Kontoinhaber</td><td th:text="${debtorName}">Jonas Schulz</td></tr>
+    <tr><td class="label" th:text="${label.iban}">IBAN</td><td th:text="${iban}">DE02 1001 0010 0006 8201 01</td></tr>
+    <tr><td class="label" th:text="${label.bic}">BIC</td><td th:text="${bic}"></td></tr>
+  </table>
+  <table class="field">
+    <tr><td class="label" th:text="${label.place}">Ort, Datum</td><td></td></tr>
+    <tr><td class="label" th:text="${label.signature}">Unterschrift</td><td></td></tr>
+  </table>
+</body>
+</html>

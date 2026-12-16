@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0007-property-and-building" author="opentenancy">
+        <comment>
+            Properties (Liegenschaften) and their buildings (requirement 001), with RLS (ADR-002) and audit fields
+            (ADR-013).
+        </comment>
+        <createTable tableName="property">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="property_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="street" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="house_number" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="address_supplement" type="varchar(200)"/>
+            <column name="zip_code" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="city" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="country_code" type="char(2)" defaultValue="DE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(2000)"/>
+            <!-- Archived properties are read-only and hidden from lists. -->
+            <column name="archived_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE property ADD CONSTRAINT property_country_code_check CHECK (country_code ~ '^[A-Z]{2}$');
+        ]]></sql>
+        <addUniqueConstraint tableName="property"
+                             columnNames="id, tenant_id"
+                             constraintName="property_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="property"
+                                 baseColumnNames="tenant_id"
+                                 constraintName="property_tenant_id_fkey"
+                                 referencedTableName="organization"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="property"
+                                 baseColumnNames="created_by"
+                                 constraintName="property_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="property"
+                                 baseColumnNames="updated_by"
+                                 constraintName="property_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <createTable tableName="building">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="building_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Optional own address; NULL means "same as the property". -->
+            <column name="street" type="varchar(200)"/>
+            <column name="house_number" type="varchar(20)"/>
+            <column name="address_supplement" type="varchar(200)"/>
+            <column name="zip_code" type="varchar(20)"/>
+            <column name="city" type="varchar(100)"/>
+            <column name="country_code" type="char(2)"/>
+            <column name="year_of_construction" type="smallint"/>
+            <column name="historic_preservation" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="residential_area_sqm" type="numeric(10, 2)"/>
+            <column name="commercial_area_sqm" type="numeric(10, 2)"/>
+            <column name="number_of_floors" type="smallint"/>
+            <column name="description" type="varchar(2000)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE building ADD CONSTRAINT building_country_code_check CHECK (country_code ~ '^[A-Z]{2}$');
+ALTER TABLE building ADD CONSTRAINT building_year_of_construction_check
+    CHECK (year_of_construction BETWEEN 1000 AND 2200);
+ALTER TABLE building ADD CONSTRAINT building_residential_area_sqm_check CHECK (residential_area_sqm >= 0);
+ALTER TABLE building ADD CONSTRAINT building_commercial_area_sqm_check CHECK (commercial_area_sqm >= 0);
+ALTER TABLE building ADD CONSTRAINT building_number_of_floors_check CHECK (number_of_floors BETWEEN 1 AND 200);
+-- An own address is complete or absent.
+ALTER TABLE building ADD CONSTRAINT building_address_complete
+    CHECK ((street IS NULL AND house_number IS NULL AND address_supplement IS NULL
+            AND zip_code IS NULL AND city IS NULL AND country_code IS NULL)
+        OR (street IS NOT NULL AND house_number IS NOT NULL AND zip_code IS NOT NULL
+            AND city IS NOT NULL AND country_code IS NOT NULL));
+        ]]></sql>
+        <addUniqueConstraint tableName="building"
+                             columnNames="id, tenant_id"
+                             constraintName="building_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="building"
+                             columnNames="property_id, name"
+                             constraintName="building_name_unique"/>
+        <addForeignKeyConstraint baseTableName="building"
+                                 baseColumnNames="created_by"
+                                 constraintName="building_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="building"
+                                 baseColumnNames="updated_by"
+                                 constraintName="building_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <!-- The building belongs to the same organization as the property. -->
+        <addForeignKeyConstraint baseTableName="building"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="building_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="property_tenant_idx" tableName="property">
+            <column name="tenant_id"/>
+        </createIndex>
+        <createIndex indexName="building_tenant_idx" tableName="building">
+            <column name="tenant_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON property
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON building
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE property ENABLE ROW LEVEL SECURITY;
+ALTER TABLE property FORCE ROW LEVEL SECURITY;
+ALTER TABLE building ENABLE ROW LEVEL SECURITY;
+ALTER TABLE building FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON property
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+CREATE POLICY tenant_isolation ON building
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE building;
+DROP TABLE property;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

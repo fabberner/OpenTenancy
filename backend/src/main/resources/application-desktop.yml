@@ -1,0 +1,44 @@
+# The desktop app on one computer (requirement 100, ADR-041). The app starts the backend with this profile and sets
+# the variables below: its own PostgreSQL on 127.0.0.1, a random port, the data folder and the built frontend.
+server:
+  # Only this computer reaches the backend.
+  address: 127.0.0.1
+  port: ${SERVER_PORT:0}
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_APP_USERNAME:ot_app}
+    password: ${DB_APP_PASSWORD}
+  liquibase:
+    user: ${DB_MIGRATION_USERNAME:ot}
+    password: ${DB_MIGRATION_PASSWORD}
+    contexts: main
+app:
+  installation:
+    mode: desktop
+  # Paperless-ngx and mail servers in the network of this computer are the normal case (requirement 188).
+  outbound:
+    check: false
+  # Local users with Argon2 passwords instead of Keycloak; the backend is the OpenID provider.
+  local-login:
+    enabled: true
+  # No portal and no invitations by email; no server status (requirement 100).
+  portal:
+    enabled: false
+  disabled-permissions: PORTAL_INVITE,PORTAL_ADMIN,INSTALLATION_STATUS_READ
+  public-url: ${APP_PUBLIC_URL}
+  desktop:
+    frontend-dir: ${APP_DESKTOP_FRONTEND_DIR}
+    # Kept by the app between starts for "stay logged in"; empty: until the app is closed.
+    remember-me-key: ${APP_DESKTOP_REMEMBER_ME_KEY:}
+    # RSA key (PKCS#8, base64) for the tokens, kept by the app; empty: a new key per start.
+    signing-key: ${APP_DESKTOP_SIGNING_KEY:}
+  documents:
+    storage:
+      directory: ${APP_DOCUMENTS_DIR}
+  setup:
+    admin-name: ${APP_SETUP_ADMIN_NAME:}
+    admin-password-file: ${APP_SETUP_ADMIN_PASSWORD_FILE:}
+  # Emails leave the outbox soon after they are created; the app may be closed any time.
+  mail:
+    dispatch-delay: ${APP_MAIL_DISPATCH_DELAY:PT20S}

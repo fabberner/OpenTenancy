@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0162-payment-split" author="opentenancy">
+        <comment>
+            Splitting one incoming payment across several leases or unit accounts (requirement 214, L20, decisions
+            605, 606): the bank transaction keeps the status SPLIT, every part is a payment of its own with the source
+            SPLIT and a link to the original.
+        </comment>
+        <addColumn tableName="payment">
+            <column name="split_from_payment_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="payment"
+                                 baseColumnNames="split_from_payment_id, tenant_id"
+                                 constraintName="payment_split_from_payment_id_tenant_id_fkey"
+                                 referencedTableName="payment"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="payment_split_from_payment_id_idx" tableName="payment">
+            <column name="split_from_payment_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE payment DROP CONSTRAINT payment_source_check;
+ALTER TABLE payment ADD CONSTRAINT payment_source_check
+    CHECK (source IN ('BANK_IMPORT', 'MANUAL', 'DEPOSIT', 'DIRECT_DEBIT', 'SPLIT'));
+ALTER TABLE payment DROP CONSTRAINT payment_status_check;
+ALTER TABLE payment ADD CONSTRAINT payment_status_check
+    CHECK (status IN ('OPEN', 'ALLOCATED', 'PARTIALLY_ALLOCATED', 'IGNORED', 'RETURNED', 'SPLIT'));
+-- A part always points to its original, and only parts do.
+ALTER TABLE payment ADD CONSTRAINT payment_split_check
+    CHECK ((source = 'SPLIT') = (split_from_payment_id IS NOT NULL));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+-- The parts go (their allocations with them), the originals are open again.
+DELETE FROM payment WHERE source = 'SPLIT';
+UPDATE payment SET status = 'OPEN' WHERE status = 'SPLIT';
+ALTER TABLE payment DROP CONSTRAINT payment_split_check;
+ALTER TABLE payment DROP CONSTRAINT payment_status_check;
+ALTER TABLE payment ADD CONSTRAINT payment_status_check
+    CHECK (status IN ('OPEN', 'ALLOCATED', 'PARTIALLY_ALLOCATED', 'IGNORED', 'RETURNED'));
+ALTER TABLE payment DROP CONSTRAINT payment_source_check;
+ALTER TABLE payment ADD CONSTRAINT payment_source_check
+    CHECK (source IN ('BANK_IMPORT', 'MANUAL', 'DEPOSIT', 'DIRECT_DEBIT'));
+DROP INDEX payment_split_from_payment_id_idx;
+ALTER TABLE payment DROP CONSTRAINT payment_split_from_payment_id_tenant_id_fkey;
+ALTER TABLE payment DROP COLUMN split_from_payment_id;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Mietvertrag über Wohnraum</title>
+  <!-- Sample, not legal advice (requirement 065, decision 209): written from the statutory rules; have it checked
+       before first use and adapt it to your needs. -->
+  <style>
+    body { font-size: 10pt; line-height: 1.4; counter-reset: paragraph; }
+    h1 { font-size: 15pt; margin: 0 0 3mm; }
+    h2 { font-size: 11pt; margin: 5mm 0 1.5mm; page-break-after: avoid; }
+    h2::before { counter-increment: paragraph; content: "§ " counter(paragraph) " "; }
+    p { margin: 0 0 2mm; }
+    .notice { border: 0.75pt solid #000; padding: 2mm 3mm; margin-bottom: 4mm; font-weight: bold; }
+    .parties td { padding: 0.5mm 3mm 0.5mm 0; vertical-align: top; }
+    table.list { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm; }
+    table.list th { text-align: left; font-weight: bold; border-bottom: 0.5pt solid #000; padding: 1mm 2mm 1mm 0; }
+    table.list td { border-bottom: 0.5pt solid #bbb; padding: 1mm 2mm 1mm 0; vertical-align: top; }
+    td.amount, th.amount { text-align: right; }
+    tr.total td { font-weight: bold; border-top: 0.75pt solid #000; }
+    ul { margin: 0 0 2mm; padding-left: 5mm; }
+    .signatures { margin-top: 8mm; page-break-inside: avoid; }
+    .guarantors { margin-top: 6mm; }
+    .signature { display: inline-block; width: 75mm; margin: 12mm 8mm 0 0; border-top: 0.5pt solid #000; padding-top: 1mm; }
+  </style>
+</head>
+<body>
+  <p class="notice" th:if="${translationNotice}" th:text="${translationNotice}">Übersetzung</p>
+  <h1 th:text="${title}">Mietvertrag über Wohnraum</h1>
+  <p th:text="${text.between}">zwischen</p>
+  <table class="parties">
+    <tr th:each="l : ${landlords}">
+      <td><strong th:text="${l.name}">Olivia Ahorn</strong></td>
+      <td th:text="${l.address}">Ahornweg 5, 10115 Berlin</td>
+    </tr>
+  </table>
+  <p><span th:text="${management}">vertreten durch Demo Hausverwaltung A</span><span th:if="${contactPerson}">, <span th:text="${text.contactPerson}">Ansprechpartner:</span> <span th:text="${contactPerson}">Mia Manager</span></span></p>
+  <p>– <span th:text="${text.landlord}">Vermieter</span> – <span th:text="${text.and}">und</span></p>
+  <table class="parties">
+    <tr th:each="t : ${tenants}">
+      <td><strong th:text="${t.name}">Anna Weber</strong></td>
+      <td th:text="${t.address}">Musterweg 1, 10115 Berlin</td>
+    </tr>
+  </table>
+  <p>– <span th:text="${text.tenant}">Mieter</span> –</p>
+
+  <h2 th:text="${text.p1}">Mietsache</h2>
+  <p><span th:text="${text.p1Intro}">Vermietet werden im Haus</span> <strong th:text="${address}">Lindenstraße 12, 10969 Berlin</strong> <span th:text="${text.p1Following}">die folgenden Räume:</span></p>
+  <table class="list">
+    <tr>
+      <th th:text="${text.unitName}">Bezeichnung</th>
+      <th th:text="${text.unitType}">Art</th>
+      <th th:text="${text.unitFloor}">Lage</th>
+      <th class="amount" th:text="${text.unitArea}">Fläche</th>
+      <th class="amount" th:text="${text.unitRooms}">Zimmer</th>
+    </tr>
+    <tr th:each="u : ${units}">
+      <td th:text="${u.name}">W5</td>
+      <td th:text="${u.type}">Wohnung</td>
+      <td th:text="${u.floor}">2. OG</td>
+      <td class="amount" th:text="${u.area}">58,40 m²</td>
+      <td class="amount" th:text="${u.rooms}">2,0</td>
+    </tr>
+  </table>
+  <p><span th:text="${text.p1Area}">Die Wohnfläche beträgt</span> <span th:text="${area}">58,40 m²</span>. <span th:text="${text.p1AreaNote}">Die Angabe dient der Beschreibung.</span></p>
+  <p th:text="${text.p1Shared}">Gemeinschaftliche Einrichtungen</p>
+
+  <h2 th:text="${text.p2}">Mietzeit und Kündigung</h2>
+  <p><span th:text="${text.p2Start}">Das Mietverhältnis beginnt am</span> <strong th:text="${startDate}">01.02.2027</strong>.</p>
+  <th:block th:if="${clauses.FIXED_TERM}">
+    <p><span th:text="${text.p2FixedTerm}">Das Mietverhältnis ist befristet und endet am</span> <strong th:text="${endDate}">31.01.2030</strong>.</p>
+    <p><span th:text="${text.p2FixedTermReason}">Grund der Befristung:</span> <span th:text="${fixedTermReason}">Eigenbedarf</span></p>
+    <p th:text="${text.p2FixedTermInfo}">Auskunftsanspruch</p>
+  </th:block>
+  <p th:unless="${clauses.FIXED_TERM}" th:text="${text.p2Indefinite}">Unbestimmte Zeit</p>
+  <p th:if="${clauses.TERMINATION_WAIVER}" th:text="${text.p2Waiver}">Kündigungsverzicht</p>
+  <p th:text="${text.p2Continuation}">§ 545 BGB</p>
+
+  <h2 th:text="${text.p3}">Miete</h2>
+  <p th:text="${text.p3Intro}">Die Miete beträgt monatlich:</p>
+  <table class="list">
+    <tr th:each="r : ${rentRows}">
+      <td th:text="${r.label}">Grundmiete</td>
+      <td class="amount" th:text="${r.amount}">680,00 €</td>
+    </tr>
+    <tr class="total">
+      <td th:text="${text.p3Total}">Gesamtbetrag</td>
+      <td class="amount" th:text="${total}">910,00 €</td>
+    </tr>
+  </table>
+  <p th:if="${perSqm}"><span th:text="${text.p3PerSqm}">Je Quadratmeter</span> <span th:text="${perSqm}">11,64 €</span>.</p>
+  <p th:text="${text.p3Due}">Fälligkeit</p>
+  <p><span th:text="${account.name}">Mietkonto Lindenhof</span>, IBAN <span th:text="${account.iban}">DE00 0000</span></p>
+
+  <h2 th:text="${text.p4}">Betriebskosten</h2>
+  <p th:text="${text.p4Intro}">Betriebskosten nach BetrKV</p>
+  <table class="list">
+    <tr>
+      <th th:text="${text.costType}">Kostenart</th>
+      <th th:text="${text.costKey}">Umlagemaßstab</th>
+    </tr>
+    <tr th:each="c : ${costTypes}">
+      <td th:text="${c.name}">Grundsteuer</td>
+      <td th:text="${c.key}">Wohnfläche</td>
+    </tr>
+  </table>
+  <p th:if="${heating}"><span th:text="${text.p4Heating}">Heizkosten</span> <span th:text="${heating.consumption}">70 %</span> <span th:text="${text.p4ByConsumption}">nach Verbrauch</span>, <span th:text="${heating.area}">30 %</span> <span th:text="${text.p4ByArea}">nach Fläche</span>.</p>
+  <p th:text="${text.p4Prepayment}">Vorauszahlungen</p>
+
+  <h2 th:text="${text.p5}">Mieterhöhungen</h2>
+  <th:block th:if="${indexBase}">
+    <p><span th:text="${text.p5Index}">Indexmiete</span> <span th:text="${indexBase.month}">01.01.2027</span> <span th:text="${text.p5IndexPoints}">mit</span> <span th:text="${indexBase.value}">121,5</span> <span th:text="${text.p5IndexPointsAfter}">Punkten.</span></p>
+    <p th:text="${text.p5IndexChange}">Anpassung</p>
+  </th:block>
+  <th:block th:if="${clauses.STEPPED_RENT}">
+    <p th:text="${text.p5Stepped}">Staffelmiete</p>
+    <table class="list">
+      <tr th:each="s : ${steps}">
+        <td><span th:text="${text.p5From}">ab</span> <span th:text="${s.from}">01.02.2028</span></td>
+        <td class="amount" th:text="${s.amount}">700,00 €</td>
+      </tr>
+    </table>
+    <p th:text="${text.p5SteppedNote}">Ausschluss</p>
+  </th:block>
+  <p th:if="${statutoryIncrease}" th:text="${text.p5Statutory}">Gesetzliche Vorschriften</p>
+
+  <th:block th:if="${deposit}">
+    <h2 th:text="${text.p6}">Mietsicherheit</h2>
+    <p><span th:text="${text.p6Amount}">Der Mieter leistet eine Mietsicherheit von</span> <strong th:text="${deposit.amount}">2.040,00 €</strong> (<span th:text="${deposit.type}">Barkaution</span>).</p>
+    <p><span th:text="${text.p6Instalments}">Teilzahlungen</span> <span th:text="${deposit.instalment}">680,00 €</span>.</p>
+    <p th:text="${text.p6Investment}">Anlage</p>
+  </th:block>
+
+  <h2 th:text="${text.p7}">Zustand bei Übergabe, Ausstattung und Schlüssel</h2>
+  <p th:if="${condition}"><span th:text="${text.p7State}">Zustand:</span> <strong th:text="${condition.state}">renoviert</strong>. <span th:text="${condition.text}">frisch gestrichen</span></p>
+  <th:block th:if="${hasEquipment}">
+    <p th:text="${text.p7Equipment}">Zur Mietsache gehören:</p>
+    <ul><li th:each="e : ${equipment}" th:text="${e}">Einbauküche</li></ul>
+  </th:block>
+  <th:block th:if="${hasKeys}">
+    <p th:text="${text.p7Keys}">Schlüssel:</p>
+    <ul><li th:each="k : ${keys}"><span th:text="${k.count}">2</span> × <span th:text="${k.kind}">Wohnungsschlüssel</span></li></ul>
+  </th:block>
+  <p th:text="${text.p7Protocol}">Übergabeprotokoll</p>
+
+  <h2 th:text="${text.p8}">Schönheitsreparaturen</h2>
+  <p th:if="${clauses.COSMETIC_REPAIRS}" th:text="${text.p8Tenant}">Mieter</p>
+  <p th:unless="${clauses.COSMETIC_REPAIRS}" th:text="${text.p8Landlord}">Vermieter</p>
+
+  <th:block th:if="${clauses.SMALL_REPAIRS}">
+    <h2 th:text="${text.p9}">Kleinreparaturen</h2>
+    <p th:text="${text.p9Text}">Kleinreparaturen</p>
+    <ul>
+      <li><span th:text="${smallRepairs.perRepair}">100,00 €</span> <span th:text="${text.p9PerRepair}">je Reparatur</span>,</li>
+      <li><span th:text="${text.p9PerYear}">im Jahr höchstens</span> <span th:text="${smallRepairs.perYear}">652,80 €</span> (<span th:text="${smallRepairs.percent}">8 %</span> <span th:text="${text.p9OfRent}">der Jahresgrundmiete</span>).</li>
+    </ul>
+    <p th:text="${text.p9Note}">Keine eigene Ausführung</p>
+  </th:block>
+
+  <th:block th:if="${clauses.PETS}">
+    <h2 th:text="${text.p10}">Tierhaltung</h2>
+    <p th:text="${text.p10Text}">Tierhaltung</p>
+  </th:block>
+
+  <h2 th:text="${text.p11}">Untervermietung</h2>
+  <p th:text="${text.p11Text}">Untervermietung</p>
+
+  <th:block th:if="${furtherAgreements}">
+    <h2 th:text="${text.p12}">Weitere Vereinbarungen</h2>
+    <p th:if="${clauses.GARDEN}" th:text="${text.p12Garden}">Garten</p>
+    <p th:if="${clauses.HOUSE_RULES}" th:text="${text.p12HouseRules}">Hausordnung</p>
+    <p th:if="${clauses.SATELLITE}" th:text="${text.p12Satellite}">Antenne</p>
+  </th:block>
+
+  <h2 th:text="${text.p13}">Schlussbestimmungen</h2>
+  <p th:text="${text.p13Text}">Schlussbestimmungen</p>
+
+  <th:block th:if="${hasAttachments}">
+    <p><strong th:text="${text.attachments}">Anlagen</strong></p>
+    <ul><li th:each="a : ${attachments}" th:text="${a}">Hausordnung</li></ul>
+  </th:block>
+
+  <div class="signatures">
+    <p><strong th:text="${text.signatures}">Unterschriften</strong></p>
+    <p><span th:text="${place}">Berlin</span>, <span th:text="${date}">15.01.2027</span></p>
+    <div class="signature" th:each="l : ${landlords}"><span th:text="${text.signLandlord}">Vermieter</span>: <span th:text="${l.name}">Olivia Ahorn</span></div>
+    <div class="signature" th:each="t : ${tenants}"><span th:text="${text.signTenant}">Mieter</span>: <span th:text="${t.name}">Anna Weber</span></div>
+    <th:block th:if="${hasGuarantors}">
+      <p class="guarantors" th:text="${text.guarantorsNote}">Bürgen</p>
+      <div class="signature" th:each="g : ${guarantors}"><span th:text="${text.signGuarantor}">Bürge</span>: <span th:text="${g}">Kim Beispiel</span></div>
+    </th:block>
+  </div>
+</body>
+</html>

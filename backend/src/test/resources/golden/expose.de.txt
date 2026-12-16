@@ -1,0 +1,26 @@
+Seite 1 von 1
+Helle 2-Zimmer-Wohnung
+Lindenstraße 12, 10969 Berlin
+Eckdaten
+Nettokaltmiete 780,00 €
+Betriebskostenvorauszahlung 160,00 €
+Heizkostenvorauszahlung 90,00 €
+Gesamtmiete 1.030,00 €
+Kaution 2.340,00 €
+Wohnfläche 62.5 m²
+Zimmer 2
+Frei ab {available}
+Beschreibung
+Ruhige Lage
+Ausstattung
+Balkon
+Einbauküche
+Energieausweis
+Art des Energieausweises Energieverbrauchsausweis
+Endenergiebedarf bzw. -verbrauch 112,4 kWh/(m²·a)
+Wesentlicher Energieträger Fernwärme
+Baujahr 1965
+Energieeffizienzklasse D
+Kontakt
+{organization}
+{organization}

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0086-dev-seed-history" author="opentenancy" context="dev">
+        <comment>
+            History for the reports (requirement 068): two ended leases in Lindenhof (WE 02 until 2021, WE 03 until
+            the autumn of last year, vacant since), bills of the last three years for Lindenhof, Gartenstraße and
+            Markt (operating and heating costs, maintenance, management) and final utility statements of Lindenhof
+            three and two years ago. Lindenhof gets no operating cost bills for the previous and the current year,
+            whose demo statement run the end-to-end tests check. Years relative to today; local development only
+            (Liquibase context "dev"); all persons are fictitious.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TEMPORARY TABLE seed_history_lease (unit text, tenant_first text, tenant_last text, start_date date,
+                                           end_date date, base_rent numeric(12, 2), utilities numeric(12, 2))
+    ON COMMIT DROP;
+INSERT INTO seed_history_lease VALUES
+    ('WE 02', 'Paul', 'Brandt', DATE '2015-06-01', DATE '2021-07-31', 480.00, 140.00),
+    ('WE 03', 'Clara', 'Winter', DATE '2017-04-01',
+     (date_trunc('year', current_date) - interval '3 months' - interval '1 day')::date, 610.00, 160.00);
+
+INSERT INTO contact (tenant_id, kind, salutation, first_name, last_name)
+SELECT o.id, 'PERSON', CASE s.tenant_first WHEN 'Clara' THEN 'MS' ELSE 'MR' END, s.tenant_first, s.tenant_last
+FROM seed_history_lease s JOIN organization o ON o.name = 'Demo Property Management A';
+INSERT INTO lease (tenant_id, property_id, usage, contract_date, start_date, end_date, notice_period_months,
+                   handover_of_keys_date, move_in_date, move_out_date, key_return_date, rent_type, activated_at)
+SELECT p.tenant_id, p.id, 'RESIDENTIAL', s.start_date - 30, s.start_date, s.end_date, 3, s.start_date,
+       s.start_date, s.end_date, s.end_date, 'STANDARD', s.start_date - 30
+FROM seed_history_lease s JOIN property p ON p.name = 'Wohnanlage Lindenhof';
+UPDATE lease SET reference = 'M-' || lpad(id::text, 6, '0') WHERE activated_at IS NOT NULL AND reference IS NULL;
+INSERT INTO lease_unit (tenant_id, lease_id, unit_id)
+SELECT l.tenant_id, l.id, u.id
+FROM seed_history_lease s
+JOIN property p ON p.name = 'Wohnanlage Lindenhof'
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date AND l.end_date = s.end_date
+JOIN building b ON b.property_id = p.id
+JOIN unit u ON u.building_id = b.id AND u.name = s.unit;
+INSERT INTO lease_party (tenant_id, lease_id, contact_id, role)
+SELECT l.tenant_id, l.id, c.id, 'TENANT'
+FROM seed_history_lease s
+JOIN property p ON p.name = 'Wohnanlage Lindenhof'
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date AND l.end_date = s.end_date
+JOIN contact c ON c.tenant_id = l.tenant_id AND c.first_name = s.tenant_first AND c.last_name = s.tenant_last;
+INSERT INTO rent_term (tenant_id, lease_id, valid_from, reason)
+SELECT l.tenant_id, l.id, s.start_date, 'INITIAL'
+FROM seed_history_lease s
+JOIN property p ON p.name = 'Wohnanlage Lindenhof'
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date AND l.end_date = s.end_date;
+INSERT INTO rent_component (tenant_id, rent_term_id, type, amount)
+SELECT t.tenant_id, t.id, c.type, c.amount
+FROM seed_history_lease s
+JOIN property p ON p.name = 'Wohnanlage Lindenhof'
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date AND l.end_date = s.end_date
+JOIN rent_term t ON t.lease_id = l.id
+CROSS JOIN LATERAL (VALUES ('BASE_RENT', s.base_rent), ('UTILITY_PREPAYMENT', s.utilities)) AS c (type, amount);
+INSERT INTO occupancy_period (tenant_id, lease_id, valid_from, number_of_persons)
+SELECT l.tenant_id, l.id, s.start_date, 2
+FROM seed_history_lease s
+JOIN property p ON p.name = 'Wohnanlage Lindenhof'
+JOIN lease l ON l.property_id = p.id AND l.start_date = s.start_date AND l.end_date = s.end_date;
+
+-- Bills: yearly amounts with 4 % more per year, heating with energy, paid two weeks after the invoice.
+CREATE TEMPORARY TABLE seed_history_bill (property text, code text, amount numeric(12, 2), kwh numeric(12, 0),
+                                          years int[], description text) ON COMMIT DROP;
+INSERT INTO seed_history_bill VALUES
+    ('Wohnanlage Lindenhof', 'BETRKV_01_PUBLIC_CHARGES', 1780.00, NULL, ARRAY[3, 2], NULL),
+    ('Wohnanlage Lindenhof', 'BETRKV_02_WATER_SUPPLY', 2950.00, NULL, ARRAY[3, 2], NULL),
+    ('Wohnanlage Lindenhof', 'BETRKV_03_SEWAGE', 1360.00, NULL, ARRAY[3, 2], NULL),
+    ('Wohnanlage Lindenhof', 'BETRKV_08_STREET_CLEANING_WASTE', 1450.00, NULL, ARRAY[3, 2], NULL),
+    ('Wohnanlage Lindenhof', 'BETRKV_09_BUILDING_CLEANING', 1980.00, NULL, ARRAY[3, 2], NULL),
+    ('Wohnanlage Lindenhof', 'BETRKV_13_INSURANCE', 1560.00, NULL, ARRAY[3, 2], NULL),
+    ('Wohnanlage Lindenhof', 'BETRKV_04_HEATING', 8400.00, 51800, ARRAY[3, 2], 'Gaslieferung'),
+    ('Wohnanlage Lindenhof', 'MAINTENANCE', 4500.00, NULL, ARRAY[3], 'Dachrinne und Fallrohre erneuert'),
+    ('Wohnanlage Lindenhof', 'MAINTENANCE', 1260.00, NULL, ARRAY[2], 'Heizungspumpe getauscht'),
+    ('Wohnanlage Lindenhof', 'MAINTENANCE', 3180.00, NULL, ARRAY[1], 'Fenster im Treppenhaus erneuert'),
+    ('Wohnanlage Lindenhof', 'MAINTENANCE', 890.00, NULL, ARRAY[0], 'Klingelanlage repariert'),
+    ('Wohnanlage Lindenhof', 'MANAGEMENT_FEE', 1428.00, NULL, ARRAY[3, 2, 1, 0], 'Verwaltungsgebühr'),
+    ('Wohnanlage Lindenhof', 'BANK_CHARGES', 96.00, NULL, ARRAY[3, 2, 1, 0], 'Kontoführung'),
+    ('Altbau Gartenstraße', 'BETRKV_01_PUBLIC_CHARGES', 820.00, NULL, ARRAY[3, 2, 1], NULL),
+    ('Altbau Gartenstraße', 'BETRKV_02_WATER_SUPPLY', 1240.00, NULL, ARRAY[3, 2, 1], NULL),
+    ('Altbau Gartenstraße', 'BETRKV_08_STREET_CLEANING_WASTE', 610.00, NULL, ARRAY[3, 2, 1], NULL),
+    ('Altbau Gartenstraße', 'BETRKV_04_HEATING', 3900.00, 24500, ARRAY[3, 2, 1], 'Heizöl'),
+    ('Altbau Gartenstraße', 'MAINTENANCE', 2350.00, NULL, ARRAY[2], 'Wasserschaden Wohnung 1 beseitigt'),
+    ('Altbau Gartenstraße', 'MAINTENANCE', 640.00, NULL, ARRAY[1], 'Haustür eingestellt'),
+    ('Geschäftshaus am Markt', 'BETRKV_01_PUBLIC_CHARGES', 2600.00, NULL, ARRAY[3, 2, 1], NULL),
+    ('Geschäftshaus am Markt', 'BETRKV_13_INSURANCE', 2100.00, NULL, ARRAY[3, 2, 1], NULL),
+    ('Geschäftshaus am Markt', 'MAINTENANCE', 5200.00, NULL, ARRAY[1], 'Brandschutztüren nachgerüstet');
+INSERT INTO bill (tenant_id, property_id, cost_type_id, invoice_date, service_period_from, service_period_to,
+                  gross_amount, apportionable_amount, fuel_energy_kwh, paid_date, description)
+SELECT p.tenant_id, p.id, ct.id, d.invoice_date,
+       CASE WHEN ct.expense_group IN ('OPERATING', 'HEATING') THEN make_date(d.year, 1, 1) END,
+       CASE WHEN ct.expense_group IN ('OPERATING', 'HEATING') THEN make_date(d.year, 12, 31) END,
+       d.amount,
+       CASE WHEN ct.expense_group IN ('OPERATING', 'HEATING') THEN d.amount ELSE 0 END,
+       d.kwh, CASE WHEN d.invoice_date + 14 <= current_date THEN d.invoice_date + 14 END, s.description
+FROM seed_history_bill s
+JOIN property p ON p.name = s.property
+JOIN organization o ON o.id = p.tenant_id AND o.name = 'Demo Property Management A'
+JOIN cost_type ct ON ct.tenant_id = p.tenant_id AND ct.code = s.code
+CROSS JOIN LATERAL unnest(s.years) AS back (n)
+CROSS JOIN LATERAL (SELECT extract(year FROM current_date)::int - back.n AS year) AS y
+CROSS JOIN LATERAL (SELECT y.year,
+                           round(s.amount * (1 + 0.04 * (3 - back.n)), 2) AS amount,
+                           round(s.kwh * (1 - 0.02 * (3 - back.n)), 0) AS kwh,
+                           CASE WHEN back.n = 0 THEN current_date - 30
+                                ELSE make_date(y.year, CASE WHEN ct.expense_group = 'MAINTENANCE' THEN 6 ELSE 12 END,
+                                               15) END AS invoice_date) AS d;
+
+-- Final utility statements of Lindenhof three and two years ago, one per lease; WE 11 well above the average.
+INSERT INTO utility_statement_run (tenant_id, property_id, period_from, period_to, status, calculated_at)
+SELECT p.tenant_id, p.id, make_date(y, 1, 1), make_date(y, 12, 31), 'FINAL', make_date(y + 1, 3, 1)
+FROM property p, LATERAL (VALUES (extract(year FROM current_date)::int - 3),
+                                 (extract(year FROM current_date)::int - 2)) AS years (y)
+WHERE p.name = 'Wohnanlage Lindenhof';
+INSERT INTO utility_statement (tenant_id, run_id, lease_id, period_from, period_to, total_costs, total_prepayments,
+                               balance, billed, status, sent_date)
+SELECT r.tenant_id, r.id, l.id, greatest(r.period_from, l.start_date), least(r.period_to, coalesce(l.end_date, r.period_to)),
+       c.costs, c.prepayments, c.costs - c.prepayments, true, 'SENT', r.period_to + 75
+FROM utility_statement_run r
+JOIN property p ON p.id = r.property_id AND p.name = 'Wohnanlage Lindenhof'
+JOIN lease l ON l.property_id = p.id AND l.activated_at IS NOT NULL AND l.start_date <= r.period_to
+                AND (l.end_date IS NULL OR l.end_date >= r.period_from)
+CROSS JOIN LATERAL (SELECT sum(u.area_sqm) AS area,
+                           max(CASE WHEN u.name = 'WE 11' THEN 1.6 WHEN u.type = 'COMMERCIAL' THEN 0.9 ELSE 1.0 END)
+                               AS factor
+                    FROM lease_unit lu JOIN unit u ON u.id = lu.unit_id
+                    WHERE lu.lease_id = l.id AND u.type IN ('APARTMENT', 'COMMERCIAL')) AS a
+CROSS JOIN LATERAL (SELECT ((least(r.period_to, coalesce(l.end_date, r.period_to))
+                             - greatest(r.period_from, l.start_date) + 1) / 365.0) AS share) AS m
+CROSS JOIN LATERAL (SELECT round(a.area * (CASE WHEN r.period_to < make_date(extract(year FROM current_date)::int - 2, 1, 1)
+                                                THEN 2.40 ELSE 2.52 END) * 12 * a.factor * m.share, 2) AS costs,
+                           round(a.area * 2.40 * 12 * m.share, 2) AS prepayments) AS c
+WHERE a.area IS NOT NULL;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM utility_statement_run r USING property p
+    WHERE p.id = r.property_id AND p.name = 'Wohnanlage Lindenhof' AND r.status = 'FINAL'
+      AND r.period_to < make_date(extract(year FROM current_date)::int - 1, 1, 1);
+DELETE FROM bill WHERE description IN ('Gaslieferung', 'Heizöl', 'Verwaltungsgebühr', 'Kontoführung')
+    OR description LIKE '%erneuert' OR description LIKE '%repariert' OR description LIKE '%getauscht'
+    OR description LIKE '%beseitigt' OR description LIKE '%eingestellt' OR description LIKE '%nachgerüstet';
+DELETE FROM lease WHERE id IN (SELECT lp.lease_id FROM lease_party lp JOIN contact c ON c.id = lp.contact_id
+    WHERE c.display_name IN ('Brandt, Paul', 'Winter, Clara'));
+DELETE FROM contact WHERE display_name IN ('Brandt, Paul', 'Winter, Clara');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

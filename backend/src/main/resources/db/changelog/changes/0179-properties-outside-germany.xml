@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0179-properties-outside-germany" author="opentenancy">
+        <comment>
+            Requirement 064 (gap L85 of requirement 225): the update log names how many properties lie outside
+            Germany, per country, e.g. "Properties outside Germany: AT 1, CH 1"; the German rules are not applied to
+            them since changeset 0081. Changes nothing, logs no names and no ids (ADR-023).
+        </comment>
+        <customChange class="org.opentenancy.migration.ReportPropertiesOutsideGermany"/>
+        <rollback>
+            <!-- Nothing to undo: the changeset only counts. -->
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

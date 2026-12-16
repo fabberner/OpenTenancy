@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0103-document-dispatch" author="opentenancy">
+        <comment>
+            Documents sent to tenants and owners in the portals (requirement 092, decisions 267 and 273-276): a dispatch
+            with subject, note and tags, its documents and one row per recipient contact with the time of the email
+            notice and of the first opening in the portal. The note is personal data and masked in the audit log.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE document_dispatch (
+    id           bigint         GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id    bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    property_id  bigint,
+    subject      varchar(200)   NOT NULL,
+    note         varchar(2000),
+    tags         text[]         NOT NULL DEFAULT '{}',
+    -- Number of documents sent, so the dispatch can show documents deleted later.
+    document_count integer      NOT NULL CHECK (document_count > 0),
+    sent_at      timestamptz    NOT NULL,
+    sent_by      bigint         REFERENCES app_user (id),
+    withdrawn_at timestamptz,
+    withdrawn_by bigint         REFERENCES app_user (id),
+    created_at   timestamptz    NOT NULL,
+    created_by   bigint         REFERENCES app_user (id),
+    updated_at   timestamptz    NOT NULL,
+    updated_by   bigint         REFERENCES app_user (id),
+    version      integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE SET NULL (property_id),
+    CONSTRAINT document_dispatch_withdrawn_check CHECK (withdrawn_by IS NULL OR withdrawn_at IS NOT NULL)
+);
+CREATE INDEX document_dispatch_tenant_id_idx ON document_dispatch (tenant_id);
+CREATE INDEX document_dispatch_property_id_idx ON document_dispatch (property_id);
+CREATE INDEX document_dispatch_sent_at_idx ON document_dispatch (tenant_id, sent_at DESC);
+
+CREATE TABLE document_dispatch_document (
+    id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id   bigint      NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    dispatch_id bigint      NOT NULL,
+    document_id bigint      NOT NULL,
+    position    integer     NOT NULL,
+    created_at  timestamptz NOT NULL,
+    created_by  bigint      REFERENCES app_user (id),
+    updated_at  timestamptz NOT NULL,
+    updated_by  bigint      REFERENCES app_user (id),
+    version     integer     NOT NULL DEFAULT 0,
+    UNIQUE (dispatch_id, document_id),
+    FOREIGN KEY (dispatch_id, tenant_id) REFERENCES document_dispatch (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE CASCADE
+);
+CREATE INDEX document_dispatch_document_tenant_id_idx ON document_dispatch_document (tenant_id);
+CREATE INDEX document_dispatch_document_document_id_idx ON document_dispatch_document (document_id);
+
+CREATE TABLE document_dispatch_recipient (
+    id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id   bigint      NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    dispatch_id bigint      NOT NULL,
+    contact_id  bigint      NOT NULL,
+    lease_id    bigint,
+    notified_at timestamptz,
+    read_at     timestamptz,
+    created_at  timestamptz NOT NULL,
+    created_by  bigint      REFERENCES app_user (id),
+    updated_at  timestamptz NOT NULL,
+    updated_by  bigint      REFERENCES app_user (id),
+    version     integer     NOT NULL DEFAULT 0,
+    UNIQUE (dispatch_id, contact_id),
+    FOREIGN KEY (dispatch_id, tenant_id) REFERENCES document_dispatch (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE SET NULL (lease_id)
+);
+CREATE INDEX document_dispatch_recipient_tenant_id_idx ON document_dispatch_recipient (tenant_id);
+CREATE INDEX document_dispatch_recipient_contact_id_idx ON document_dispatch_recipient (contact_id);
+CREATE INDEX document_dispatch_recipient_lease_id_idx ON document_dispatch_recipient (lease_id);
+
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON document_dispatch
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON document_dispatch
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON document_dispatch_document
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON document_dispatch_document
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON document_dispatch_recipient
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON document_dispatch_recipient
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES ('document_dispatch', 'note', 'MASK');
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('document_dispatch_document', 'dispatch_id', 'document_dispatch'),
+    ('document_dispatch_recipient', 'dispatch_id', 'document_dispatch');
+
+ALTER TABLE document_dispatch ENABLE ROW LEVEL SECURITY;
+ALTER TABLE document_dispatch FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON document_dispatch
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+ALTER TABLE document_dispatch_document ENABLE ROW LEVEL SECURITY;
+ALTER TABLE document_dispatch_document FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON document_dispatch_document
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+ALTER TABLE document_dispatch_recipient ENABLE ROW LEVEL SECURITY;
+ALTER TABLE document_dispatch_recipient FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON document_dispatch_recipient
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+
+ALTER TABLE selection_list DROP CONSTRAINT selection_list_list_check;
+ALTER TABLE selection_list ADD CONSTRAINT selection_list_list_check
+    CHECK (list IN ('SALUTATION', 'ACADEMIC_TITLE', 'COUNTRY', 'TRADE', 'PICTURE_TYPE', 'DISPATCH_TAG'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM selection_list WHERE list = 'DISPATCH_TAG';
+ALTER TABLE selection_list DROP CONSTRAINT selection_list_list_check;
+ALTER TABLE selection_list ADD CONSTRAINT selection_list_list_check
+    CHECK (list IN ('SALUTATION', 'ACADEMIC_TITLE', 'COUNTRY', 'TRADE', 'PICTURE_TYPE'));
+DELETE FROM audit_parent WHERE table_name IN ('document_dispatch_document', 'document_dispatch_recipient');
+DELETE FROM audit_column_rule WHERE table_name = 'document_dispatch';
+DROP TABLE document_dispatch_recipient;
+DROP TABLE document_dispatch_document;
+DROP TABLE document_dispatch;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

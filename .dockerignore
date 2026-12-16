@@ -1,0 +1,20 @@
+# Build context of the images (repository root): only sources, no local build output; of the backend build
+# output only the boot jar (backend/Dockerfile).
+**/node_modules
+**/.angular
+**/dist
+**/coverage
+**/playwright-report
+**/test-results
+frontend/src/app/api
+backend/build
+!backend/build/libs/app.jar
+backend/.gradle
+.git
+docs
+infra/self-hosting/.env
+infra/self-hosting/storage
+infra/self-hosting/test
+backend/src
+backend/config
+backend/gradle

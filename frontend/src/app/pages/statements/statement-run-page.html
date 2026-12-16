@@ -1,0 +1,761 @@
+<ng-container *transloco="let t; currentLang as lang">
+  @if (run.isLoading() || busy()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  @if (run.error()) {
+    <ot-page-header [crumbs]="[{ label: t('statements.title'), link: '/accounting/statements' }]" />
+    <ot-notice tone="error" role="alert">{{ t('common.errors.loadFailed') }}</ot-notice>
+  } @else if (run.hasValue()) {
+    @let r = run.value();
+    <!-- Requirement 133: the common page header. -->
+    <ot-page-header [crumbs]="[{ label: t('statements.title'), link: '/accounting/statements' }]">
+      <div class="ot-title">
+        <h1 data-testid="run-title">
+          {{ r.propertyName }} · {{ formatPeriod(r.periodFrom, r.periodTo, lang) }}
+        </h1>
+        <ot-help-link chapter="utility-statements" anchor="run" />
+      </div>
+      <mat-chip disabled data-testid="run-status">{{
+        t('statements.runStatuses.' + r.status)
+      }}</mat-chip>
+      <ng-container ngProjectAs="[pageHeaderActions]">
+        @if (editable()) {
+          <button
+            matButton
+            type="button"
+            data-testid="run-delete"
+            [disabled]="busy()"
+            (click)="remove(r)"
+          >
+            <mat-icon>delete</mat-icon>
+            {{ t('common.delete') }}
+          </button>
+        }
+      </ng-container>
+    </ot-page-header>
+
+    @if (r.deadline) {
+      <p class="hint">
+        {{ t('statements.deadlineHint', { date: formatDate(r.deadline, lang) }) }}
+      </p>
+    } @else {
+      <p class="hint" data-testid="run-jurisdiction-hint">{{ t('jurisdictions.statement') }}</p>
+    }
+
+    <!-- Requirement 147: the statement as a flow of six steps instead of tabs (decision 387). -->
+    @let current = step();
+    <nav class="flow" [attr.aria-label]="t('statements.flow.label')" data-testid="flow">
+      <button
+        matButton
+        type="button"
+        class="flow-compact"
+        data-testid="flow-compact"
+        [matMenuTriggerFor]="stepMenu"
+      >
+        {{
+          t('statements.flow.current', {
+            step: current,
+            name: t('statements.flow.steps.' + current),
+          })
+        }}
+        <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+      </button>
+      <mat-menu #stepMenu="matMenu">
+        @for (s of steps; track s) {
+          <button mat-menu-item type="button" (click)="goTo(s)">
+            {{ s }} · {{ t('statements.flow.steps.' + s) }}
+          </button>
+        }
+      </mat-menu>
+      <ol class="flow-steps">
+        @for (s of steps; track s) {
+          @let state = stepState(r, s);
+          <li>
+            <button
+              type="button"
+              class="flow-step"
+              [class.active]="current === s"
+              [attr.data-state]="state"
+              [attr.aria-current]="current === s ? 'step' : null"
+              [attr.data-testid]="'flow-step-' + s"
+              (click)="goTo(s)"
+            >
+              <span class="flow-number" aria-hidden="true">
+                @switch (state) {
+                  @case ('done') {
+                    <mat-icon>check</mat-icon>
+                  }
+                  @case ('warning') {
+                    <mat-icon>priority_high</mat-icon>
+                  }
+                  @case ('recalculate') {
+                    <mat-icon>refresh</mat-icon>
+                  }
+                  @default {
+                    {{ s }}
+                  }
+                }
+              </span>
+              <span class="flow-name" otTruncated>{{ t('statements.flow.steps.' + s) }}</span>
+              <span class="sr-only">{{ t('statements.flow.states.' + state) }}</span>
+            </button>
+          </li>
+        }
+      </ol>
+    </nav>
+    <p class="flow-explanation" data-testid="flow-explanation">
+      {{ t('statements.flow.explain.' + current) }}
+      @if (current === 4 && recalculate()) {
+        <strong data-testid="flow-recalculate">{{ t('statements.flow.recalculate') }}</strong>
+      }
+    </p>
+
+    <section class="flow-body" [attr.data-testid]="'flow-body-' + current">
+      @switch (current) {
+        @case (1) {
+          <dl class="facts" data-testid="run-period">
+            <dt>{{ t('statements.fields.property') }}</dt>
+            <dd>{{ r.propertyName }}</dd>
+            <dt>{{ t('statements.fields.period') }}</dt>
+            <dd>{{ formatPeriod(r.periodFrom, r.periodTo, lang) }}</dd>
+          </dl>
+          <p class="hint">{{ t('statements.flow.periodHint') }}</p>
+        }
+        @case (2) {
+          <!-- Requirement 148: what is missing or unusual, by group, with its fix. -->
+          @if (completeness.hasValue()) {
+            @let findings = completeness.value();
+            @if (!findings.length) {
+              <ot-empty-state
+                [text]="t('statements.completeness.nothing')"
+                data-testid="run-complete"
+              />
+            }
+            @for (group of completenessGroups; track group) {
+              @let inGroup = findingsOf(findings, group);
+              <section class="completeness-group" [attr.data-testid]="'completeness-' + group">
+                <h2 class="flow-subtitle">
+                  <mat-icon aria-hidden="true">{{ groupIcon(inGroup) }}</mat-icon>
+                  {{ t('statements.completeness.groups.' + group) }}
+                </h2>
+                @if (!inGroup.length) {
+                  <p class="hint">{{ t('statements.completeness.groupOk') }}</p>
+                }
+                <ul class="warnings">
+                  @for (f of inGroup; track f.subject) {
+                    <li [attr.data-testid]="'finding-' + f.code" [attr.data-severity]="f.severity">
+                      <mat-icon
+                        class="warning-icon"
+                        [attr.aria-label]="t('statements.completeness.severities.' + f.severity)"
+                        >{{ f.accepted ? 'check_circle' : severityIcon[f.severity] }}</mat-icon
+                      >
+                      <span>
+                        {{ findingText(f, lang) }}
+                        @if (f.accepted; as a) {
+                          <span class="hint" data-testid="finding-accepted">
+                            {{
+                              t('statements.completeness.accepted', {
+                                by: a.by ?? '',
+                                note: a.note ?? '',
+                              })
+                            }}
+                          </span>
+                        }
+                      </span>
+                      <span class="finding-actions">
+                        @switch (group) {
+                          @case ('BILLS') {
+                            <a
+                              matButton
+                              routerLink="/accounting/bills"
+                              [queryParams]="{ propertyId: r.propertyId }"
+                              >{{ t('statements.completeness.fix.bills') }}</a
+                            >
+                          }
+                          @case ('READINGS') {
+                            @if (
+                              f.code === 'READING_MISSING' &&
+                              f.params['meterId'] &&
+                              currentUser.canEditMeterReadings()
+                            ) {
+                              <button
+                                matButton
+                                type="button"
+                                data-testid="finding-record-reading"
+                                [disabled]="busy()"
+                                (click)="recordReading(r, f)"
+                              >
+                                {{ t('statements.completeness.fix.reading') }}
+                              </button>
+                            } @else if (f.unitId) {
+                              <a matButton [routerLink]="['/units', f.unitId]">{{
+                                t('statements.completeness.fix.reading')
+                              }}</a>
+                            }
+                          }
+                          @case ('PERSONS') {
+                            @if (f.leaseId) {
+                              <a matButton [routerLink]="['/leases', f.leaseId]">{{
+                                t('statements.completeness.fix.persons')
+                              }}</a>
+                            }
+                          }
+                          @case ('HEATING') {
+                            @if (f.code === 'FUEL_STOCK_MISSING') {
+                              <!-- Requirement 213: the fuel stocks are in the heating box of the property. -->
+                              <a
+                                matButton
+                                data-testid="finding-open-heating"
+                                [routerLink]="['/properties', r.propertyId]"
+                                [queryParams]="{ tab: 'costs' }"
+                                >{{ t('statements.completeness.fix.heating') }}</a
+                              >
+                            } @else {
+                              <button matButton type="button" (click)="goTo(3)">
+                                {{ t('statements.completeness.fix.shares') }}
+                              </button>
+                            }
+                          }
+                          @case ('KEYS') {
+                            <a
+                              matButton
+                              [routerLink]="
+                                f.unitId ? ['/units', f.unitId] : ['/properties', r.propertyId]
+                              "
+                              >{{ t('statements.completeness.fix.keys') }}</a
+                            >
+                          }
+                        }
+                        @if (f.severity === 'ERROR' && !f.accepted && editable()) {
+                          <button
+                            matButton
+                            type="button"
+                            data-testid="finding-accept"
+                            [disabled]="busy()"
+                            (click)="accept(r, f.subject)"
+                          >
+                            {{ t('statements.completeness.accept') }}
+                          </button>
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+                @if (
+                  group === 'READINGS' &&
+                  inGroup.length &&
+                  currentUser.canDecideRequests() &&
+                  editable()
+                ) {
+                  <button
+                    matButton="outlined"
+                    type="button"
+                    data-testid="readings-request"
+                    [disabled]="busy()"
+                    (click)="requestReadings(r)"
+                  >
+                    <mat-icon>forward_to_inbox</mat-icon
+                    >{{ t('statements.completeness.requestReadings') }}
+                  </button>
+                }
+              </section>
+            }
+            @if (blocking()) {
+              <p class="warning-text" role="status" data-testid="completeness-blocking">
+                {{ t('statements.completeness.blocking') }}
+              </p>
+            }
+          } @else if (completeness.isLoading()) {
+            <p class="hint">{{ t('statements.completeness.checking') }}</p>
+          }
+        }
+        @case (3) {
+          <table
+            mat-table
+            class="table"
+            [dataSource]="costs.hasValue() ? costs.value() : []"
+            data-testid="run-costs"
+          >
+            <ng-container matColumnDef="position">
+              <th mat-header-cell *matHeaderCellDef>{{ t('statements.lines.position') }}</th>
+              <td
+                mat-cell
+                *matCellDef="let c"
+                [attr.data-testid]="'run-cost-position-' + c.costTypeId"
+              >
+                {{ positionName(c, lang) }}
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="costType">
+              <th mat-header-cell *matHeaderCellDef>{{ t('statements.lines.costType') }}</th>
+              <td mat-cell *matCellDef="let c">{{ c.costTypeName }}</td>
+            </ng-container>
+            <ng-container matColumnDef="key">
+              <th mat-header-cell *matHeaderCellDef>{{ t('statements.lines.key') }}</th>
+              <td mat-cell *matCellDef="let c">{{ t('allocation.keys.' + c.allocationKey) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="scope">
+              <th mat-header-cell *matHeaderCellDef>{{ t('allocation.rules.scope') }}</th>
+              <td mat-cell *matCellDef="let c">
+                {{ c.scopeName ?? t('allocation.scopes.' + c.unitScope) }}
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="bills">
+              <th mat-header-cell *matHeaderCellDef class="number">{{ t('bills.title') }}</th>
+              <td mat-cell *matCellDef="let c" class="number">{{ c.bills }}</td>
+            </ng-container>
+            <ng-container matColumnDef="amount">
+              <th mat-header-cell *matHeaderCellDef class="number">
+                {{ t('statements.lines.total') }}
+              </th>
+              <td mat-cell *matCellDef="let c" class="number">
+                {{ formatMoney(c.amount, lang) }}
+                @if (c.laborCost) {
+                  <div class="hint">
+                    {{ t('bills.laborShort', { amount: formatMoney(c.laborCost, lang) }) }}
+                  </div>
+                }
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="costColumns"></tr>
+            <tr mat-row *matRowDef="let c; columns: costColumns"></tr>
+            <tr class="mat-row" *matNoDataRow>
+              <td class="mat-cell empty" [attr.colspan]="costColumns.length">
+                {{ t('statements.noCosts') }}
+              </td>
+            </tr>
+          </table>
+          <h2 class="flow-subtitle">{{ t('statements.tabs.external') }}</h2>
+          <ot-external-shares-tab
+            [runId]="r.id"
+            [editable]="editable()"
+            (saved)="externalSaved()"
+          />
+        }
+        @case (4) {
+          @if (acceptedFindings().length) {
+            <section class="accepted" data-testid="accepted-findings">
+              <h2 class="flow-subtitle">{{ t('statements.completeness.acceptedTitle') }}</h2>
+              <ul class="warnings">
+                @for (f of acceptedFindings(); track f.subject) {
+                  <li>
+                    <mat-icon class="warning-icon">check_circle</mat-icon>
+                    <span
+                      >{{ findingText(f, lang) }} – <em>{{ f.accepted?.note }}</em></span
+                    >
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          @if (editable()) {
+            <div class="flow-actions">
+              <button
+                matButton="filled"
+                type="button"
+                data-testid="run-calculate"
+                [disabled]="busy()"
+                (click)="calculate()"
+              >
+                <mat-icon>calculate</mat-icon>
+                {{ t('statements.calculate') }}
+              </button>
+            </div>
+          }
+          @if (r.heating; as h) {
+            <section class="heating-steps" data-testid="run-heating">
+              <h3>{{ t('statements.heating.title') }}</h3>
+              <dl class="facts">
+                <dt>{{ t('statements.heating.totalCosts') }}</dt>
+                <dd>{{ formatMoney(h.totalCosts, lang) }}</dd>
+                @if (h.fuelEnergyKwh) {
+                  <dt>{{ t('statements.heating.fuelEnergy') }}</dt>
+                  <dd>{{ formatDecimal(h.fuelEnergyKwh, lang, 0) }} kWh</dd>
+                }
+                @if (h.hotWaterEnergyKwh) {
+                  <dt>
+                    {{
+                      t(
+                        h.formula
+                          ? 'statements.heating.hotWaterFormula'
+                          : 'statements.heating.hotWaterMeter'
+                      )
+                    }}
+                  </dt>
+                  <dd>
+                    {{ formatDecimal(h.hotWaterEnergyKwh, lang, 0) }} kWh ({{
+                      formatDecimal(h.hotWaterShare * 100, lang, 2)
+                    }}
+                    %)
+                  </dd>
+                }
+                <dt>{{ t('statements.heating.heatingCosts') }}</dt>
+                <dd>{{ formatMoney(h.heatingCosts, lang) }}</dd>
+                <dt>{{ t('statements.heating.hotWaterCosts') }}</dt>
+                <dd>{{ formatMoney(h.hotWaterCosts, lang) }}</dd>
+                <dt>{{ t('statements.heating.heatedArea') }}</dt>
+                <dd>{{ formatDecimal(h.heatedArea, lang, 2) }} m²</dd>
+                <dt>{{ t('statements.heating.heatingRates') }}</dt>
+                <dd>
+                  {{
+                    h.heatingByAreaOnly
+                      ? t('statements.heating.areaOnly')
+                      : formatDecimal(h.heatingConsumptionRate, lang, 4) +
+                        ' € / ' +
+                        formatDecimal(h.heatingUnits, lang, 0)
+                  }}
+                  · {{ formatDecimal(h.heatingAreaRate, lang, 4) }} €/m²
+                </dd>
+                <dt>{{ t('statements.heating.hotWaterRates') }}</dt>
+                <dd>
+                  {{
+                    h.hotWaterByAreaOnly
+                      ? t('statements.heating.areaOnly')
+                      : formatDecimal(h.hotWaterConsumptionRate, lang, 4) +
+                        ' €/m³ / ' +
+                        formatDecimal(h.hotWaterM3, lang, 3) +
+                        ' m³'
+                  }}
+                  · {{ formatDecimal(h.hotWaterAreaRate, lang, 4) }} €/m²
+                </dd>
+                @if (h.co2KgPerSqm !== undefined && h.co2KgPerSqm !== null) {
+                  <dt>{{ t('statements.heating.co2') }}</dt>
+                  <dd>
+                    {{
+                      t('statements.heating.co2Step', {
+                        kg: formatDecimal(h.co2KgPerSqm, lang, 2),
+                        percent: h.co2TenantPercent,
+                      })
+                    }}
+                  </dd>
+                }
+              </dl>
+            </section>
+          }
+          @if (!r.calculatedAt) {
+            <p class="hint" data-testid="run-not-calculated">{{ t('statements.notCalculated') }}</p>
+          } @else if (!r.warnings.length) {
+            <ot-empty-state [text]="t('statements.noWarnings')" data-testid="run-no-warnings" />
+          } @else {
+            @let groups = warningGroups(r.warnings);
+            @if (groups.completeness.length) {
+              <ul class="warnings" data-testid="run-warnings">
+                @for (w of groups.completeness; track $index) {
+                  <li>
+                    <mat-icon class="warning-icon">warning</mat-icon>
+                    {{ t('statements.warnings.' + w.code, warningParams(w, lang)) }}
+                  </li>
+                }
+              </ul>
+            }
+            @if (groups.plausibility.length) {
+              <h3 class="plausibility-title">
+                {{ t('statements.plausibility.title') }}
+                <ot-help-link chapter="utility-statements" anchor="check" />
+              </h3>
+              <ul class="warnings" data-testid="run-plausibility">
+                @for (w of groups.plausibility; track $index) {
+                  <li
+                    [class.checked]="w.acknowledged"
+                    [attr.data-testid]="'plausibility-' + (w.subject ?? w.code)"
+                  >
+                    <mat-icon class="warning-icon">{{
+                      w.acknowledged
+                        ? 'check_circle'
+                        : w.code === 'PLAUSIBILITY_NO_PREVIOUS'
+                          ? 'info'
+                          : 'warning'
+                    }}</mat-icon>
+                    <span>
+                      {{ t('statements.plausibility.' + w.code, plausibilityParams(w, lang)) }}
+                      @if (w.billIds.length) {
+                        <a routerLink="/accounting/bills" class="hint">{{
+                          t('statements.plausibility.bills')
+                        }}</a>
+                      }
+                      @if (w.acknowledged; as a) {
+                        <span class="hint" data-testid="plausibility-checked">
+                          {{
+                            t('statements.plausibility.checked', {
+                              by: a.by ?? '',
+                              date: formatDate(a.at.substring(0, 10), lang),
+                            })
+                          }}
+                          @if (a.note) {
+                            – {{ a.note }}
+                          }
+                        </span>
+                      }
+                    </span>
+                    @if (
+                      w.subject &&
+                      w.code !== 'PLAUSIBILITY_NO_PREVIOUS' &&
+                      currentUser.canPrepareStatements()
+                    ) {
+                      @if (w.acknowledged) {
+                        <button
+                          matButton
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="unacknowledge(r, w.subject)"
+                        >
+                          {{ t('statements.plausibility.undo') }}
+                        </button>
+                      } @else {
+                        <button
+                          matButton
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="acknowledge(r, w.subject)"
+                          data-testid="plausibility-mark"
+                        >
+                          {{ t('statements.plausibility.mark') }}
+                        </button>
+                      }
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          }
+        }
+        @case (5) {
+          <p class="hint">{{ t('statements.flow.previewHint') }}</p>
+          <ng-container
+            [ngTemplateOutlet]="statementTable"
+            [ngTemplateOutletContext]="{ $implicit: r }"
+          />
+        }
+        @case (6) {
+          @if (r.status === 'DRAFT' && editable() && currentUser.canApproveAccounting()) {
+            <div class="flow-actions">
+              <button
+                matButton="filled"
+                type="button"
+                data-testid="run-finalize"
+                [disabled]="busy() || !r.calculatedAt"
+                (click)="finalize(r)"
+              >
+                <mat-icon>lock</mat-icon>
+                {{ t('statements.finalize.action') }}
+              </button>
+            </div>
+          } @else if (r.status === 'DRAFT') {
+            <p class="hint">{{ t('statements.flow.finalizeHint') }}</p>
+          }
+          @if (r.status === 'FINAL') {
+            <div class="tab-actions">
+              <button
+                matButton
+                type="button"
+                data-testid="run-letters"
+                [disabled]="busy()"
+                (click)="allLetters(r)"
+              >
+                <mat-icon>print</mat-icon>
+                {{ t('statements.letters.all') }}
+              </button>
+            </div>
+          }
+          <ng-container
+            [ngTemplateOutlet]="statementTable"
+            [ngTemplateOutletContext]="{ $implicit: r }"
+          />
+        }
+      }
+    </section>
+
+    @if (editable() && current < 6) {
+      <div class="flow-next">
+        @if (current > 1) {
+          <button matButton type="button" data-testid="flow-back" (click)="goTo(current - 1)">
+            <mat-icon>arrow_back</mat-icon>{{ t('statements.flow.back') }}
+          </button>
+        }
+        <button
+          matButton="filled"
+          type="button"
+          data-testid="flow-next"
+          [disabled]="busy() || (current === 4 && !r.calculatedAt) || (current === 2 && blocking())"
+          (click)="next(r)"
+        >
+          {{ t('statements.flow.next', { name: t('statements.flow.steps.' + (current + 1)) }) }}
+          <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+        </button>
+      </div>
+    }
+
+    <ng-template #statementTable let-r>
+      <table
+        mat-table
+        class="table"
+        [dataSource]="statements.hasValue() ? statements.value() : []"
+        [trackBy]="trackStatement"
+        data-testid="run-statements"
+      >
+        <ng-container matColumnDef="occupant">
+          <th mat-header-cell *matHeaderCellDef>{{ t('statements.fields.occupant') }}</th>
+          <td mat-cell *matCellDef="let s">
+            @if (s.leaseId) {
+              {{ s.tenantNames?.join('; ') }}
+              <div class="hint">{{ s.leaseReference }} · {{ s.unitNames?.join(', ') }}</div>
+              @if (!s.billed) {
+                <div class="hint">{{ t('statements.notBilled') }}</div>
+              }
+            } @else {
+              <em>{{ t('statements.ownerTitle') }}</em>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="period">
+          <th mat-header-cell *matHeaderCellDef>{{ t('statements.fields.period') }}</th>
+          <td mat-cell *matCellDef="let s">{{ formatPeriod(s.periodFrom, s.periodTo, lang) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="costs">
+          <th mat-header-cell *matHeaderCellDef class="number">
+            {{ t('statements.fields.totalCosts') }}
+          </th>
+          <td mat-cell *matCellDef="let s" class="number">
+            {{ formatMoney(s.totalCosts, lang) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="prepayments">
+          <th mat-header-cell *matHeaderCellDef class="number">
+            {{ t('statements.fields.prepayments') }}
+          </th>
+          <td mat-cell *matCellDef="let s" class="number">
+            @if (s.leaseId) {
+              {{ formatMoney(s.totalPrepayments, lang) }}
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="balance">
+          <th mat-header-cell *matHeaderCellDef class="number">
+            {{ t('statements.fields.balance') }}
+          </th>
+          <td mat-cell *matCellDef="let s" class="number" [class.credit]="s.balance < 0">
+            @if (s.leaseId) {
+              {{ formatMoney(s.balance, lang) }}
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>{{ t('statements.fields.status') }}</th>
+          <td mat-cell *matCellDef="let s">
+            @if (s.leaseId && s.billed) {
+              <span [attr.data-testid]="'statement-status-' + s.id">
+                {{ t('statements.statuses.' + s.status) }}
+                @if (s.statementVersion > 1) {
+                  · {{ t('statements.version', { version: s.statementVersion }) }}
+                }
+              </span>
+              @if (s.sentDate) {
+                <div class="hint">{{ formatDate(s.sentDate, lang) }}</div>
+              }
+              @if (s.undelivered) {
+                <div class="late" [attr.data-testid]="'statement-undelivered-' + s.id">
+                  {{ t('statements.undelivered') }}
+                </div>
+              }
+              @if (s.postedDate) {
+                <div class="hint">
+                  {{ t('statements.postedOn', { date: formatDate(s.postedDate, lang) }) }}
+                </div>
+              }
+              @if (s.deadlineMissed) {
+                <div class="late">{{ t('statements.deadlineMissed') }}</div>
+              }
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let s" class="row-actions" (click)="$event.stopPropagation()">
+            @if (r.status === 'FINAL' && s.leaseId && s.billed && s.status !== 'CORRECTED') {
+              <button
+                matIconButton
+                type="button"
+                [attr.data-testid]="'statement-actions-' + s.id"
+                [attr.aria-label]="t('statements.actions')"
+                [matTooltip]="t('statements.actions')"
+                [matMenuTriggerFor]="menu"
+                [disabled]="busy()"
+              >
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              <mat-menu #menu="matMenu">
+                <button
+                  mat-menu-item
+                  type="button"
+                  data-testid="statement-letter"
+                  (click)="letter(s)"
+                >
+                  <mat-icon>picture_as_pdf</mat-icon>
+                  {{ t('statements.letters.one') }}
+                </button>
+                @if (currentUser.canApproveAccounting()) {
+                  <button
+                    mat-menu-item
+                    type="button"
+                    data-testid="statement-email"
+                    (click)="email(s)"
+                  >
+                    <mat-icon>mail</mat-icon>
+                    {{ t('statements.email.action') }}
+                  </button>
+                  @if (s.undelivered) {
+                    <button
+                      mat-menu-item
+                      type="button"
+                      data-testid="statement-post"
+                      (click)="send(s, r, true)"
+                    >
+                      <mat-icon>local_post_office</mat-icon>
+                      {{ t('statements.posting.action') }}
+                    </button>
+                  }
+                  @if (s.status === 'DRAFT') {
+                    <button
+                      mat-menu-item
+                      type="button"
+                      data-testid="statement-send"
+                      (click)="send(s, r)"
+                    >
+                      <mat-icon>send</mat-icon>
+                      {{ t('statements.send.action') }}
+                    </button>
+                  } @else {
+                    <button
+                      mat-menu-item
+                      type="button"
+                      data-testid="statement-correct"
+                      (click)="correct(s)"
+                    >
+                      <mat-icon>edit_note</mat-icon>
+                      {{ t('statements.correct') }}
+                    </button>
+                  }
+                }
+              </mat-menu>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="statementColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let s; columns: statementColumns"
+          class="row clickable"
+          tabindex="0"
+          [attr.data-testid]="'statement-' + (s.leaseReference ?? 'owner')"
+          (click)="open(s)"
+          (keydown.enter)="open(s)"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="statementColumns.length">
+            {{ t('statements.noStatements') }}
+          </td>
+        </tr>
+      </table>
+    </ng-template>
+  }
+</ng-container>

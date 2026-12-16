@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0059-owner-portal" author="opentenancy">
+        <comment>
+            Owner portal (requirement 032, decisions 115-116): documents are shared with an audience (tenants, owners or
+            both) instead of a flag; owner statements carry the house money of let WEG units.
+        </comment>
+        <addColumn tableName="document">
+            <column name="portal_audience" type="varchar(7)" defaultValue="NONE">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE document ADD CONSTRAINT document_portal_audience_check
+    CHECK (portal_audience IN ('NONE', 'TENANTS', 'OWNERS', 'BOTH'));
+UPDATE document SET portal_audience = 'TENANTS' WHERE portal_visible;
+        ]]></sql>
+        <dropColumn tableName="document" columnName="portal_visible"/>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE owner_statement_line DROP CONSTRAINT owner_statement_line_kind_check;
+ALTER TABLE owner_statement_line ADD CONSTRAINT owner_statement_line_kind_check
+    CHECK (kind IN ('INCOME', 'EXPENSE', 'FEE', 'FEE_VAT', 'CORRECTION', 'PAYOUT', 'HOUSE_MONEY'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+ALTER TABLE owner_statement_line DROP CONSTRAINT owner_statement_line_kind_check;
+ALTER TABLE owner_statement_line ADD CONSTRAINT owner_statement_line_kind_check CHECK (kind IN ('INCOME', 'EXPENSE', 'FEE', 'FEE_VAT', 'CORRECTION', 'PAYOUT'));
+ALTER TABLE document ADD COLUMN portal_visible boolean NOT NULL DEFAULT false;
+UPDATE document SET portal_visible = portal_audience <> 'NONE';
+ALTER TABLE document DROP COLUMN portal_audience;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

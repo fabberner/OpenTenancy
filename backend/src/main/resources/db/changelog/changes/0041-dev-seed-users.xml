@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0041-dev-seed-users" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 022 (local development only): a clerk in organization A (subject as in
+            infra/keycloak/realm-opentenancy.json), an open invitation and a responsible user for a property.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO app_user (tenant_id, subject, display_name)
+SELECT o.id, '77777777-7777-4777-8777-777777777777', 'Clara Clerk'
+FROM organization o WHERE o.name = 'Demo Property Management A';
+INSERT INTO user_role (user_id, tenant_id, role)
+SELECT a.id, a.tenant_id, 'CLERK'
+FROM app_user a WHERE a.subject = '77777777-7777-4777-8777-777777777777';
+-- The token of this invitation is unknown (random hash); it only shows how open invitations are listed.
+INSERT INTO invitation (tenant_id, email, roles, token_hash, expires_at)
+SELECT o.id, 'trainee@example.com', ARRAY['READONLY']::varchar(20)[], encode(sha256(gen_random_uuid()::text::bytea), 'hex'),
+       now() + interval '7 days'
+FROM organization o WHERE o.name = 'Demo Property Management A';
+UPDATE property p SET responsible_user_id = a.id
+FROM app_user a
+WHERE a.subject = '55555555-5555-4555-8555-555555555555' AND p.tenant_id = a.tenant_id
+  AND p.name = 'Wohnanlage Lindenhof';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM invitation WHERE email = 'trainee@example.com';
+UPDATE property SET responsible_user_id = NULL;
+DELETE FROM app_user WHERE subject = '77777777-7777-4777-8777-777777777777';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "updatedAt": "2026-12-03T13:55:00Z",
+  "target": "s3",
+  "retentionFull": 4,
+  "fullBackup": {"at": "2026-11-29T01:04:00Z", "sizeBytes": 52428800, "repositoryBytes": 8388608,
+                 "durationSeconds": 42, "result": "ok"},
+  "diffBackup": {"at": "2026-12-03T01:02:00Z", "sizeBytes": 1048576, "durationSeconds": 7, "result": "ok"},
+  "oldestRestorePoint": "2026-11-01T01:03:00Z",
+  "walArchive": {"lastArchivedAt": "2026-12-03T13:54:30Z", "lastFailedAt": null},
+  "repository": {"at": "2026-12-03T13:15:00Z", "result": "ok", "message": "Repository and WAL archiving work."},
+  "restoreTest": {"at": "2026-12-01T03:10:00Z", "result": "ok",
+                  "checks": [{"name": "restore", "result": "ok", "detail": "pgBackRest restored the latest backup."},
+                             {"name": "rows-property", "result": "ok", "detail": "12 rows, live 12."}],
+                  "message": "The latest backup was restored and checked."},
+  "documents": {"at": "2026-12-03T13:50:00Z", "result": "ok", "lastSuccessAt": "2026-12-03T13:50:00Z",
+                "files": 318, "durationSeconds": 3, "message": "Documents copied."},
+  "disk": {"totalBytes": 107374182400, "freeBytes": 64424509440, "dataBytes": 73400320},
+  "futureMember": {"ignored": true}
+}

@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0142-circulars" author="opentenancy">
+        <comment>
+            Circulars to the tenants of a property (requirement 178, decisions 488–493): the text, the display period
+            in the portal, the channels and the scope; one recipient row per household and channel with the portal
+            account (read status) or the email. An unchanged shipped template is also kept in the other language.
+            Letter templates get the category CIRCULAR; portal users are notified with PORTAL_CIRCULAR.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE circular (
+    id                   bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id            bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    property_id          bigint         NOT NULL,
+    subject              varchar(200)   NOT NULL,
+    body                 varchar(10000) NOT NULL,
+    language             varchar(2)     NOT NULL CHECK (language IN ('de', 'en')),
+    template_code        varchar(50),
+    alt_language         varchar(2)     CHECK (alt_language IN ('de', 'en')),
+    alt_subject          varchar(200),
+    alt_body             varchar(10000),
+    reference_date       date           NOT NULL,
+    visible_from         date           NOT NULL,
+    visible_to           date           NOT NULL,
+    channels             varchar(10)[]  NOT NULL,
+    include_owners       boolean        NOT NULL DEFAULT false,
+    building_ids         bigint[]       NOT NULL DEFAULT '{}',
+    unit_ids             bigint[]       NOT NULL DEFAULT '{}',
+    status               varchar(10)    NOT NULL DEFAULT 'SENT' CHECK (status IN ('SENT', 'WITHDRAWN')),
+    appointment_id       bigint,
+    inspection_id        bigint,
+    letters_document_id  bigint,
+    notice_document_id   bigint,
+    created_at           timestamptz    NOT NULL,
+    created_by           bigint         REFERENCES app_user (id),
+    updated_at           timestamptz    NOT NULL,
+    updated_by           bigint         REFERENCES app_user (id),
+    version              integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (appointment_id, tenant_id) REFERENCES appointment (id, tenant_id)
+        ON DELETE SET NULL (appointment_id),
+    FOREIGN KEY (inspection_id, tenant_id) REFERENCES inspection (id, tenant_id) ON DELETE SET NULL (inspection_id),
+    FOREIGN KEY (letters_document_id, tenant_id) REFERENCES document (id, tenant_id)
+        ON DELETE SET NULL (letters_document_id),
+    FOREIGN KEY (notice_document_id, tenant_id) REFERENCES document (id, tenant_id)
+        ON DELETE SET NULL (notice_document_id),
+    CONSTRAINT circular_alt CHECK ((alt_language IS NULL) = (alt_subject IS NULL)
+                                   AND (alt_subject IS NULL) = (alt_body IS NULL)),
+    CONSTRAINT circular_period CHECK (visible_to >= visible_from),
+    CONSTRAINT circular_channels CHECK (channels <@ ARRAY['PORTAL', 'EMAIL', 'LETTER', 'NOTICE']::varchar(10)[]
+                                        AND cardinality(channels) > 0)
+);
+CREATE INDEX circular_tenant_id_idx ON circular (tenant_id);
+CREATE INDEX circular_property_id_idx ON circular (property_id);
+
+CREATE TABLE circular_recipient (
+    id                 bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id          bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    circular_id        bigint        NOT NULL,
+    lease_id           bigint,
+    contact_id         bigint,
+    channel            varchar(10)   NOT NULL CHECK (channel IN ('PORTAL', 'EMAIL', 'LETTER')),
+    portal_account_id  bigint,
+    language           varchar(2)    NOT NULL CHECK (language IN ('de', 'en')),
+    email_id           bigint,
+    read_at            timestamptz,
+    created_at         timestamptz   NOT NULL,
+    created_by         bigint        REFERENCES app_user (id),
+    updated_at         timestamptz   NOT NULL,
+    updated_by         bigint        REFERENCES app_user (id),
+    version            integer       NOT NULL DEFAULT 0,
+    FOREIGN KEY (circular_id, tenant_id) REFERENCES circular (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (portal_account_id) REFERENCES portal_account (id) ON DELETE CASCADE,
+    FOREIGN KEY (email_id) REFERENCES outgoing_email (id) ON DELETE SET NULL,
+    CONSTRAINT circular_recipient_household CHECK (num_nonnulls(lease_id, contact_id) = 1),
+    CONSTRAINT circular_recipient_portal CHECK ((channel = 'PORTAL') = (portal_account_id IS NOT NULL))
+);
+CREATE INDEX circular_recipient_tenant_id_idx ON circular_recipient (tenant_id);
+CREATE INDEX circular_recipient_circular_id_idx ON circular_recipient (circular_id);
+CREATE INDEX circular_recipient_portal_account_id_idx ON circular_recipient (portal_account_id);
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['circular', 'circular_recipient'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I
+            FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id())
+            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+
+ALTER TABLE letter_template DROP CONSTRAINT letter_template_category_check;
+ALTER TABLE letter_template ADD CONSTRAINT letter_template_category_check
+    CHECK (category IN ('TENANT', 'CONTACT', 'CONTRACTOR', 'RENT_INCREASE', 'GENERAL', 'PERMISSION', 'SALE',
+    'SALE_CONSENT', 'DEPOSIT', 'CIRCULAR'));
+
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT',
+                    'PORTAL_CIRCULAR'));
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM outgoing_email WHERE source = 'CIRCULAR';
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT'));
+DELETE FROM notification WHERE kind = 'PORTAL_CIRCULAR';
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT'));
+DELETE FROM letter_template WHERE category = 'CIRCULAR';
+ALTER TABLE letter_template DROP CONSTRAINT letter_template_category_check;
+ALTER TABLE letter_template ADD CONSTRAINT letter_template_category_check
+    CHECK (category IN ('TENANT', 'CONTACT', 'CONTRACTOR', 'RENT_INCREASE', 'GENERAL', 'PERMISSION', 'SALE',
+    'SALE_CONSENT', 'DEPOSIT'));
+DROP TABLE circular_recipient;
+DROP TABLE circular;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

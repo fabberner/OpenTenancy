@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0159-silent-failure-notifications" author="opentenancy">
+        <comment>
+            Notification kinds for what nobody was told about (requirement 211): expired online confirmations, owner
+            reports and consumption information that have to go by post.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT',
+                    'PORTAL_CIRCULAR', 'METERING_FAILED', 'CONTRACTOR_UPDATE', 'EXPORT_FAILED', 'OPERATING_PROBLEM',
+                    'EMAIL_FAILED', 'INVITATION_FAILED', 'TRANSFER_FAILED',
+                    'CONFIRMATION_EXPIRED', 'OWNER_REPORT_BY_POST', 'CONSUMPTION_BY_POST'));
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'METERING_FAILED',
+                    'CONTRACTOR_UPDATE', 'EXPORT_FAILED', 'OPERATING_PROBLEM',
+                    'EMAIL_FAILED', 'INVITATION_FAILED', 'TRANSFER_FAILED',
+                    'CONFIRMATION_EXPIRED', 'OWNER_REPORT_BY_POST', 'CONSUMPTION_BY_POST'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM notification_preference WHERE kind IN ('CONFIRMATION_EXPIRED', 'OWNER_REPORT_BY_POST', 'CONSUMPTION_BY_POST');
+DELETE FROM notification WHERE kind IN ('CONFIRMATION_EXPIRED', 'OWNER_REPORT_BY_POST', 'CONSUMPTION_BY_POST');
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT',
+                    'PORTAL_CIRCULAR', 'METERING_FAILED', 'CONTRACTOR_UPDATE', 'EXPORT_FAILED', 'OPERATING_PROBLEM',
+                    'EMAIL_FAILED', 'INVITATION_FAILED', 'TRANSFER_FAILED'));
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'METERING_FAILED',
+                    'CONTRACTOR_UPDATE', 'EXPORT_FAILED', 'OPERATING_PROBLEM',
+                    'EMAIL_FAILED', 'INVITATION_FAILED', 'TRANSFER_FAILED'));
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0021-dev-seed-payments" author="opentenancy" context="dev">
+        <comment>
+            Fictitious demo bank accounts and payments for local development only (Liquibase context "dev"). The
+            payments are assigned to their leases as credit; the charge generation at startup allocates them to the
+            charges since the accounting start (two months before the migration date, changeset 0019).
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO managed_bank_account (tenant_id, name, iban, bic)
+SELECT o.id, a.name, a.iban, a.bic
+FROM (VALUES
+        ('Demo Property Management A', 'Mietkonto Musterbank', 'DE02120300000000202051', 'BYLADEM1001'),
+        ('Demo Landlord B', 'Mietkonto', 'DE75512108001245126199', NULL))
+     AS a (organization, name, iban, bic)
+JOIN organization o ON o.name = a.organization;
+-- Tenants' bank accounts, so imported payments can be matched by IBAN.
+INSERT INTO bank_account (tenant_id, contact_id, iban)
+SELECT c.tenant_id, c.id, b.iban
+FROM (VALUES
+        ('Schulz, Jonas', 'DE89370400440532013000'),
+        ('Neumann, Lena', 'DE44500105175407324931'),
+        ('Hoffmann, Tim', 'DE12500105170648489890'))
+     AS b (contact, iban)
+JOIN contact c ON c.display_name = b.contact;
+-- Months since the accounting start: 0, 1 and 2 (the current month).
+INSERT INTO payment (tenant_id, bank_account_id, booking_date, value_date, amount, direction, counterparty_name,
+                     counterparty_iban, purpose, bank_reference, source, status, lease_id)
+SELECT l.tenant_id, a.id, d.booking_date, d.booking_date, p.amount, 'IN', p.sender, p.iban,
+       'Miete ' || to_char(d.booking_date, 'MM/YYYY') || ' ' || l.reference,
+       'DEMO-' || l.reference || '-' || p.month, 'BANK_IMPORT', 'PARTIALLY_ALLOCATED', l.id
+FROM (VALUES
+        ('M-000001', 0, 1155.00, 'Jonas Schulz', 'DE89370400440532013000'),
+        ('M-000001', 1, 1155.00, 'Jonas Schulz', 'DE89370400440532013000'),
+        ('M-000001', 2, 1155.00, 'Jonas Schulz', 'DE89370400440532013000'),
+        -- Partial payment in the current month.
+        ('M-000002', 0, 840.00, 'Lena Neumann', 'DE44500105175407324931'),
+        ('M-000002', 1, 840.00, 'Lena Neumann', 'DE44500105175407324931'),
+        ('M-000002', 2, 500.00, 'Lena Neumann', 'DE44500105175407324931'),
+        ('M-000003', 0, 1225.00, 'Paul Wagner', NULL),
+        ('M-000003', 1, 1225.00, 'Paul Wagner', NULL),
+        ('M-000003', 2, 1225.00, 'Paul Wagner', NULL),
+        -- Two months behind: candidate for dunning.
+        ('M-000004', 0, 1750.00, 'Cafe Linde GmbH', NULL),
+        ('M-000006', 0, 1550.00, 'Tim Hoffmann', 'DE12500105170648489890'),
+        ('M-000006', 1, 1550.00, 'Tim Hoffmann', 'DE12500105170648489890'),
+        ('M-000006', 2, 1550.00, 'Tim Hoffmann', 'DE12500105170648489890'),
+        ('M-000008', 0, 1760.00, 'Sven Krueger', NULL),
+        ('M-000008', 1, 1760.00, 'Sven Krueger', NULL),
+        ('M-000008', 2, 1760.00, 'Sven Krueger', NULL))
+     AS p (reference, month, amount, sender, iban)
+JOIN lease l ON l.reference = p.reference
+JOIN managed_bank_account a ON a.tenant_id = l.tenant_id
+CROSS JOIN LATERAL (SELECT (date_trunc('month', current_date) + make_interval(months => p.month - 2))::date + 2
+                           AS booking_date) d;
+-- An unknown sender: to be checked by hand.
+INSERT INTO payment (tenant_id, bank_account_id, booking_date, value_date, amount, direction, counterparty_name,
+                     purpose, bank_reference, source, status)
+SELECT a.tenant_id, a.id, current_date - 1, current_date - 1, 49.99, 'IN', 'Unbekannter Absender', 'Gutschrift',
+       'DEMO-UNKNOWN-1', 'BANK_IMPORT', 'OPEN'
+FROM managed_bank_account a
+WHERE a.iban = 'DE02120300000000202051';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM payment WHERE bank_reference LIKE 'DEMO-%';
+DELETE FROM bank_account WHERE iban IN ('DE89370400440532013000', 'DE44500105175407324931', 'DE12500105170648489890');
+DELETE FROM managed_bank_account WHERE iban IN ('DE02120300000000202051', 'DE75512108001245126199');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

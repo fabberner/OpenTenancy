@@ -1,0 +1,38 @@
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ot-space-1);
+  margin: var(--ot-space-2) 0 var(--ot-space-3);
+
+  mat-icon {
+    font-size: 1.125rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.type {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.fitting:not(:last-child)::after {
+  content: ', ';
+}
+
+.owners {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.vacancy {
+  font-style: italic;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.lease-documents {
+  margin: var(--ot-space-5) 0 var(--ot-space-2);
+  font-size: 1rem;
+  font-weight: 500;
+}

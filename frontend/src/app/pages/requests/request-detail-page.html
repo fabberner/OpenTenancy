@@ -1,0 +1,260 @@
+<ng-container *transloco="let t; currentLang as lang">
+  @if (request.isLoading() || busy()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (request.error()) {
+    <ot-page-header [crumbs]="[{ label: t('requests.title'), link: '/requests' }]" />
+    <ot-notice tone="error" role="alert">{{ t('requests.notFound') }}</ot-notice>
+  } @else if (request.hasValue()) {
+    @let r = request.value();
+    <!-- Requirement 133: the common page header. -->
+    <ot-page-header [crumbs]="[{ label: t('requests.title'), link: '/requests' }]">
+      <div class="ot-title">
+        <h1 data-testid="request-title">{{ t('requests.types.' + r.type) }}</h1>
+        <ot-help-link chapter="requests" anchor="review" />
+      </div>
+      @let shown = displayStatus(r.status, openTasks());
+      <ot-status
+        [value]="shown"
+        [hint]="t('requests.statusHints.' + shown)"
+        data-testid="request-status"
+      >
+        {{ t('requests.statuses.' + shown) }}
+      </ot-status>
+      <ng-container ngProjectAs="[pageHeaderActions]">
+        @if (canOffer()) {
+          <button
+            matButton
+            type="button"
+            data-testid="request-offer-appointments"
+            (click)="offerAppointments(r)"
+          >
+            <mat-icon>event_available</mat-icon>
+            {{ t('appointments.offer') }}
+          </button>
+        }
+      </ng-container>
+    </ot-page-header>
+
+    <mat-card appearance="outlined" class="card">
+      <mat-card-content>
+        <dl class="facts">
+          <dt>{{ t('requests.fields.requester') }}</dt>
+          <dd>
+            <a [routerLink]="['/contacts', r.contactId]" data-testid="request-contact">{{
+              r.contactName
+            }}</a>
+          </dd>
+          <dt>{{ t('requests.fields.object') }}</dt>
+          <dd>
+            <a [routerLink]="['/properties', r.propertyId]">{{ r.propertyName }}</a>
+            @if (r.unitId) {
+              · <a [routerLink]="['/units', r.unitId]">{{ r.unitName }}</a>
+            }
+            @if (r.leaseId) {
+              ·
+              <a [routerLink]="['/leases', r.leaseId]">{{
+                r.leaseReference ?? t('requests.lease')
+              }}</a>
+            }
+          </dd>
+          <dt>{{ t('requests.fields.submittedAt') }}</dt>
+          <dd>{{ formatDateTime(r.submittedAt, lang) }}</dd>
+          @if (r.decidedAt) {
+            <dt>{{ t('requests.fields.decided') }}</dt>
+            <dd data-testid="request-decided">
+              {{ formatDateTime(r.decidedAt, lang) }}
+              @if (r.decidedBy) {
+                · {{ r.decidedBy }}
+              }
+            </dd>
+          }
+          @if (r.answer) {
+            <dt>{{ t('requests.fields.answer') }}</dt>
+            <dd class="request-text" data-testid="request-answer">{{ r.answer }}</dd>
+          }
+        </dl>
+      </mat-card-content>
+    </mat-card>
+
+    <section class="card" data-testid="request-content">
+      <h2>{{ t('requests.content') }}</h2>
+      @switch (r.type) {
+        @case ('OTHER') {
+          <!-- Requirement 151: the message itself is the main content of an other request. -->
+          <blockquote class="request-message" data-testid="request-text">
+            {{ requestText(r.payload) }}
+          </blockquote>
+        }
+        @case ('CONTACT_CHANGE') {
+          <ot-request-details #details [type]="r.type" [payload]="r.payload" />
+          <a [routerLink]="['/contacts', r.contactId]">{{
+            t('requests.details.currentContact')
+          }}</a>
+        }
+        @case ('CO_RESIDENT') {
+          <ot-request-details #details [type]="r.type" [payload]="r.payload" />
+        }
+        @case ('SUBLEASE') {
+          <ot-request-details
+            #details
+            [type]="r.type"
+            [payload]="r.payload"
+            [editable]="canDecide()"
+          />
+        }
+        @case ('LANDLORD_CONFIRMATION') {
+          <ot-request-details #details [type]="r.type" [payload]="r.payload" />
+        }
+        @case ('METER_READING') {
+          <ot-meter-reading-review #readings [request]="r" [editable]="canDecide()" />
+        }
+      }
+      @if (reviewFacts()) {
+        <!-- Requirement 220: what is needed to decide, while the request is open. -->
+        <ot-request-review-facts [request]="r" />
+      }
+      @if (canAddSurcharge()) {
+        <!-- Requirement 220 (L31, decision 631): a rent change with the subletting surcharge. -->
+        <div class="surcharge">
+          <button
+            matButton="tonal"
+            type="button"
+            data-testid="request-sublease-surcharge"
+            (click)="addSurcharge(r)"
+          >
+            <mat-icon>add</mat-icon>
+            {{ t('requests.review.addSurcharge') }}
+          </button>
+        </div>
+      }
+      @if (r.attachments.length > 0) {
+        <h3>{{ t('requests.attachments') }}</h3>
+        <ul class="attachments">
+          @for (a of r.attachments; track a.id) {
+            <li>
+              <a
+                href="#"
+                [attr.data-testid]="'request-attachment-' + a.id"
+                (click)="$event.preventDefault(); download(r, a)"
+                >{{ a.fileName }}</a
+              >
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    @if (r.followUps.length > 0) {
+      <!-- Requirement 151: the tasks chosen when approving; the request is in progress until they are done. -->
+      <section class="card" data-testid="request-follow-ups">
+        <h2>{{ t('requests.followUp.tasks') }}</h2>
+        <ul class="follow-ups">
+          @for (f of r.followUps; track f.id) {
+            <li [class.done]="f.done" [attr.data-testid]="'request-follow-up-' + f.id">
+              <mat-icon>{{ f.done ? 'task_alt' : 'radio_button_unchecked' }}</mat-icon>
+              <a routerLink="/tasks">{{ f.title }}</a>
+              <span class="hint">
+                @if (f.assigneeName) {
+                  {{ f.assigneeName }} ·
+                }
+                @if (f.dueDate) {
+                  {{ t('requests.followUp.dueOn', { date: formatDate(f.dueDate, lang) }) }}
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <section class="card" data-testid="request-messages">
+      <h2>{{ t('requests.messages') }}</h2>
+      @if (r.messages.length === 0) {
+        <ot-empty-state [text]="t('requests.noMessages')" />
+      }
+      <!-- Requirement 135: the same bubbles as in the portal. -->
+      <ot-message-thread [messages]="r.messages" perspective="staff" [contactId]="r.contactId" />
+      @if (canWrite()) {
+        <mat-form-field class="full">
+          <mat-label>{{ t('requests.newMessage') }}</mat-label>
+          <textarea
+            matInput
+            rows="3"
+            [formControl]="message"
+            data-testid="request-message-text"
+          ></textarea>
+        </mat-form-field>
+        <div class="options">
+          <mat-checkbox [formControl]="internal" data-testid="request-message-internal">{{
+            t('requests.internal')
+          }}</mat-checkbox>
+          <mat-checkbox [formControl]="question" data-testid="request-message-question">{{
+            t('requests.question')
+          }}</mat-checkbox>
+          <button
+            matButton="tonal"
+            type="button"
+            [disabled]="busy()"
+            data-testid="request-message-send"
+            (click)="send(r)"
+          >
+            <mat-icon>send</mat-icon>
+            {{ t('requests.send') }}
+          </button>
+        </div>
+      }
+    </section>
+
+    @if (canWrite()) {
+      <section class="card" data-testid="request-decision">
+        <h2>{{ t('requests.decision') }}</h2>
+        @if (!canDecide()) {
+          <p class="hint" data-testid="request-legal-hint">{{ t('requests.legalHint') }}</p>
+        } @else {
+          <mat-form-field class="full">
+            <mat-label>{{ t('requests.fields.answer') }}</mat-label>
+            <textarea
+              matInput
+              rows="3"
+              [formControl]="answer"
+              data-testid="request-answer-text"
+            ></textarea>
+            <mat-hint>{{ t('requests.answerHint') }}</mat-hint>
+            @if (answerMissing()) {
+              <mat-error>{{ t('requests.answerRequired') }}</mat-error>
+            }
+          </mat-form-field>
+          @if (answerMissing()) {
+            <ot-notice tone="error" role="alert" data-testid="request-answer-missing">
+              {{ t('requests.answerRequired') }}
+            </ot-notice>
+          }
+          <div class="decision-actions">
+            <button
+              matButton="filled"
+              type="button"
+              [disabled]="busy()"
+              data-testid="request-approve"
+              (click)="decide(r, true, readingsReview(), details())"
+            >
+              <mat-icon>check</mat-icon>
+              {{ t('requests.approve') }}
+            </button>
+            <button
+              matButton="outlined"
+              type="button"
+              [disabled]="busy()"
+              data-testid="request-reject"
+              (click)="decide(r, false, undefined, details())"
+            >
+              <mat-icon>close</mat-icon>
+              {{ t('requests.reject') }}
+            </button>
+          </div>
+        }
+      </section>
+    }
+  }
+</ng-container>

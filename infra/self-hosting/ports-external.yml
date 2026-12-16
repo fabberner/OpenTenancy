@@ -1,0 +1,10 @@
+# TLS mode "external" (requirement 081, Q9): another reverse proxy (e.g. the one of the NAS) terminates TLS and
+# forwards to this HTTP port. Only that proxy may name the client address (X-Forwarded-For): a proxy on this machine
+# reaches the port on 127.0.0.1 (OT_HTTP_BIND empty), a proxy on another machine is named in OT_PROXY_ADDRESS, and
+# setup.sh opens the port on all interfaces and trusts that address only.
+services:
+  caddy:
+    environment:
+      OT_TRUSTED_PROXIES: ${OT_TRUSTED_PROXIES:-private_ranges}
+    ports:
+      - "${OT_HTTP_BIND:-127.0.0.1}:${OT_HTTP_PORT:-8080}:80"

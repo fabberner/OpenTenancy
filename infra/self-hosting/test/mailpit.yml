@@ -1,0 +1,7 @@
+# Install test only (test/install-test.sh): Mailpit as the SMTP server; its API on localhost:18025.
+services:
+  mail:
+    image: axllent/mailpit:v1.34.1
+    networks: [internal]
+    ports:
+      - "127.0.0.1:18025:8025"

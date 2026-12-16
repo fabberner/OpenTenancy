@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0104-contact-notes" author="opentenancy">
+        <comment>
+            Notes of calls, emails and conversations (requirement 093, decisions 268 and 277-279): a note concerns one
+            or more properties, units, contacts and leases (one link row each). A link is deleted with its object; a
+            note without links is deleted by a trigger, so deleting a contact or lease leaves no orphaned notes. The
+            original .eml and the attachments are documents of the category CORRESPONDENCE that refer to the note.
+            Subject, text and addresses are personal data: masked in the audit log.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE contact_note (
+    id          bigint         GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id   bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    kind        varchar(10)    NOT NULL CHECK (kind IN ('CALL', 'EMAIL', 'MEETING', 'OTHER')),
+    direction   varchar(3)     CHECK (direction IN ('IN', 'OUT')),
+    occurred_at timestamptz    NOT NULL,
+    subject     varchar(200)   NOT NULL,
+    body        varchar(10000),
+    email_from  varchar(500),
+    email_to    varchar(500),
+    task_id     bigint,
+    created_at  timestamptz    NOT NULL,
+    created_by  bigint         REFERENCES app_user (id),
+    updated_at  timestamptz    NOT NULL,
+    updated_by  bigint         REFERENCES app_user (id),
+    version     integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (task_id, tenant_id) REFERENCES task (id, tenant_id) ON DELETE SET NULL (task_id),
+    CONSTRAINT contact_note_direction_kind_check CHECK (direction IS NULL OR kind IN ('CALL', 'EMAIL'))
+);
+CREATE INDEX contact_note_tenant_id_idx ON contact_note (tenant_id);
+CREATE INDEX contact_note_task_id_idx ON contact_note (task_id);
+CREATE INDEX contact_note_occurred_at_idx ON contact_note (tenant_id, occurred_at DESC);
+
+CREATE TABLE contact_note_link (
+    id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id   bigint      NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    note_id     bigint      NOT NULL,
+    property_id bigint,
+    unit_id     bigint,
+    contact_id  bigint,
+    lease_id    bigint,
+    created_at  timestamptz NOT NULL,
+    created_by  bigint      REFERENCES app_user (id),
+    updated_at  timestamptz NOT NULL,
+    updated_by  bigint      REFERENCES app_user (id),
+    version     integer     NOT NULL DEFAULT 0,
+    FOREIGN KEY (note_id, tenant_id) REFERENCES contact_note (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE CASCADE,
+    CONSTRAINT contact_note_link_one_object_check CHECK (num_nonnulls(property_id, unit_id, contact_id, lease_id) = 1)
+);
+CREATE INDEX contact_note_link_tenant_id_idx ON contact_note_link (tenant_id);
+CREATE INDEX contact_note_link_note_id_idx ON contact_note_link (note_id);
+CREATE INDEX contact_note_link_property_id_idx ON contact_note_link (property_id);
+CREATE INDEX contact_note_link_unit_id_idx ON contact_note_link (unit_id);
+CREATE INDEX contact_note_link_contact_id_idx ON contact_note_link (contact_id);
+CREATE INDEX contact_note_link_lease_id_idx ON contact_note_link (lease_id);
+CREATE UNIQUE INDEX contact_note_link_object_key ON contact_note_link
+    (note_id, coalesce(property_id, 0), coalesce(unit_id, 0), coalesce(contact_id, 0), coalesce(lease_id, 0));
+
+-- A note that concerns nothing any more is deleted (decision 268: deleted with the contact).
+CREATE FUNCTION contact_note_delete_orphan() RETURNS trigger
+    LANGUAGE plpgsql
+AS $$
+BEGIN
+    DELETE FROM contact_note n
+    WHERE n.id = OLD.note_id
+      AND NOT EXISTS (SELECT 1 FROM contact_note_link l WHERE l.note_id = OLD.note_id);
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER contact_note_delete_orphan AFTER DELETE ON contact_note_link
+    FOR EACH ROW EXECUTE FUNCTION contact_note_delete_orphan();
+
+ALTER TABLE document ADD COLUMN contact_note_id bigint;
+ALTER TABLE document ADD CONSTRAINT document_contact_note_id_tenant_id_fkey
+    FOREIGN KEY (contact_note_id, tenant_id) REFERENCES contact_note (id, tenant_id)
+    ON DELETE SET NULL (contact_note_id);
+CREATE INDEX document_contact_note_id_idx ON document (contact_note_id);
+ALTER TABLE document DROP CONSTRAINT document_category_check;
+ALTER TABLE document ADD CONSTRAINT document_category_check
+    CHECK (category IN ('BILL', 'PICTURE', 'PLAN', 'CONTRACT', 'LETTER', 'STATEMENT', 'OTHER', 'HOUSING_ENTITLEMENT',
+    'CERTIFICATE', 'ENERGY_CERTIFICATE', 'INSURANCE', 'PROTOCOL', 'PROOF', 'CONFIRMATION', 'HOUSE_RULES',
+    'CORRESPONDENCE'));
+
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON contact_note
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON contact_note
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON contact_note_link
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON contact_note_link
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES
+    ('contact_note', 'subject', 'MASK'),
+    ('contact_note', 'body', 'MASK'),
+    ('contact_note', 'email_from', 'MASK'),
+    ('contact_note', 'email_to', 'MASK');
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('contact_note_link', 'note_id', 'contact_note');
+
+ALTER TABLE contact_note ENABLE ROW LEVEL SECURITY;
+ALTER TABLE contact_note FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON contact_note
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+ALTER TABLE contact_note_link ENABLE ROW LEVEL SECURITY;
+ALTER TABLE contact_note_link FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON contact_note_link
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM audit_parent WHERE table_name = 'contact_note_link';
+DELETE FROM audit_column_rule WHERE table_name = 'contact_note';
+DELETE FROM document WHERE category = 'CORRESPONDENCE';
+ALTER TABLE document DROP CONSTRAINT document_category_check;
+ALTER TABLE document ADD CONSTRAINT document_category_check
+    CHECK (category IN ('BILL', 'PICTURE', 'PLAN', 'CONTRACT', 'LETTER', 'STATEMENT', 'OTHER', 'HOUSING_ENTITLEMENT',
+    'CERTIFICATE', 'ENERGY_CERTIFICATE', 'INSURANCE', 'PROTOCOL', 'PROOF', 'CONFIRMATION', 'HOUSE_RULES'));
+ALTER TABLE document DROP CONSTRAINT document_contact_note_id_tenant_id_fkey;
+DROP INDEX document_contact_note_id_idx;
+ALTER TABLE document DROP COLUMN contact_note_id;
+DROP TABLE contact_note_link;
+DROP FUNCTION contact_note_delete_orphan();
+DROP TABLE contact_note;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

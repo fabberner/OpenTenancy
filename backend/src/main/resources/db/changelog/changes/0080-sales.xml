@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0080-sales" author="opentenancy">
+        <comment>
+            Purchase and sale (change of owner, requirement 063, decisions 190-194): a sale of units or shares of a
+            property with its items (the seller's ownership and the share sold) and buyers (the new ownerships); the
+            process "Change of owner" runs on the sale. Communities can require the administrator's consent to a sale
+            (§ 12 WEG). Letter categories SALE (to the tenants of a lease) and SALE_CONSENT (to a contact).
+        </comment>
+        <addUniqueConstraint tableName="ownership" columnNames="id, tenant_id" constraintName="ownership_id_tenant_id_key"/>
+        <createTable tableName="sale">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="sale_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="contract_date" type="date"/>
+            <column name="transfer_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="land_register_date" type="date"/>
+            <column name="first_sale_after_division" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(10)" defaultValue="RECORDED">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="varchar(2000)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="sale" columnNames="id, tenant_id" constraintName="sale_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="sale" baseColumnNames="tenant_id" constraintName="sale_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="sale" baseColumnNames="created_by" constraintName="sale_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="sale" baseColumnNames="updated_by" constraintName="sale_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="sale" baseColumnNames="property_id, tenant_id" constraintName="sale_property_id_tenant_id_fkey"
+                                 referencedTableName="property" referencedColumnNames="id, tenant_id"/>
+        <createIndex indexName="sale_property_id_idx" tableName="sale">
+            <column name="property_id"/>
+        </createIndex>
+        <createTable tableName="sale_item">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="sale_item_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sale_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_id" type="bigint"/>
+            <column name="seller_ownership_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="seller_previous_valid_to" type="date"/>
+            <column name="sold_share_numerator" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sold_share_denominator" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remaining_ownership_id" type="bigint"/>
+            <column name="unit_account_split" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="sale_item" columnNames="id, tenant_id" constraintName="sale_item_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="sale_item" baseColumnNames="tenant_id" constraintName="sale_item_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="sale_item" baseColumnNames="created_by" constraintName="sale_item_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="sale_item" baseColumnNames="updated_by" constraintName="sale_item_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="sale_item" baseColumnNames="sale_id, tenant_id" constraintName="sale_item_sale_id_tenant_id_fkey"
+                                 referencedTableName="sale" referencedColumnNames="id, tenant_id" onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="sale_item" baseColumnNames="unit_id, tenant_id" constraintName="sale_item_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit" referencedColumnNames="id, tenant_id"/>
+        <addForeignKeyConstraint baseTableName="sale_item" baseColumnNames="seller_ownership_id, tenant_id" constraintName="sale_item_seller_ownership_id_tenant_id_fkey"
+                                 referencedTableName="ownership" referencedColumnNames="id, tenant_id"/>
+        <createIndex indexName="sale_item_sale_id_idx" tableName="sale_item">
+            <column name="sale_id"/>
+        </createIndex>
+        <createIndex indexName="sale_item_unit_id_idx" tableName="sale_item">
+            <column name="unit_id"/>
+        </createIndex>
+        <createTable tableName="sale_buyer">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="sale_buyer_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sale_item_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="buyer_contact_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="share_numerator" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="share_denominator" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="buyer_ownership_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="sale_buyer" baseColumnNames="tenant_id" constraintName="sale_buyer_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="sale_buyer" baseColumnNames="created_by" constraintName="sale_buyer_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="sale_buyer" baseColumnNames="updated_by" constraintName="sale_buyer_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="sale_buyer" baseColumnNames="sale_item_id, tenant_id" constraintName="sale_buyer_sale_item_id_tenant_id_fkey"
+                                 referencedTableName="sale_item" referencedColumnNames="id, tenant_id" onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="sale_buyer" baseColumnNames="buyer_contact_id, tenant_id" constraintName="sale_buyer_buyer_contact_id_tenant_id_fkey"
+                                 referencedTableName="contact" referencedColumnNames="id, tenant_id"/>
+        <createIndex indexName="sale_buyer_sale_item_id_idx" tableName="sale_buyer">
+            <column name="sale_item_id"/>
+        </createIndex>
+        <createIndex indexName="sale_buyer_buyer_contact_id_idx" tableName="sale_buyer">
+            <column name="buyer_contact_id"/>
+        </createIndex>
+        <addColumn tableName="community">
+            <column name="sale_consent_required" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="process">
+            <column name="sale_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="process" baseColumnNames="sale_id, tenant_id" constraintName="process_sale_id_tenant_id_fkey"
+                                 referencedTableName="sale" referencedColumnNames="id, tenant_id" onDelete="CASCADE"/>
+        <createIndex indexName="process_sale_id_idx" tableName="process">
+            <column name="sale_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE sale ADD CONSTRAINT sale_status_check CHECK (status IN ('RECORDED', 'CANCELLED'));
+ALTER TABLE sale ADD CONSTRAINT sale_dates_check CHECK (contract_date IS NULL OR contract_date <= transfer_date);
+ALTER TABLE sale_item ADD CONSTRAINT sale_item_sold_share_check
+    CHECK (sold_share_numerator > 0 AND sold_share_denominator > 0 AND sold_share_numerator <= sold_share_denominator);
+ALTER TABLE sale_item ADD CONSTRAINT sale_item_remaining_ownership_id_tenant_id_fkey
+    FOREIGN KEY (remaining_ownership_id, tenant_id) REFERENCES ownership (id, tenant_id) ON DELETE SET NULL (remaining_ownership_id);
+ALTER TABLE sale_buyer ADD CONSTRAINT sale_buyer_share_check
+    CHECK (share_numerator > 0 AND share_denominator > 0 AND share_numerator <= share_denominator);
+ALTER TABLE sale_buyer ADD CONSTRAINT sale_buyer_buyer_ownership_id_tenant_id_fkey
+    FOREIGN KEY (buyer_ownership_id, tenant_id) REFERENCES ownership (id, tenant_id) ON DELETE SET NULL (buyer_ownership_id);
+DROP INDEX process_running_key;
+CREATE UNIQUE INDEX process_running_key ON process (tenant_id, template_code, object_type,
+    coalesce(lease_id, 0), coalesce(unit_id, 0), coalesce(ticket_id, 0), coalesce(sale_id, 0), property_id)
+    WHERE status = 'RUNNING';
+ALTER TABLE letter_template DROP CONSTRAINT letter_template_category_check;
+ALTER TABLE letter_template ADD CONSTRAINT letter_template_category_check
+    CHECK (category IN ('TENANT', 'CONTACT', 'CONTRACTOR', 'RENT_INCREASE', 'GENERAL', 'PERMISSION', 'SALE',
+    'SALE_CONSENT'));
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON sale
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON sale
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE sale ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sale FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON sale
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON sale_item
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON sale_item
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE sale_item ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sale_item FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON sale_item
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON sale_buyer
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON sale_buyer
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE sale_buyer ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sale_buyer FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON sale_buyer
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('sale_item', 'sale_id', 'sale'),
+    ('sale_buyer', 'sale_item_id', 'sale_item');
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM audit_parent WHERE table_name IN ('sale_item', 'sale_buyer');
+DELETE FROM letter_template WHERE category IN ('SALE', 'SALE_CONSENT');
+ALTER TABLE letter_template DROP CONSTRAINT letter_template_category_check;
+ALTER TABLE letter_template ADD CONSTRAINT letter_template_category_check
+    CHECK (category IN ('TENANT', 'CONTACT', 'CONTRACTOR', 'RENT_INCREASE', 'GENERAL', 'PERMISSION'));
+DELETE FROM process WHERE sale_id IS NOT NULL;
+DROP INDEX process_running_key;
+CREATE UNIQUE INDEX process_running_key ON process (tenant_id, template_code, object_type,
+    coalesce(lease_id, 0), coalesce(unit_id, 0), coalesce(ticket_id, 0), property_id) WHERE status = 'RUNNING';
+ALTER TABLE process DROP COLUMN sale_id;
+ALTER TABLE community DROP COLUMN sale_consent_required;
+DROP TABLE sale_buyer;
+DROP TABLE sale_item;
+DROP TABLE sale;
+ALTER TABLE ownership DROP CONSTRAINT ownership_id_tenant_id_key;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

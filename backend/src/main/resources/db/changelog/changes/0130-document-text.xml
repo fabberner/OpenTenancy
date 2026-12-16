@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0130-document-text" author="opentenancy">
+        <comment>
+            The text of a stored document for the full-text search (requirement 167, ADR-051, decisions 440–445): one
+            row per document with the status of its processing (text layer, text recognition), the text and a
+            generated search vector. Two text search configurations without accents: ot_german (German stems) and
+            ot_simple (whole words, numbers and codes such as invoice numbers). Rows for the documents stored before
+            are created as PENDING; gallery pictures and types that are not read are SKIPPED.
+        </comment>
+        <createTable tableName="document_text">
+            <column name="document_id" type="bigint">
+                <constraints primaryKey="true" nullable="false" foreignKeyName="document_text_document_id_fkey"
+                             references="document(id)" deleteCascade="true"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" foreignKeyName="document_text_tenant_id_fkey"
+                             references="organization(id)"/>
+            </column>
+            <column name="status" type="varchar(20)"><constraints nullable="false"/></column>
+            <column name="source" type="varchar(20)"/>
+            <column name="content" type="text"/>
+            <column name="pages" type="integer"/>
+            <column name="attempts" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="problem" type="varchar(40)"/>
+            <column name="processed_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+CREATE TEXT SEARCH CONFIGURATION ot_german (COPY = german);
+ALTER TEXT SEARCH CONFIGURATION ot_german
+    ALTER MAPPING FOR hword, hword_part, word WITH unaccent, german_stem;
+CREATE TEXT SEARCH CONFIGURATION ot_simple (COPY = simple);
+ALTER TEXT SEARCH CONFIGURATION ot_simple
+    ALTER MAPPING FOR hword, hword_part, word WITH unaccent, simple;
+
+ALTER TABLE document_text ADD CONSTRAINT document_text_status_check
+    CHECK (status IN ('PENDING', 'OCR_PENDING', 'OCR_RUNNING', 'DONE', 'FAILED', 'SKIPPED'));
+ALTER TABLE document_text ADD CONSTRAINT document_text_source_check
+    CHECK (source IN ('TEXT_LAYER', 'OCR'));
+-- Only the first 300,000 characters are indexed: a tsvector is limited to 1 MB. Hyphens and slashes separate words,
+-- as in the search text: "HS-2026-117" is found by "HS 2026 117" (the parser would read "-117" as a number).
+ALTER TABLE document_text ADD COLUMN search tsvector GENERATED ALWAYS AS (
+    to_tsvector('ot_german'::regconfig, translate(left(coalesce(content, ''), 300000), '-/', '  '))
+        || to_tsvector('ot_simple'::regconfig, translate(left(coalesce(content, ''), 300000), '-/', '  '))) STORED;
+CREATE INDEX document_text_search_idx ON document_text USING gin (search);
+CREATE INDEX document_text_status_idx ON document_text (status) WHERE status IN ('PENDING', 'OCR_PENDING', 'OCR_RUNNING');
+CREATE INDEX document_text_tenant_id_idx ON document_text (tenant_id);
+
+-- The documents stored before: PDFs and images are read, the rest is skipped.
+INSERT INTO document_text (document_id, tenant_id, status, created_at, updated_at)
+SELECT id, tenant_id,
+       CASE WHEN category <> 'PICTURE'
+                 AND mime_type IN ('application/pdf', 'image/jpeg', 'image/png', 'image/webp')
+            THEN 'PENDING' ELSE 'SKIPPED' END,
+       now(), now()
+FROM document;
+
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON document_text
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE document_text ENABLE ROW LEVEL SECURITY;
+ALTER TABLE document_text FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON document_text
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE document_text;
+DROP TEXT SEARCH CONFIGURATION ot_simple;
+DROP TEXT SEARCH CONFIGURATION ot_german;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

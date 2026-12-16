@@ -1,0 +1,317 @@
+<ng-container *transloco="let t; currentLang as lang">
+  @if (ticket.isLoading() || busy()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (ticket.error()) {
+    <ot-page-header [crumbs]="[{ label: t('tickets.title'), link: '/tickets' }]" />
+    <ot-notice tone="error" role="alert" data-testid="load-error">{{
+      t('tickets.notFound')
+    }}</ot-notice>
+  } @else if (ticket.hasValue()) {
+    @let k = ticket.value();
+    <!-- Requirement 133: the common page header. -->
+    <ot-page-header [crumbs]="[{ label: t('tickets.title'), link: '/tickets' }]">
+      <div class="ot-title">
+        <h1 data-testid="ticket-heading">{{ k.reference }} · {{ k.title }}</h1>
+        <ot-help-link chapter="tickets" anchor="detail" />
+      </div>
+      <ot-status
+        [value]="k.status"
+        [hint]="t('tickets.statusHints.' + k.status)"
+        data-testid="ticket-status"
+      >
+        {{ t('tickets.statuses.' + k.status) }}
+      </ot-status>
+      <span [class]="'priority priority-' + k.priority" data-testid="ticket-priority-label">
+        <mat-icon inline>{{ priorityIcon(k.priority) }}</mat-icon>
+        {{ t('tickets.priorities.' + k.priority) }}
+      </span>
+      @if (k.source === 'PORTAL') {
+        <span class="source" data-testid="ticket-source-portal">
+          <mat-icon inline>mobile</mat-icon>
+          {{ t('tickets.fromPortal') }}
+        </span>
+      }
+      <ng-container ngProjectAs="[pageHeaderActions]">
+        @if (canEdit()) {
+          @if (k.nextStatuses.length) {
+            <button
+              matButton="filled"
+              type="button"
+              data-testid="ticket-status-menu"
+              [matMenuTriggerFor]="statusMenu"
+            >
+              <mat-icon>swap_horiz</mat-icon>
+              {{ t('tickets.changeStatus') }}
+            </button>
+            <mat-menu #statusMenu="matMenu">
+              @for (s of k.nextStatuses; track s) {
+                <button
+                  mat-menu-item
+                  type="button"
+                  [attr.data-testid]="'ticket-status-' + s"
+                  (click)="changeStatus(k, s)"
+                >
+                  {{ t('tickets.statusActions.' + statusAction(k, s)) }}
+                </button>
+              }
+            </mat-menu>
+          }
+          @if (k.status !== 'DONE' && k.status !== 'CANCELLED') {
+            <button matButton type="button" data-testid="ticket-order" (click)="order(k)">
+              <mat-icon>engineering</mat-icon>
+              {{ t('tickets.order.action') }}
+            </button>
+            <button matButton type="button" data-testid="ticket-edit" (click)="edit(k)">
+              <mat-icon>edit</mat-icon>
+              {{ t('common.edit') }}
+            </button>
+            <!-- Requirement 192: at most three actions; letter and appointments in "More". -->
+            <button
+              matIconButton
+              type="button"
+              data-testid="page-more"
+              [matMenuTriggerFor]="more"
+              [attr.aria-label]="t('common.more')"
+              [matTooltip]="t('common.more')"
+            >
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #more="matMenu">
+              @if (k.vendorContactId) {
+                <button
+                  mat-menu-item
+                  type="button"
+                  data-testid="ticket-order-letter"
+                  (click)="orderLetter(k)"
+                >
+                  <mat-icon>mail</mat-icon>
+                  {{ t('tickets.order.letter') }}
+                </button>
+              }
+              <!-- Requirement 177: an appointment with the contractor or slots for the tenant. -->
+              <button
+                mat-menu-item
+                type="button"
+                data-testid="ticket-appointment"
+                (click)="planAppointment(k)"
+              >
+                <mat-icon>event</mat-icon>
+                {{ t('appointments.plan') }}
+              </button>
+              <button
+                mat-menu-item
+                type="button"
+                data-testid="ticket-offer"
+                (click)="offerSlots(k)"
+              >
+                <mat-icon>event_available</mat-icon>
+                {{ t('appointments.offer') }}
+              </button>
+            </mat-menu>
+          }
+        }
+      </ng-container>
+      <ot-change-info pageHeaderInfo table="ticket" [recordId]="k.id" />
+    </ot-page-header>
+
+    <section class="card">
+      <!-- Requirement 192: the data of the ticket in a card like on the other detail pages. -->
+      <mat-card appearance="outlined" class="facts-card">
+        <mat-card-content>
+          <dl class="facts" data-testid="ticket-facts">
+            <dt>{{ t('tickets.fields.property') }}</dt>
+            <dd>
+              <a [routerLink]="['/properties', k.propertyId]">{{ k.propertyName }}</a>
+              @if (ticketPlace(k); as place) {
+                · {{ place }}
+              }
+            </dd>
+            <dt>{{ t('tickets.fields.reportedAt') }}</dt>
+            <dd>
+              {{ formatDate(k.reportedAt, lang) }}
+              @if (k.reportedByName) {
+                · {{ k.reportedByName }}
+              }
+            </dd>
+            <dt>{{ t('tickets.fields.assignee') }}</dt>
+            <dd data-testid="ticket-assignee-name">
+              @if (k.assigneeId) {
+                <span class="person">
+                  <ot-avatar [userId]="k.assigneeId" [name]="k.assigneeName" [size]="24" />
+                  {{ k.assigneeName }}
+                </span>
+              } @else {
+                {{ t('tasks.unassigned') }}
+              }
+            </dd>
+            <dt>{{ t('tickets.fields.vendor') }}</dt>
+            <dd data-testid="ticket-vendor-name">
+              @if (k.vendorContactId) {
+                <a [routerLink]="['/contacts', k.vendorContactId]">{{ k.vendorName }}</a>
+              } @else {
+                –
+              }
+              @if (k.orderedAt) {
+                <span class="hint">
+                  · {{ t('tickets.orderedAt', { date: formatInstant(k.orderedAt, lang) }) }}
+                </span>
+              }
+            </dd>
+            @if ((k.costLimit ?? null) !== null || k.vendorContactId) {
+              <dt>{{ t('tickets.fields.costLimit') }}</dt>
+              <dd data-testid="ticket-cost-limit">
+                {{ (k.costLimit ?? null) !== null ? formatMoney(k.costLimit, lang) : '–' }}
+              </dd>
+            }
+            @if (k.doneAt) {
+              <dt>{{ t('tickets.fields.doneAt') }}</dt>
+              <dd>{{ formatInstant(k.doneAt, lang) }}</dd>
+            }
+            @if (k.description) {
+              <dt>{{ t('tickets.fields.description') }}</dt>
+              <dd class="description">{{ k.description }}</dd>
+            }
+          </dl>
+        </mat-card-content>
+      </mat-card>
+    </section>
+
+    <!-- Requirement 184: the contractor link of the order. -->
+    @if (k.orderedAt) {
+      <ot-contractor-order-section [ticket]="k" [canEdit]="canEdit()" (changed)="refresh()" />
+    }
+
+    <section class="card" data-testid="ticket-history">
+      <h2>{{ t('tickets.history') }}</h2>
+      @if (canEdit()) {
+        <div class="comment">
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>{{ t('tickets.comment') }}</mat-label>
+            <!-- Requirement 134: one line that grows with the text. -->
+            <textarea
+              matInput
+              cdkTextareaAutosize
+              cdkAutosizeMinRows="1"
+              cdkAutosizeMaxRows="8"
+              [formControl]="comment"
+              data-testid="ticket-comment"
+            ></textarea>
+          </mat-form-field>
+          @if (k.reportedByContactId) {
+            <mat-checkbox [formControl]="visibleToReporter" data-testid="ticket-comment-visible">
+              {{ t('tickets.visibleToReporter') }}
+            </mat-checkbox>
+          }
+          <button
+            matButton="tonal"
+            type="button"
+            data-testid="ticket-comment-save"
+            [disabled]="busy() || comment.invalid"
+            (click)="addComment(k)"
+          >
+            {{ t('tickets.addComment') }}
+          </button>
+        </div>
+      }
+      <ul class="events" data-testid="ticket-events">
+        @if (events.hasValue()) {
+          <!-- Requirement 134: the course newest first. -->
+          @for (e of newestFirst(); track e.id) {
+            @let text = eventText(e, lang);
+            <li [attr.data-testid]="'ticket-event-' + e.type">
+              <div>{{ t(text.key, text.params) }}</div>
+              @if (e.text) {
+                <div class="text">{{ e.text }}</div>
+              }
+              <div class="meta">
+                {{ formatInstant(e.createdAt, lang) }}
+                @if (e.fromPortal) {
+                  · {{ t('tickets.reporterInPortal') }}
+                } @else if (e.authorName) {
+                  · {{ e.authorName }}
+                }
+                @if (e.visibleToReporter && !e.fromPortal && e.type === 'COMMENT') {
+                  ·
+                  <span class="visible" data-testid="ticket-event-visible">{{
+                    t('tickets.visibleToReporterShort')
+                  }}</span>
+                }
+              </div>
+            </li>
+          }
+        }
+      </ul>
+    </section>
+
+    <section class="card" data-testid="ticket-bills">
+      <ot-section-header>
+        <h2>{{ t('tickets.bills') }}</h2>
+        @if (canRecordBill()) {
+          <button matButton type="button" data-testid="ticket-bill-add" (click)="recordBill(k)">
+            <mat-icon>receipt_long</mat-icon>
+            {{ t('tickets.recordBill') }}
+          </button>
+        }
+      </ot-section-header>
+      <table mat-table class="table" [dataSource]="bills.hasValue() ? bills.value() : []">
+        <ng-container matColumnDef="invoiceDate">
+          <th mat-header-cell *matHeaderCellDef>{{ t('bills.fields.invoiceDate') }}</th>
+          <td mat-cell *matCellDef="let b">{{ formatDate(b.invoiceDate, lang) }}</td>
+          <td mat-footer-cell *matFooterCellDef class="total">{{ t('tickets.billTotal') }}</td>
+        </ng-container>
+        <ng-container matColumnDef="invoiceNumber">
+          <th mat-header-cell *matHeaderCellDef>{{ t('bills.fields.invoiceNumber') }}</th>
+          <td mat-cell *matCellDef="let b">
+            {{ b.invoiceNumber ?? '–' }}
+            @if (b.status === 'VOID') {
+              <span class="hint">({{ t('bills.statuses.VOID') }})</span>
+            }
+          </td>
+          <td mat-footer-cell *matFooterCellDef></td>
+        </ng-container>
+        <ng-container matColumnDef="vendor">
+          <th mat-header-cell *matHeaderCellDef>{{ t('bills.fields.vendor') }}</th>
+          <td mat-cell *matCellDef="let b">{{ b.vendorName ?? '–' }}</td>
+          <td mat-footer-cell *matFooterCellDef></td>
+        </ng-container>
+        <ng-container matColumnDef="grossAmount">
+          <th mat-header-cell *matHeaderCellDef class="number">
+            {{ t('bills.fields.grossAmount') }}
+          </th>
+          <td mat-cell *matCellDef="let b" class="number">
+            {{ formatMoney(b.grossAmount, lang) }}
+          </td>
+          <td
+            mat-footer-cell
+            *matFooterCellDef
+            class="number total"
+            data-testid="ticket-bill-total"
+          >
+            {{ formatMoney(k.billTotal, lang) }}
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="billColumns"></tr>
+        <tr mat-row *matRowDef="let b; columns: billColumns"></tr>
+        <tr mat-footer-row *matFooterRowDef="billColumns"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="billColumns.length">
+            {{ t('tickets.noBills') }}
+          </td>
+        </tr>
+      </table>
+    </section>
+
+    <ot-process-section
+      [object]="{ type: 'TICKET', id: k.id }"
+      [archived]="k.propertyArchived"
+      [suggestion]="k.priority === 'HIGH' ? 'REPAIR' : null"
+    />
+
+    <ot-task-section [context]="taskContext()" />
+
+    <ot-linked-picture-groups [ticketId]="k.id" />
+    <ot-document-section [owner]="documentOwner()" [canEdit]="canEdit()" />
+  }
+</ng-container>

@@ -1,0 +1,73 @@
+.back {
+  margin-bottom: var(--ot-space-2);
+}
+
+.cover {
+  width: 4.5rem;
+  height: 3.375rem;
+}
+
+.unit-cover {
+  width: 2.5rem;
+  height: 1.875rem;
+  vertical-align: middle;
+  margin-inline-end: var(--ot-space-2);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.actions {
+  display: flex;
+  gap: var(--ot-space-2);
+  flex-wrap: wrap;
+}
+
+.card {
+  margin-top: var(--ot-space-4);
+}
+
+// Requirement 133: cards in the tile grid get their spacing from the grid.
+.tiles > * {
+  margin-top: 0;
+}
+
+.description {
+  white-space: pre-line;
+}
+
+.table {
+  width: 100%;
+}
+
+.number {
+  text-align: end;
+}
+
+.row-actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+.chip {
+  margin-inline-start: var(--ot-space-2);
+}
+
+.subsidy-ended {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.empty {
+  padding: var(--ot-space-4);
+  color: var(--mat-sys-on-surface-variant);
+}

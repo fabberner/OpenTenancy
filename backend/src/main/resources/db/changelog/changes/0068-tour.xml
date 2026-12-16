@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0068-tour" author="opentenancy">
+        <comment>
+            Interactive tour (requirement 052, decision 149): whether a staff user or a portal account has seen the
+            tour (finished, skipped or "don't show again") or postponed it ("not now"), remembered on the server so
+            it does not reappear on another device.
+        </comment>
+        <addColumn tableName="app_user">
+            <column name="tour_seen_at" type="timestamptz"/>
+            <column name="tour_postponed" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="portal_account">
+            <column name="tour_seen_at" type="timestamptz"/>
+            <column name="tour_postponed" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

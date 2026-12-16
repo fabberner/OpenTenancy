@@ -1,0 +1,46 @@
+{{- /* Requirement 119: an iOS/iPadOS configuration profile with only the root certificate of Caddy's own authority
+   (TLS mode lan). PayloadContent is the DER certificate: the base64 body of the PEM file. Unsigned (decision 349). */ -}}
+{{- $pem := include "/data/caddy/pki/authorities/local/root.crt" -}}
+{{- $body := $pem | replace "-----BEGIN CERTIFICATE-----" "" | replace "-----END CERTIFICATE-----" "" | replace "\r" "" | replace "\n" "" | trim -}}
+{{- $id := $body | b64dec | sha256sum | upper -}}
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadCertificateFileName</key>
+			<string>opentenancy-root.crt</string>
+			<key>PayloadContent</key>
+			<data>{{ $body }}</data>
+			<key>PayloadDescription</key>
+			<string>Root certificate of your OpenTenancy installation</string>
+			<key>PayloadDisplayName</key>
+			<string>OpenTenancy root certificate</string>
+			<key>PayloadIdentifier</key>
+			<string>org.opentenancy.device-setup.root.{{ substr 0 16 $id }}</string>
+			<key>PayloadType</key>
+			<string>com.apple.security.root</string>
+			<key>PayloadUUID</key>
+			<string>{{ substr 0 8 $id }}-{{ substr 8 12 $id }}-{{ substr 12 16 $id }}-{{ substr 16 20 $id }}-{{ substr 20 32 $id }}</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Lets this device trust your OpenTenancy installation in the local network.</string>
+	<key>PayloadDisplayName</key>
+	<string>OpenTenancy ({{ .Req.Host }})</string>
+	<key>PayloadIdentifier</key>
+	<string>org.opentenancy.device-setup.{{ substr 0 16 $id }}</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>{{ substr 32 40 $id }}-{{ substr 40 44 $id }}-{{ substr 44 48 $id }}-{{ substr 48 52 $id }}-{{ substr 52 64 $id }}</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

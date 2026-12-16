@@ -1,0 +1,11 @@
+// The bar with bulk actions above a list with selection (requirement 026).
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ot-space-2);
+  margin: var(--ot-space-2) 0;
+  padding: var(--ot-space-1) var(--ot-space-3);
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container);
+}

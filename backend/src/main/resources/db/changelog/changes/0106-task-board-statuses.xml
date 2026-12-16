@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0106-task-board-statuses" author="opentenancy">
+        <comment>
+            Kanban board (requirement 094, decision 269): tasks can be in progress or waiting; both count as not done.
+            The done column shows the tasks and tickets done in the last 30 days.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE task DROP CONSTRAINT task_status_check;
+ALTER TABLE task ALTER COLUMN status TYPE varchar(20);
+ALTER TABLE task ADD CONSTRAINT task_status_check
+    CHECK (status IN ('OPEN', 'IN_PROGRESS', 'WAITING', 'DONE', 'CANCELLED'));
+CREATE INDEX task_done_at_idx ON task (tenant_id, status, done_at);
+CREATE INDEX ticket_done_at_idx ON ticket (tenant_id, status, done_at);
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP INDEX ticket_done_at_idx;
+DROP INDEX task_done_at_idx;
+UPDATE task SET status = 'OPEN' WHERE status IN ('IN_PROGRESS', 'WAITING');
+ALTER TABLE task DROP CONSTRAINT task_status_check;
+ALTER TABLE task ADD CONSTRAINT task_status_check CHECK (status IN ('OPEN', 'DONE', 'CANCELLED'));
+ALTER TABLE task ALTER COLUMN status TYPE varchar(10);
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

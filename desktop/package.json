@@ -1,0 +1,141 @@
+{
+  "name": "opentenancy-desktop",
+  "productName": "OpenTenancy",
+  "version": "0.0.0-dev",
+  "description": "Desktop app of OpenTenancy: a window for an installation or the whole application on this computer (requirements 099, 100).",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "author": "Fabian Berner",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && electron .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage --coverage.reporter=lcovonly --coverage.reporter=text-summary",
+    "lint": "eslint src test e2e help-screenshots",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
+    "e2e": "npm run build && playwright test",
+    "dist": "npm run build && electron-builder --publish never",
+    "licenses:check": "license-checker-rseidelsohn --production --excludePrivatePackages --summary --onlyAllow \"MIT;MIT-0;ISC;0BSD;BSD-2-Clause;BSD-3-Clause;Apache-2.0;OFL-1.1;Python-2.0;BlueOak-1.0.0;CC0-1.0;Unlicense\"",
+    "help:screenshots": "npm run build && playwright test --config playwright-help.config.ts",
+    "prepare:local": "node scripts/prepare-local.mjs"
+  },
+  "build": {
+    "appId": "org.opentenancy.desktop",
+    "productName": "OpenTenancy",
+    "artifactName": "opentenancy-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "dist/**",
+      "static/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "mac": {
+      "category": "public.app-category.business",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false
+    },
+    "linux": {
+      "category": "Office",
+      "executableName": "opentenancy",
+      "maintainer": "opentenancy@outlook.de",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ]
+    },
+    "extraResources": [
+      {
+        "from": "build/local",
+        "to": "local",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "opentenancy",
+        "repo": "opentenancy"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.16.0",
+    "license-checker-rseidelsohn": "5.0.1",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "electron-winstaller": false
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "otUpdates": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fabberner/OpenTenancy.git"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "tar": "^8.1.5",
+    "@electron/asar": "^4.3.4",
+    "@electron/universal": "^3.0.6",
+    "glob": "^14.0.6",
+    "minimatch@>=9 <11.0.10": "^11.0.10"
+  }
+}

@@ -1,0 +1,53 @@
+// Preview of a letter: a sheet with address block, subject and paragraphs (like letter.html).
+.letter-preview {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-small);
+  padding: var(--ot-space-4) 1.25rem;
+  background: var(--mat-sys-surface-container-lowest);
+  max-height: 24rem;
+  overflow: auto;
+}
+
+.letter-preview .recipient {
+  margin-bottom: var(--ot-space-4);
+}
+
+.letter-preview h3 {
+  font: var(--mat-sys-title-small);
+  margin: 0 0 var(--ot-space-3);
+}
+
+.letter-preview p {
+  white-space: pre-line;
+  margin: 0 0 var(--ot-space-2);
+}
+
+.preview-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.warning {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-1);
+  color: var(--mat-sys-error);
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+// Letter language (requirement 057): toggle above the template.
+.language {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-3);
+  margin-bottom: var(--ot-space-2);
+}
+
+.language-label {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}

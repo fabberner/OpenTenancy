@@ -1,0 +1,130 @@
+<section class="card" data-testid="ownership-section" *transloco="let t; currentLang as lang">
+  <ot-section-header>
+    <div class="ot-title">
+      <h2>{{ t('ownerships.title') }}</h2>
+      <ot-help-link chapter="ownership" anchor="create" />
+    </div>
+    @if (canEdit()) {
+      <button matButton type="button" data-testid="ownership-add" (click)="edit()">
+        <mat-icon>add</mat-icon>
+        {{ t('ownerships.add') }}
+      </button>
+    }
+  </ot-section-header>
+  @for (total of incompleteTotals(); track total.unitId ?? 0) {
+    <ot-notice
+      tone="warning"
+      role="status"
+      [attr.data-testid]="'share-warning-' + (total.unitId ?? 'property')"
+    >
+      @if (total.unitId) {
+        {{
+          t('ownerships.warning.unit', {
+            unit: unitLabel(total.unitId, total.unitName),
+            total: total.total,
+          })
+        }}
+      } @else {
+        {{ t('ownerships.warning.property', { total: total.total }) }}
+      }
+    </ot-notice>
+  }
+  @if (ownerships.error()) {
+    <ot-notice tone="error" role="alert">{{ t('common.errors.loadFailed') }}</ot-notice>
+  } @else {
+    <table
+      mat-table
+      class="table"
+      [dataSource]="ownerships.hasValue() ? ownerships.value().ownerships : []"
+      data-testid="ownership-table"
+    >
+      <ng-container matColumnDef="owner">
+        <th mat-header-cell *matHeaderCellDef>{{ t('ownerships.fields.owner') }}</th>
+        <td mat-cell *matCellDef="let o">
+          <a [routerLink]="['/contacts', o.ownerContactId]">{{ o.ownerName }}</a>
+          @if (o.status !== 'CURRENT') {
+            <ot-status
+              class="chip"
+              [value]="o.status"
+              [hint]="t('ownerships.statusHints.' + o.status)"
+              >{{ t('ownerships.status.' + o.status) }}</ot-status
+            >
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="scope">
+        <th mat-header-cell *matHeaderCellDef>{{ t('ownerships.fields.scope') }}</th>
+        <td mat-cell *matCellDef="let o">
+          {{ o.unitId ? unitLabel(o.unitId, o.unitName) : t('ownerships.wholeProperty') }}
+          @if (o.letterRecipient) {
+            <ot-status
+              class="chip"
+              tone="info"
+              icon="mail"
+              [attr.data-testid]="'ownership-recipient-' + o.id"
+              >{{ t('ownerships.letterRecipient') }}</ot-status
+            >
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="share">
+        <th mat-header-cell *matHeaderCellDef class="number">{{ t('ownerships.fields.share') }}</th>
+        <td mat-cell *matCellDef="let o" class="number share">
+          {{ o.shareNumerator }}/{{ o.shareDenominator }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="period">
+        <th mat-header-cell *matHeaderCellDef>{{ t('ownerships.fields.period') }}</th>
+        <td mat-cell *matCellDef="let o">{{ formatPeriod(o.validFrom, o.validTo, lang) }}</td>
+      </ng-container>
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let o" class="row-actions">
+          @if (canEdit()) {
+            <button
+              matIconButton
+              type="button"
+              [attr.data-testid]="'ownership-edit-' + o.id"
+              [attr.aria-label]="t('common.edit')"
+              [matTooltip]="t('common.edit')"
+              (click)="edit(o)"
+            >
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button
+              matIconButton
+              type="button"
+              [matMenuTriggerFor]="rowMenu0"
+              [attr.aria-label]="t('common.more')"
+              [matTooltip]="t('common.more')"
+            >
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #rowMenu0="matMenu">
+              <button
+                mat-menu-item
+                type="button"
+                [attr.data-testid]="'ownership-delete-' + o.id"
+                [disabled]="busy()"
+                (click)="delete(o)"
+              >
+                <mat-icon>delete</mat-icon>{{ t('common.delete') }}
+              </button>
+            </mat-menu>
+          }
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr
+        mat-row
+        otRowLink
+        *matRowDef="let o; columns: columns"
+        [class.former]="o.status === 'FORMER'"
+        [attr.data-testid]="'ownership-row-' + o.id"
+      ></tr>
+      <tr class="mat-row" *matNoDataRow>
+        <td class="mat-cell empty" [attr.colspan]="columns.length">{{ t('ownerships.empty') }}</td>
+      </tr>
+    </table>
+  }
+</section>

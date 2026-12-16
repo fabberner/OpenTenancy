@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Einzelabrechnung</title>
+  <style>
+    @page { size: A4; margin: 20mm 18mm 20mm 22mm; }
+    body { font-family: 'Liberation Sans'; font-size: 9.5pt; color: #000; line-height: 1.35; }
+    h1 { font-size: 13pt; font-weight: bold; margin: 0 0 2mm; }
+    h2 { font-size: 11pt; font-weight: bold; margin: 6mm 0 2mm; }
+    table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9pt; }
+    th, td { padding: 1.1mm 1.4mm; text-align: left; border-bottom: 0.5pt solid #999; vertical-align: top; }
+    th { font-weight: bold; }
+    .amount { text-align: right; white-space: nowrap; }
+    .summary td { border-bottom: none; }
+    .total td { font-weight: bold; border-top: 1pt solid #000; }
+    .result { font-size: 11pt; font-weight: bold; }
+    .muted { color: #555; }
+    .draft { color: #b00; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${title}">Einzelabrechnung 2027</h1>
+  <p><strong th:text="${community}">WEG</strong>, <span th:text="${propertyAddress}">Adresse</span><br />
+    <span th:text="${text.unitLabel}">Einheit</span>: <span th:text="${unit}">W1</span>
+    (<span th:text="${reference}">W-000001</span>) · <span th:text="${text.owners}">Eigentümer</span>:
+    <span th:text="${owners}">Name</span><br />
+    <span th:text="${text.period}">Abrechnungszeitraum</span>: <span th:text="${period}">01.01.–31.12.</span>
+    · <span th:text="${date}">01.03.2028</span></p>
+  <p th:if="${draft}" class="draft" th:text="${text.draft}">Entwurf</p>
+  <p th:if="${resolution}" th:text="${resolution}">Beschluss</p>
+
+  <table>
+    <thead><tr><th th:text="${text.line}">Position</th><th th:text="${text.keyLabel}">Schlüssel</th>
+      <th class="amount" th:text="${text.total}">Gesamt</th><th class="amount" th:text="${text.basis}">Anteil</th>
+      <th class="amount" th:text="${text.yourShare}">Ihr Anteil</th></tr></thead>
+    <tbody>
+      <tr th:each="row : ${lines}"><td th:text="${row.label}">Versicherung</td><td th:text="${row.key}">MEA</td>
+        <td class="amount" th:text="${row.total}">0,00 €</td><td class="amount" th:text="${row.basis}">300 / 1.000</td>
+        <td class="amount" th:text="${row.amount}">0,00 €</td></tr>
+    </tbody>
+  </table>
+
+  <table class="summary">
+    <tr><td th:text="${text.allocated}">Ihre Kosten</td><td class="amount" th:text="${allocated}">0,00 €</td></tr>
+    <tr><td th:text="${text.due}">Hausgeld-Soll</td><td class="amount" th:text="${due}">0,00 €</td></tr>
+    <tr class="total"><td th:text="${settlementText}">Nachzahlung</td><td class="amount result" th:text="${settlement}">0,00 €</td></tr>
+  </table>
+  <p th:if="${dueDate}" th:text="${dueDate}">Fällig am</p>
+  <p class="muted"><span th:text="${text.paid}">Gezahlt</span>: <span th:text="${paid}">0,00 €</span>.
+    <span th:text="${text.paidHint}">Rückstände bleiben offen.</span></p>
+
+  <div th:if="${formerOwners}">
+    <h2 th:text="${text.formerOwners}">Voreigentümer</h2>
+    <p class="muted" th:text="${text.formerHint}">Nur zur Information.</p>
+    <table>
+      <tbody>
+        <tr th:each="row : ${formerOwners}"><td th:text="${row.reference}">W-000001</td><td th:text="${row.owners}">Name</td>
+          <td class="amount" th:text="${row.due}">0,00 €</td><td class="amount" th:text="${row.paid}">0,00 €</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 th:text="${text.taxTitle}">Für Vermietung und Steuer</h2>
+  <table class="summary">
+    <tr><td th:text="${text.apportionableHint}">Davon umlagefähig</td><td class="amount" th:text="${apportionable}">0,00 €</td></tr>
+    <tr><td th:text="${text.laborHint}">Lohnkosten § 35a</td><td class="amount" th:text="${laborCost}">0,00 €</td></tr>
+  </table>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+</body>
+</html>

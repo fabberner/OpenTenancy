@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0150-dev-seed-consumption" author="opentenancy" context="dev">
+        <comment>
+            Consumption demo data of organization A (requirement 183, local development only): a metering company
+            delivering files, its billing unit for Wohnanlage Lindenhof and residential units for WE 01 to WE 03 with
+            14 months of heating, hot water and cold water up to the previous month; WE 11 has no radio equipment.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO metering_service (tenant_id, name, auth_type, file_profile)
+SELECT o.id, 'Muster-Messdienst', 'FILE',
+       '{"billingUnit": "Liegenschaft", "residentialUnit": "Nutzeinheit", "month": "Monat", "service": "Dienst",
+         "amount": "Verbrauch", "unit": "Einheit", "benchmark": "Durchschnitt"}'::jsonb
+FROM organization o WHERE o.name = 'Demo Property Management A';
+
+INSERT INTO metering_billing_unit (tenant_id, metering_service_id, msc_number, pm_number, property_id)
+SELECT s.tenant_id, s.id, '4711', 'Wohnanlage Lindenhof', p.id
+FROM metering_service s JOIN property p ON p.tenant_id = s.tenant_id AND p.name = 'Wohnanlage Lindenhof'
+WHERE s.name = 'Muster-Messdienst';
+
+INSERT INTO metering_residential_unit (tenant_id, billing_unit_id, msc_number, pm_number, unit_id, remark_codes)
+SELECT b.tenant_id, b.id, r.msc, r.unit_name, u.id, r.codes
+FROM (VALUES ('0001', 'WE 01', '{}'::varchar[]), ('0002', 'WE 02', '{}'::varchar[]),
+             ('0003', 'WE 03', '{}'::varchar[]), ('0011', 'WE 11', '{NO_RADIO_EQUIPMENT}'::varchar[]))
+     AS r (msc, unit_name, codes)
+JOIN metering_billing_unit b ON b.msc_number = '4711'
+JOIN building g ON g.property_id = b.property_id
+JOIN unit u ON u.building_id = g.id AND u.name = r.unit_name;
+
+-- Heating follows the season (most in January), hot water and cold water the area; this year 7 % less heating.
+INSERT INTO monthly_consumption (tenant_id, residential_unit_id, period, service, amount, unit_of_measure, converted,
+                                 estimated, benchmark, source)
+SELECT r.tenant_id, r.id, m.period, s.service,
+       CASE s.service
+           WHEN 'HEATING' THEN round((u.area_sqm * (1.6 + 1.4 * cos(2 * pi() * (extract(month FROM m.period) - 1) / 12))
+                * CASE WHEN m.period >= date_trunc('month', CURRENT_DATE) - interval '12 months' THEN 0.93 ELSE 1 END
+                * CASE r.msc_number WHEN '0002' THEN 1.15 ELSE 1 END)::numeric, 1)
+           WHEN 'HOT_WATER' THEN round(u.area_sqm * 0.45, 1)
+           ELSE round(u.area_sqm * 0.04, 2)
+       END,
+       CASE s.service WHEN 'COLD_WATER' THEN 'M3' ELSE 'KWH' END,
+       s.service = 'HOT_WATER',
+       s.service = 'HEATING' AND r.msc_number = '0001'
+           AND m.period = date_trunc('month', CURRENT_DATE) - interval '1 month',
+       CASE s.service
+           WHEN 'HEATING' THEN round((u.area_sqm * 1.1
+                * (1.6 + 1.4 * cos(2 * pi() * (extract(month FROM m.period) - 1) / 12)))::numeric, 1)
+           WHEN 'HOT_WATER' THEN round(u.area_sqm * 0.5, 1)
+           ELSE round(u.area_sqm * 0.045, 2)
+       END,
+       'FILE'
+FROM metering_residential_unit r
+JOIN unit u ON u.id = r.unit_id
+CROSS JOIN generate_series(date_trunc('month', CURRENT_DATE) - interval '14 months',
+                           date_trunc('month', CURRENT_DATE) - interval '1 month', interval '1 month') AS m (period)
+CROSS JOIN (VALUES ('HEATING'), ('HOT_WATER'), ('COLD_WATER')) AS s (service)
+WHERE r.msc_number <> '0011';
+UPDATE monthly_consumption SET remark_codes = '{PARTLY_ESTIMATED}' WHERE estimated;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM metering_service WHERE name = 'Muster-Messdienst';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

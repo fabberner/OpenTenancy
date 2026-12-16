@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0009-unit" author="opentenancy">
+        <comment>
+            Units (Mietobjekte) of a building (requirement 002), with RLS (ADR-002) and audit fields (ADR-013).
+        </comment>
+        <createTable tableName="unit">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="unit_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="building_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Free text, e.g. "EG", "1. OG", "DG", "Hochparterre". -->
+            <column name="floor" type="varchar(50)"/>
+            <column name="area_sqm" type="numeric(10, 2)"/>
+            <column name="number_of_rooms" type="numeric(3, 1)"/>
+            <column name="number_of_bathrooms" type="smallint"/>
+            <column name="number_of_balconies" type="smallint"/>
+            <column name="number_of_floors" type="smallint"/>
+            <column name="has_garden" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="has_kitchen_room" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="has_built_in_kitchen" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="year_of_last_renovation" type="smallint"/>
+            <column name="subsidized_housing" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subsidy_binding_until" type="date"/>
+            <column name="description" type="varchar(2000)"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE unit ADD CONSTRAINT unit_type_check
+    CHECK (type IN ('APARTMENT', 'COMMERCIAL', 'PARKING_SPACE',
+                                                                   'GARAGE', 'CELLAR', 'OTHER'));
+ALTER TABLE unit ADD CONSTRAINT unit_area_sqm_check CHECK (area_sqm > 0);
+ALTER TABLE unit ADD CONSTRAINT unit_number_of_rooms_check
+    CHECK (number_of_rooms BETWEEN 0.5 AND 99.5
+                                                 AND number_of_rooms * 2 = trunc(number_of_rooms * 2));
+ALTER TABLE unit ADD CONSTRAINT unit_number_of_bathrooms_check CHECK (number_of_bathrooms BETWEEN 0 AND 20);
+ALTER TABLE unit ADD CONSTRAINT unit_number_of_balconies_check CHECK (number_of_balconies BETWEEN 0 AND 20);
+ALTER TABLE unit ADD CONSTRAINT unit_number_of_floors_check CHECK (number_of_floors BETWEEN 1 AND 10);
+ALTER TABLE unit ADD CONSTRAINT unit_year_of_last_renovation_check CHECK (year_of_last_renovation BETWEEN 1800 AND 2200);
+-- Area is needed for apartments and commercial units (e.g. allocation by area).
+ALTER TABLE unit ADD CONSTRAINT unit_area_required
+    CHECK (type NOT IN ('APARTMENT', 'COMMERCIAL') OR area_sqm IS NOT NULL);
+-- Subsidized housing has an end date of the binding, other units have none.
+ALTER TABLE unit ADD CONSTRAINT unit_subsidy_binding CHECK (subsidized_housing = (subsidy_binding_until IS NOT NULL));
+        ]]></sql>
+        <addUniqueConstraint tableName="unit" columnNames="id, tenant_id" constraintName="unit_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="unit" columnNames="building_id, name" constraintName="unit_name_unique"/>
+        <addForeignKeyConstraint baseTableName="unit"
+                                 baseColumnNames="created_by"
+                                 constraintName="unit_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="unit"
+                                 baseColumnNames="updated_by"
+                                 constraintName="unit_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <!-- Same organization as the building. RESTRICT: buildings and properties with units cannot be deleted. -->
+        <addForeignKeyConstraint baseTableName="unit"
+                                 baseColumnNames="building_id, tenant_id"
+                                 constraintName="unit_building_id_tenant_id_fkey"
+                                 referencedTableName="building"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="unit_tenant_idx" tableName="unit">
+            <column name="tenant_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON unit
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE unit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE unit FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON unit
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE unit;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

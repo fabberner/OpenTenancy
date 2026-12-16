@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0136-inspection-plan" author="opentenancy">
+        <comment>
+            Inspection and maintenance plan (requirement 175, decisions 467–472): recurring inspections of a component,
+            building, unit or property with interval, lead time, legal basis and a responsible user, service provider
+            or service contract; their completions and orders as events. The single maintenance interval of the
+            components (requirement 017) becomes an inspection "Wartung", open maintenance tasks move to the new kind
+            INSPECTION, and the interval columns of the components are dropped.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE inspection (
+    id                      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id               bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    property_id             bigint        NOT NULL,
+    building_id             bigint,
+    unit_id                 bigint,
+    component_id            bigint,
+    kind                    varchar(40),
+    name                    varchar(200)  NOT NULL,
+    interval_months         integer       NOT NULL CHECK (interval_months BETWEEN 1 AND 240),
+    lead_days               integer       NOT NULL DEFAULT 30 CHECK (lead_days BETWEEN 0 AND 365),
+    legal_basis             varchar(200),
+    last_date               date,
+    responsible_user_id     bigint        REFERENCES app_user (id) ON DELETE SET NULL,
+    responsible_contact_id  bigint,
+    service_contract_id     bigint,
+    notes                   varchar(2000),
+    created_at              timestamptz   NOT NULL,
+    created_by              bigint        REFERENCES app_user (id),
+    updated_at              timestamptz   NOT NULL,
+    updated_by              bigint        REFERENCES app_user (id),
+    version                 integer       NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (building_id, tenant_id) REFERENCES building (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (component_id, tenant_id) REFERENCES component (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (responsible_contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (service_contract_id, tenant_id) REFERENCES service_contract (id, tenant_id)
+        ON DELETE SET NULL (service_contract_id),
+    CONSTRAINT inspection_one_responsible
+        CHECK (num_nonnulls(responsible_user_id, responsible_contact_id, service_contract_id) <= 1)
+);
+CREATE INDEX inspection_tenant_id_idx ON inspection (tenant_id);
+CREATE INDEX inspection_property_id_idx ON inspection (property_id);
+CREATE INDEX inspection_component_id_idx ON inspection (component_id);
+
+CREATE TABLE inspection_event (
+    id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id      bigint        NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    inspection_id  bigint        NOT NULL,
+    kind           varchar(10)   NOT NULL CHECK (kind IN ('DONE', 'ORDERED')),
+    event_date     date          NOT NULL,
+    result         varchar(10)   CHECK (result IN ('OK', 'DEFECTS')),
+    note           varchar(2000),
+    document_id    bigint,
+    ticket_id      bigint,
+    created_at     timestamptz   NOT NULL,
+    created_by     bigint        REFERENCES app_user (id),
+    updated_at     timestamptz   NOT NULL,
+    updated_by     bigint        REFERENCES app_user (id),
+    version        integer       NOT NULL DEFAULT 0,
+    FOREIGN KEY (inspection_id, tenant_id) REFERENCES inspection (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id),
+    FOREIGN KEY (ticket_id, tenant_id) REFERENCES ticket (id, tenant_id) ON DELETE SET NULL (ticket_id),
+    CONSTRAINT inspection_event_done_result CHECK ((kind = 'DONE') = (result IS NOT NULL))
+);
+CREATE INDEX inspection_event_tenant_id_idx ON inspection_event (tenant_id);
+CREATE INDEX inspection_event_inspection_id_idx ON inspection_event (inspection_id);
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['inspection', 'inspection_event'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I
+            FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id())
+            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+
+-- Tasks of inspections.
+ALTER TABLE task ADD COLUMN inspection_id bigint;
+ALTER TABLE task ADD CONSTRAINT task_inspection_id_fkey FOREIGN KEY (inspection_id, tenant_id)
+    REFERENCES inspection (id, tenant_id) ON DELETE CASCADE;
+CREATE INDEX task_inspection_id_idx ON task (inspection_id);
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END', 'PROCESS_STEP',
+    'LOAN_FIXED_INTEREST_END', 'BACKUP', 'CONTRACT_NOTICE', 'INSPECTION'));
+
+-- The maintenance interval of a component becomes its inspection "Wartung" (the base date as the task generator
+-- used it: the last maintenance, otherwise 1 January of the year of installation).
+INSERT INTO inspection (tenant_id, property_id, building_id, unit_id, component_id, kind, name, interval_months,
+                        last_date)
+SELECT c.tenant_id, coalesce(b.property_id, ub.property_id), c.building_id, c.unit_id, c.id, 'MAINTENANCE',
+       'Wartung',
+       CASE c.maintenance_interval WHEN 'MONTHLY' THEN 1 WHEN 'QUARTERLY' THEN 3 WHEN 'HALF_YEARLY' THEN 6
+           WHEN 'YEARLY' THEN 12 WHEN 'EVERY_2_YEARS' THEN 24 WHEN 'EVERY_5_YEARS' THEN 60
+           WHEN 'EVERY_10_YEARS' THEN 120 ELSE c.custom_interval_months END,
+       coalesce(c.last_maintenance_date, make_date(c.year_of_installation, 1, 1))
+FROM component c
+LEFT JOIN building b ON b.id = c.building_id
+LEFT JOIN unit u ON u.id = c.unit_id
+LEFT JOIN building ub ON ub.id = u.building_id
+WHERE c.maintenance_interval <> 'NONE';
+
+-- Open maintenance tasks keep their due date under the key of the inspection, so no second task appears.
+UPDATE task t SET kind = 'INSPECTION', inspection_id = i.id,
+       source_key = 'INSPECTION:' || i.id || ':' || split_part(t.source_key, ':', 3)
+FROM inspection i
+WHERE t.kind = 'MAINTENANCE' AND t.source = 'GENERATED' AND t.component_id = i.component_id
+  AND t.source_key LIKE 'MAINTENANCE:%';
+
+ALTER TABLE component DROP CONSTRAINT component_custom_interval;
+ALTER TABLE component DROP COLUMN maintenance_interval;
+ALTER TABLE component DROP COLUMN custom_interval_months;
+ALTER TABLE component DROP COLUMN last_maintenance_date;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+ALTER TABLE component ADD COLUMN maintenance_interval varchar(20) NOT NULL DEFAULT 'NONE';
+ALTER TABLE component ADD COLUMN custom_interval_months integer;
+ALTER TABLE component ADD COLUMN last_maintenance_date date;
+UPDATE component c SET maintenance_interval = 'CUSTOM', custom_interval_months = i.interval_months,
+       last_maintenance_date = i.last_date
+FROM inspection i WHERE i.component_id = c.id AND i.kind = 'MAINTENANCE';
+ALTER TABLE component ADD CONSTRAINT component_custom_interval
+    CHECK ((maintenance_interval = 'CUSTOM') = (custom_interval_months IS NOT NULL));
+UPDATE task t SET kind = 'MAINTENANCE', source_key = 'MAINTENANCE:' || t.component_id || ':'
+       || split_part(t.source_key, ':', 3)
+WHERE t.kind = 'INSPECTION' AND t.component_id IS NOT NULL;
+DELETE FROM task WHERE kind = 'INSPECTION';
+ALTER TABLE task DROP COLUMN inspection_id;
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE',
+    'SUBSIDY_BINDING', 'BULK_RUN_FINISHED', 'PORTAL_REQUEST', 'DOCUMENT_EXPIRY', 'WBS_CHECK', 'SUBSIDY_END_CONFIRM',
+    'SUBSIDY_END_CONFIRMED_BY_OWNER', 'LANDLORD_CONFIRMATION_DUE', 'SUBLEASE_PERMISSION_END', 'PROCESS_STEP',
+    'LOAN_FIXED_INTEREST_END', 'BACKUP', 'CONTRACT_NOTICE'));
+DROP TABLE inspection_event;
+DROP TABLE inspection;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

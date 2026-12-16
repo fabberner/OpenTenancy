@@ -1,0 +1,50 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  max-width: 40rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.schemes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--ot-space-1) var(--ot-space-4);
+  margin-bottom: var(--ot-space-4);
+}
+
+.scheme {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ot-space-2);
+}
+
+.swatches {
+  display: inline-flex;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  outline: 1px solid var(--mat-sys-outline-variant);
+}
+
+.swatch {
+  width: 1rem;
+  height: 1.5rem;
+
+  // Forced colours drop backgrounds; the name of the scheme stays.
+  forced-color-adjust: none;
+}
+
+// Requirement 146: the result of the test email.
+.success {
+  color: var(--mat-sys-primary);
+}
+.email-facts {
+  margin-bottom: var(--ot-space-2);
+}

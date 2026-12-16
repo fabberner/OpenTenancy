@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0077-tenant-meter-readings" author="opentenancy">
+        <comment>
+            Meter readings by tenants (requirement 060, decisions 179-183): meters read by a metering service are not
+            offered in the portal; every reading records who read it and, if a tenant reported it, the request;
+            reading requests ask the tenants of a property or building to report their readings by a deadline.
+        </comment>
+        <addColumn tableName="meter">
+            <column name="read_by_service" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="meter_reading">
+            <column name="reader_type" type="varchar(20)" defaultValue="STAFF">
+                <constraints nullable="false"/>
+            </column>
+            <column name="portal_request_id" type="bigint"/>
+        </addColumn>
+        <createIndex indexName="meter_reading_portal_request_id_idx" tableName="meter_reading">
+            <column name="portal_request_id"/>
+        </createIndex>
+
+        <createTable tableName="reading_request">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="reading_request_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="building_id" type="bigint"/>
+            <column name="reading_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deadline" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(10)" defaultValue="OPEN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reminded_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="reading_request" baseColumnNames="tenant_id"
+                                 constraintName="reading_request_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="reading_request" baseColumnNames="property_id, tenant_id"
+                                 constraintName="reading_request_property_id_tenant_id_fkey"
+                                 referencedTableName="property" referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="reading_request" baseColumnNames="created_by"
+                                 constraintName="reading_request_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="reading_request" baseColumnNames="updated_by"
+                                 constraintName="reading_request_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <createIndex indexName="reading_request_property_id_idx" tableName="reading_request">
+            <column name="property_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE meter_reading ADD CONSTRAINT meter_reading_reader_type_check
+    CHECK (reader_type IN ('STAFF', 'TENANT_PORTAL', 'HANDOVER', 'IMPORT'));
+ALTER TABLE meter_reading ADD CONSTRAINT meter_reading_portal_request_id_tenant_id_fkey
+    FOREIGN KEY (portal_request_id, tenant_id) REFERENCES portal_request (id, tenant_id)
+    ON DELETE SET NULL (portal_request_id);
+ALTER TABLE reading_request ADD CONSTRAINT reading_request_building_id_tenant_id_fkey
+    FOREIGN KEY (building_id, tenant_id) REFERENCES building (id, tenant_id) ON DELETE CASCADE;
+ALTER TABLE reading_request ADD CONSTRAINT reading_request_reason_check CHECK (reason IN ('REGULAR', 'SPECIAL'));
+ALTER TABLE reading_request ADD CONSTRAINT reading_request_status_check CHECK (status IN ('OPEN', 'CLOSED'));
+ALTER TABLE reading_request ADD CONSTRAINT reading_request_deadline_check CHECK (deadline >= reading_date);
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON reading_request
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON reading_request
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE reading_request ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reading_request FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON reading_request
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+-- Readings recorded with a handover protocol (requirement 020).
+UPDATE meter_reading SET reader_type = 'HANDOVER' WHERE reason IN ('MOVE_IN', 'MOVE_OUT');
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE reading_request;
+ALTER TABLE meter_reading DROP COLUMN portal_request_id;
+ALTER TABLE meter_reading DROP COLUMN reader_type;
+ALTER TABLE meter DROP COLUMN read_by_service;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

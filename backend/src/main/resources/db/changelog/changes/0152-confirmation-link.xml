@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0152-confirmation-link" author="opentenancy">
+        <comment>
+            Confirmation by link (requirement 185, decisions 531–535, ADR-058): a document sent for confirmation to the
+            contacts of a lease or to one contact; per recipient a secret link (SHA-256 hash, encrypted for resending),
+            the status, the typed name, the shortened IP address, the device, the optional signature and the confirmed
+            PDF with its proof page.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE confirmation_request (
+    id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id        bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    kind             varchar(15)    NOT NULL
+                     CHECK (kind IN ('HANDOVER', 'KEY_RECEIPT', 'HOUSE_RULES', 'RENT_INCREASE', 'SEPA_MANDATE',
+                                     'DOCUMENT')),
+    document_id      bigint         NOT NULL,
+    document_hash    char(64)       NOT NULL,
+    title            varchar(300)   NOT NULL,
+    lease_id         bigint,
+    contact_id       bigint,
+    subject_id       bigint,
+    message          varchar(2000),
+    withdrawn_at     timestamptz,
+    created_at       timestamptz    NOT NULL,
+    created_by       bigint         REFERENCES app_user (id),
+    updated_at       timestamptz    NOT NULL,
+    updated_by       bigint         REFERENCES app_user (id),
+    version          integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT confirmation_request_owner_check CHECK ((lease_id IS NULL) <> (contact_id IS NULL)),
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (lease_id, tenant_id) REFERENCES lease (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE CASCADE
+);
+CREATE INDEX confirmation_request_tenant_id_idx ON confirmation_request (tenant_id);
+CREATE INDEX confirmation_request_lease_id_idx ON confirmation_request (lease_id);
+CREATE INDEX confirmation_request_contact_id_idx ON confirmation_request (contact_id);
+CREATE INDEX confirmation_request_document_id_idx ON confirmation_request (document_id);
+
+CREATE TABLE confirmation_recipient (
+    id                 bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id          bigint         NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    request_id         bigint         NOT NULL,
+    contact_id         bigint         NOT NULL,
+    token_hash         char(64)       NOT NULL,
+    token_secret       text,
+    status             varchar(10)    NOT NULL DEFAULT 'SENT'
+                       CHECK (status IN ('SENT', 'OPENED', 'CONFIRMED', 'DECLINED', 'EXPIRED', 'WITHDRAWN')),
+    sent_at            timestamptz    NOT NULL,
+    emailed            boolean        NOT NULL DEFAULT false,
+    opened_at          timestamptz,
+    reminded_at        timestamptz,
+    answered_at        timestamptz,
+    typed_name         varchar(200),
+    statement          varchar(2000),
+    ip_prefix          varchar(60),
+    user_agent         varchar(400),
+    signature          text,
+    decline_reason     varchar(1000),
+    result_document_id bigint,
+    created_at         timestamptz    NOT NULL,
+    created_by         bigint         REFERENCES app_user (id),
+    updated_at         timestamptz    NOT NULL,
+    updated_by         bigint         REFERENCES app_user (id),
+    version            integer        NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    CONSTRAINT confirmation_recipient_token_hash_key UNIQUE (token_hash),
+    CONSTRAINT confirmation_recipient_request_id_contact_id_key UNIQUE (request_id, contact_id),
+    FOREIGN KEY (request_id, tenant_id) REFERENCES confirmation_request (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (contact_id, tenant_id) REFERENCES contact (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (result_document_id, tenant_id) REFERENCES document (id, tenant_id)
+        ON DELETE SET NULL (result_document_id)
+);
+CREATE INDEX confirmation_recipient_tenant_id_idx ON confirmation_recipient (tenant_id);
+CREATE INDEX confirmation_recipient_contact_id_idx ON confirmation_recipient (contact_id);
+CREATE INDEX confirmation_recipient_open_idx ON confirmation_recipient (sent_at) WHERE status IN ('SENT', 'OPENED');
+
+DO $$
+DECLARE t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['confirmation_request', 'confirmation_recipient'] LOOP
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I
+            FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id())
+            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES
+    ('confirmation_recipient', 'token_hash', 'EXCLUDE'),
+    ('confirmation_recipient', 'token_secret', 'EXCLUDE'),
+    ('confirmation_recipient', 'signature', 'EXCLUDE');
+
+-- ADR-058: a confirmation link reaches only its recipient row.
+CREATE FUNCTION find_confirmation_by_token(p_token_hash char(64))
+    RETURNS TABLE (recipient_id bigint, tenant_id bigint)
+    LANGUAGE sql
+    STABLE
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+    SELECT r.id, r.tenant_id FROM confirmation_recipient r WHERE r.token_hash = p_token_hash
+$$;
+REVOKE ALL ON FUNCTION find_confirmation_by_token(char) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION find_confirmation_by_token(char) TO app_rw;
+
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION', 'DIRECT_DEBIT', 'CONSUMPTION', 'CONTRACTOR',
+                      'CONFIRMATION'));
+]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM outgoing_email WHERE source = 'CONFIRMATION';
+ALTER TABLE outgoing_email DROP CONSTRAINT outgoing_email_source_check;
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_source_check
+    CHECK (source IN ('LETTER', 'STATEMENT', 'DUNNING_NOTICE', 'HANDOVER_PROTOCOL', 'INVITATION',
+                      'OWNER_STATEMENT', 'PORTAL', 'MEETING', 'WRITTEN_RESOLUTION', 'INSTALLATION', 'NOTIFICATION',
+                      'APPOINTMENT', 'CIRCULAR', 'APPLICATION', 'DIRECT_DEBIT', 'CONSUMPTION', 'CONTRACTOR'));
+DROP FUNCTION find_confirmation_by_token(char);
+DELETE FROM audit_column_rule WHERE table_name = 'confirmation_recipient';
+DROP TABLE confirmation_recipient;
+DROP TABLE confirmation_request;
+]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

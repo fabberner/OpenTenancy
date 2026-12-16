@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0043-dev-seed-owner-statements" author="opentenancy" context="dev">
+        <comment>
+            Demo data for requirement 023 (local development only): management fees of "Wohnanlage Lindenhof" and a
+            payout to each of its two owners.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO management_fee (tenant_id, property_id, unit_type, monthly_net_amount, valid_from)
+SELECT p.tenant_id, p.id, f.unit_type, f.amount, DATE '2020-01-01'
+FROM (VALUES ('APARTMENT', 25.00), ('COMMERCIAL', 35.00), ('PARKING_SPACE', 5.00)) AS f (unit_type, amount)
+JOIN property p ON p.name = 'Wohnanlage Lindenhof';
+INSERT INTO payment (tenant_id, bank_account_id, booking_date, value_date, amount, direction, counterparty_name,
+                     purpose, bank_reference, source, status)
+SELECT a.tenant_id, a.id, CURRENT_DATE - 5, CURRENT_DATE - 5, o.amount, 'OUT', o.name,
+       'Auszahlung Wohnanlage Lindenhof', o.reference, 'BANK_IMPORT', 'ALLOCATED'
+FROM (VALUES ('Max Mustermann', 1500.00, 'DEMO-OUT-PAYOUT-1'),
+             ('Erika Musterfrau', 1500.00, 'DEMO-OUT-PAYOUT-2')) AS o (name, amount, reference)
+JOIN managed_bank_account a ON a.name = 'Mietkonto Musterbank';
+INSERT INTO owner_payout (tenant_id, payment_id, owner_contact_id, property_id)
+SELECT pay.tenant_id, pay.id, c.id, p.id
+FROM (VALUES ('DEMO-OUT-PAYOUT-1', 'Mustermann, Max'), ('DEMO-OUT-PAYOUT-2', 'Musterfrau, Erika'))
+         AS o (reference, owner)
+JOIN payment pay ON pay.bank_reference = o.reference
+JOIN contact c ON c.display_name = o.owner AND c.tenant_id = pay.tenant_id
+JOIN property p ON p.name = 'Wohnanlage Lindenhof' AND p.tenant_id = pay.tenant_id;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM owner_payout;
+DELETE FROM payment WHERE bank_reference IN ('DEMO-OUT-PAYOUT-1', 'DEMO-OUT-PAYOUT-2');
+DELETE FROM management_fee;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

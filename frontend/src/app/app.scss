@@ -1,0 +1,215 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.toolbar {
+  gap: var(--ot-space-2);
+  // Requirement 150: the header keeps its height (64 px, 56 px on phones) instead of shrinking to the search field
+  // when the page below is long – the search had no room above and below.
+  flex: none;
+}
+
+.app-name {
+  color: inherit;
+  text-decoration: none;
+  font: var(--mat-sys-title-large);
+}
+
+.user-name {
+  font: var(--mat-sys-body-medium);
+}
+
+.user-menu {
+  color: inherit;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.container {
+  flex: 1 1 auto;
+}
+
+mat-sidenav {
+  width: 240px;
+}
+
+// Requirement 195: the name of the portal above its menu on phones, where the header shows the logo only.
+.portal-menu-title {
+  padding: var(--ot-space-3) var(--ot-space-4) var(--ot-space-2);
+  font: var(--mat-sys-title-medium);
+}
+
+// Decision 541: the headings of the navigation groups.
+.nav-group.mat-mdc-subheader {
+  height: auto;
+  margin: var(--ot-space-3) var(--ot-space-4) 2px;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+  text-transform: none;
+}
+
+// The main area is the container `main` of the content mixins in styles/_breakpoints.scss (requirement 190): layouts
+// that depend on the room next to the menu ask its width.
+.content {
+  container: main / inline-size;
+  padding: var(--ot-space-5);
+}
+
+// Fixed colors in light and dark mode (requirement 042): as list item meta the number took the grey trailing text
+// color of the list, which reads as black on red. White on #B3261E has a contrast of 6.5:1. The selector is more
+// specific than the list's own rule for its trailing element.
+.mat-mdc-list-item .badge.mdc-list-item__end,
+.badge {
+  --ot-badge-bg: #b3261e;
+  --ot-badge-fg: #ffffff;
+
+  min-width: 1.5rem;
+  padding: 0 0.4rem;
+  border-radius: 0.75rem;
+  background: var(--ot-badge-bg);
+  color: var(--ot-badge-fg);
+  font: var(--mat-sys-label-medium);
+  font-weight: 600;
+  text-align: center;
+}
+
+.portal-content {
+  container: main / inline-size;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: var(--ot-space-4);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+// Requirement 121: the language button shows the flag of the current language; alone in the icon button and on
+// phones (where the label is hidden) it needs no space to the text.
+.mat-mdc-icon-button .language-flag {
+  margin-inline-end: 0;
+}
+
+@include bp.phone {
+  .language-flag {
+    margin-inline-end: 0;
+  }
+
+  // Requirement 118: on phones the staff toolbar shows the symbols only; the name and the language are in the
+  // button's accessible name.
+  .user-name,
+  .language-label,
+  .app-title {
+    display: none;
+  }
+
+  // Decision 507: on phones the search is a magnifier at the right, so the logo and the portal title keep their place.
+  .app-name {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  // Requirement 195: next to the menu button the portals show the logo as the staff app does; the name of the portal
+  // heads the menu instead.
+  .portal-title {
+    display: none;
+  }
+
+  .toolbar .user-menu ot-avatar {
+    margin-inline-end: 0;
+  }
+
+  .toolbar {
+    gap: 0;
+    padding-inline: var(--ot-space-1) var(--ot-space-2);
+  }
+}
+
+// Requirement 108: the icon before the name, and space between the picture and the name of the user.
+.app-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-logo {
+  border-radius: 6px;
+}
+
+.user-menu ot-avatar {
+  margin-inline-end: var(--ot-space-2);
+}
+
+// Requirement 111: the appearance as a group of the user menu.
+.menu-label {
+  padding: var(--ot-space-2) var(--ot-space-4) var(--ot-space-1);
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.menu-check {
+  margin-inline: auto 0 !important;
+  color: var(--mat-sys-primary);
+}
+
+/* Requirement 117: a new version of the installed web app. */
+.update-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-3);
+  padding: var(--ot-space-1) var(--ot-space-2) var(--ot-space-1) var(--ot-space-4);
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+.update-bar span {
+  flex: 1 1 auto;
+}
+
+.update-bar button {
+  --mat-button-text-label-text-color: var(--mat-sys-inverse-primary);
+}
+
+// Requirement 141: the search field takes the room between the name and the buttons; on phones it puts its
+// magnifier at the right of that room (decision 507).
+ot-search-field + .spacer {
+  display: none;
+}
+
+// Requirements 141 and 143: room for the search field and the bell until they are loaded (deferred, not in the
+// first bundle).
+.search-placeholder {
+  flex: 1 1 auto;
+}
+.bell-placeholder {
+  width: 40px;
+  flex: none;
+}
+
+// Requirement 157: the overlay while files are dragged over the staff area.
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ot-space-3);
+  pointer-events: none;
+  border: 3px dashed var(--mat-sys-primary);
+  background: color-mix(in srgb, var(--mat-sys-primary-container) 70%, transparent);
+  color: var(--mat-sys-on-primary-container);
+  font: var(--mat-sys-title-large);
+
+  mat-icon {
+    width: 48px;
+    height: 48px;
+    font-size: 48px;
+  }
+}

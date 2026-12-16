@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0008-dev-seed-properties" author="opentenancy" context="dev">
+        <comment>Demo properties and buildings for local development only (Liquibase context "dev").</comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO property (tenant_id, name, street, house_number, zip_code, city, description)
+SELECT o.id, p.name, p.street, p.house_number, p.zip_code, p.city, p.description
+FROM (VALUES
+        ('Demo Property Management A', 'Wohnanlage Lindenhof', 'Lindenstraße', '12', '10969', 'Berlin',
+         'Two residential buildings with an underground car park'),
+        ('Demo Property Management A', 'Altbau Gartenstraße', 'Gartenstraße', '5', '04107', 'Leipzig', NULL),
+        ('Demo Property Management A', 'Geschäftshaus am Markt', 'Marktplatz', '1', '80331', 'München', NULL),
+        ('Demo Landlord B', 'Einfamilienhaus Birkenweg', 'Birkenweg', '3', '50667', 'Köln', NULL))
+     AS p (org, name, street, house_number, zip_code, city, description)
+JOIN organization o ON o.name = p.org;
+INSERT INTO building (tenant_id, property_id, name, street, house_number, zip_code, city, country_code,
+                      year_of_construction, historic_preservation, residential_area_sqm, commercial_area_sqm,
+                      number_of_floors)
+SELECT p.tenant_id, p.id, b.name, b.street, b.house_number, b.zip_code, b.city,
+       CASE WHEN b.street IS NULL THEN NULL ELSE 'DE' END,
+       b.year_of_construction, b.historic_preservation, b.residential_area_sqm, b.commercial_area_sqm,
+       b.number_of_floors
+FROM (VALUES
+        ('Wohnanlage Lindenhof', 'Haus A', NULL, NULL, NULL, NULL, 1998, false, 1250.50, NULL, 5),
+        ('Wohnanlage Lindenhof', 'Haus B', 'Lindenstraße', '14', '10969', 'Berlin', 2001, false, 980.00, 120.00, 4),
+        ('Altbau Gartenstraße', 'Altbau Gartenstraße', NULL, NULL, NULL, NULL, 1905, true, 640.75, NULL, 4),
+        ('Geschäftshaus am Markt', 'Geschäftshaus am Markt', NULL, NULL, NULL, NULL, 1972, false, 300.00, 850.00, 6),
+        ('Einfamilienhaus Birkenweg', 'Einfamilienhaus Birkenweg', NULL, NULL, NULL, NULL, 1985, false, 145.00, NULL, 2))
+     AS b (property, name, street, house_number, zip_code, city, year_of_construction, historic_preservation,
+           residential_area_sqm, commercial_area_sqm, number_of_floors)
+JOIN property p ON p.name = b.property;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM property WHERE name IN ('Wohnanlage Lindenhof', 'Altbau Gartenstraße', 'Geschäftshaus am Markt', 'Einfamilienhaus Birkenweg');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

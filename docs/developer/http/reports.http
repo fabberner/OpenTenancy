@@ -1,0 +1,21 @@
+# Reports and the dashboard (requirement 068). Run auth.http first.
+
+### Dashboard tiles
+GET {{host}}/api/v1/dashboard
+Authorization: Bearer {{token}}
+
+### Vacancy per month
+GET {{host}}/api/v1/reports/letting/vacancy?from=2025-01&to=2025-12
+Authorization: Bearer {{token}}
+
+### Rent roll of a property
+GET {{host}}/api/v1/reports/rents/roll?propertyId=3
+Authorization: Bearer {{token}}
+
+### Operating costs per year
+GET {{host}}/api/v1/reports/costs/operating?propertyId=3
+Authorization: Bearer {{token}}
+
+### Finances (needs FINANCE_READ)
+GET {{host}}/api/v1/reports/finances
+Authorization: Bearer {{token}}

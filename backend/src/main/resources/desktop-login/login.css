@@ -1,0 +1,165 @@
+/* Login page of the desktop app (requirement 100, ADR-041), in the look of the Keycloak theme (requirement 086):
+   the OpenTenancy colours (docs/brand/README.md) and Roboto (OFL, bundled). Light by day and dark at night by the sun
+   (daytime.js), with the street of the loading screen (requirement 212, decision 600). */
+@font-face {
+  font-family: 'Roboto';
+  font-weight: 400;
+  font-display: swap;
+  src: url('roboto-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Roboto';
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('roboto-latin-500-normal.woff2') format('woff2');
+}
+:root {
+  color-scheme: light;
+  --primary: #2f4db3;
+  --primary-hover: #22398a;
+  --on-primary: #ffffff;
+  --surface: #f9f9ff;
+  --container: #ffffff;
+  --on-surface: #191c20;
+  --variant: #44474e;
+  --outline: #74777f;
+  --outline-variant: #c4c6d0;
+  --error: #ba1a1a;
+  /* As in desktop/static/starting.css: the street stays where the loading screen left it. */
+  --street: clamp(180px, 44vh, 540px);
+}
+:root[data-daytime='night'] {
+  color-scheme: dark;
+  --primary: #afc0ff;
+  --primary-hover: #dde3ff;
+  --on-primary: #102466;
+  --surface: #111318;
+  --container: #1d2024;
+  --on-surface: #e2e2e9;
+  --variant: #c4c6d0;
+  --outline: #8e9099;
+  --outline-variant: #44474e;
+  --error: #ffb4ab;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background:
+    url('street-day.svg') repeat-x center bottom / auto var(--street),
+    url('sky-day.svg') no-repeat center top / 1600px auto,
+    linear-gradient(#bccbff, #f9f9ff 75%) var(--surface);
+  color: var(--on-surface);
+  font: 16px/1.5 Roboto, system-ui, sans-serif;
+  padding: 24px 16px calc(var(--street) * 0.45);
+}
+:root[data-daytime='night'] body {
+  background:
+    url('street-night.svg') repeat-x center bottom / auto var(--street),
+    url('sky-night.svg') no-repeat center top / 1600px auto,
+    linear-gradient(#121936, #3a4778 80%) var(--surface);
+}
+/* High contrast (forced colours): no picture. */
+@media (forced-colors: active) {
+  body,
+  :root[data-daytime='night'] body {
+    background: Canvas;
+  }
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.6rem;
+  font-weight: 500;
+  margin-bottom: 24px;
+}
+header img {
+  width: 44px;
+  height: 44px;
+}
+header small {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--variant);
+}
+main {
+  width: 100%;
+  max-width: 440px;
+  background: var(--container);
+  border: 1px solid var(--outline-variant);
+  border-radius: 28px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 27 63 / 0.08);
+  padding: 32px;
+}
+h1 {
+  font-size: 1.5rem;
+  font-weight: 500;
+  margin: 0 0 24px;
+}
+label {
+  display: block;
+  margin-bottom: 16px;
+  color: var(--variant);
+  font-size: 0.875rem;
+}
+input[type='text'],
+input[type='password'] {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--outline);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--on-surface);
+  font: inherit;
+}
+input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
+}
+.remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--on-surface);
+  font-size: 1rem;
+}
+button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+button:hover,
+button:focus-visible {
+  background: var(--primary-hover);
+}
+.message {
+  margin: 0 0 16px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--outline-variant);
+}
+.message.error {
+  color: var(--error);
+  border-color: var(--error);
+}
+@media (max-width: 600px) {
+  main {
+    padding: 24px;
+    border-radius: 20px;
+  }
+}

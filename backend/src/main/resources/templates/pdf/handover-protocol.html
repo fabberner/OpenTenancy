@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Übergabeprotokoll</title>
+  <style>
+    @page { size: A4; margin: 20mm 18mm 20mm 20mm; }
+    body { font-family: 'Liberation Sans'; font-size: 9.5pt; color: #000; line-height: 1.35; }
+    h1 { font-size: 14pt; margin: 0 0 2mm; }
+    h2 { font-size: 11pt; margin: 6mm 0 2mm; border-bottom: 0.5pt solid #000; }
+    h3 { font-size: 10pt; margin: 4mm 0 1mm; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 1mm 1.5mm; text-align: left; vertical-align: top; border-bottom: 0.5pt solid #bbb; }
+    th { font-weight: bold; }
+    .meta td { border: none; padding: 0.5mm 1.5mm 0.5mm 0; }
+    .defect { font-weight: bold; }
+    .photos img { width: 38mm; margin: 1mm 1mm 0 0; }
+    .signatures td { border: none; width: 50%; padding-top: 4mm; }
+    .signature { height: 18mm; border-bottom: 0.5pt solid #000; }
+    .signature img { height: 18mm; }
+    .note { white-space: pre-line; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${title}">Übergabeprotokoll – Einzug</h1>
+  <table class="meta">
+    <tr><td th:text="${text.date}">Datum</td><td th:text="${date}">01.03.2026</td></tr>
+    <tr><td th:text="${text.lease}">Mietverhältnis</td><td th:text="${reference}">M-000001</td></tr>
+    <tr><td th:text="${text.place}">Objekt</td><td th:text="${place}">Lindenhof, Lindenstraße 12, 10969 Berlin</td></tr>
+    <tr><td th:text="${text.units}">Mietobjekte</td><td th:text="${units}">WE 01</td></tr>
+    <tr><td th:text="${text.landlord}">Vermieter</td><td th:text="${organization}">Hausverwaltung</td></tr>
+  </table>
+
+  <h2 th:text="${text.participants}">Beteiligte</h2>
+  <table>
+    <tr th:each="p : ${participants}"><td th:text="${p.role}">Mieter</td><td th:text="${p.name}">Mia Schulz</td></tr>
+  </table>
+
+  <h2 th:text="${text.rooms}">Räume</h2>
+  <th:block th:each="room : ${rooms}">
+    <h3 th:text="${room.name}">Küche</h3>
+    <table>
+      <tr><th style="width: 30%" th:text="${text.area}">Bereich</th><th style="width: 20%" th:text="${text.condition}">Zustand</th><th th:text="${text.note}">Bemerkung</th></tr>
+      <tr th:each="item : ${room.items}">
+        <td th:text="${item.name}">Boden</td>
+        <td th:if="${item.defect}" class="defect" th:text="${item.condition}">Mangel</td>
+        <td th:unless="${item.defect}" th:text="${item.condition}">in Ordnung</td>
+        <td>
+          <div class="note" th:text="${item.note}">Kratzer</div>
+          <div class="photos" th:if="${item.photos}"><img th:each="src : ${item.photos}" th:src="${src}" alt="" /></div>
+        </td>
+      </tr>
+    </table>
+  </th:block>
+
+  <h2 th:text="${text.meters}">Zählerstände</h2>
+  <table>
+    <tr><th th:text="${text.meter}">Zähler</th><th th:text="${text.type}">Art</th><th th:text="${text.meterPlace}">Ort</th><th th:text="${text.reading}">Stand</th></tr>
+    <tr th:each="m : ${meters}">
+      <td th:text="${m.officialId}">KW-1</td>
+      <td th:text="${m.type}">Kaltwasser</td>
+      <td th:text="${m.place}">WE 01</td>
+      <td th:text="${m.value}">12,345 m³</td>
+    </tr>
+  </table>
+
+  <h2 th:text="${text.keysTitle}">Schlüssel</h2>
+  <table th:if="${keys}">
+    <tr><th th:text="${text.type}">Art</th><th th:text="${text.count}">Anzahl</th><th th:text="${text.note}">Bemerkung</th></tr>
+    <tr th:each="k : ${keys}"><td th:text="${k.type}">Wohnung</td><td th:text="${k.count}">2</td><td th:text="${k.note}"></td></tr>
+  </table>
+  <p th:if="not ${keys}" th:text="${text.noKeys}">Keine Schlüssel übergeben.</p>
+
+  <th:block th:if="${forwarding}">
+    <h2 th:text="${text.forwarding}">Neue Anschrift der Mieter</h2>
+    <p th:text="${forwarding}">Gartenstraße 5, 04107 Leipzig</p>
+  </th:block>
+
+  <th:block th:if="${remarks}">
+    <h2 th:text="${text.remarks}">Bemerkungen</h2>
+    <p class="note" th:text="${remarks}">Bemerkung</p>
+  </th:block>
+
+  <h2 th:text="${text.signatures}">Unterschriften</h2>
+  <p th:if="${signedOnPaper}" th:text="${text.signedOnPaper}">Dieses Protokoll wurde ausgedruckt und auf Papier unterschrieben.</p>
+  <table class="signatures">
+    <tr th:each="p : ${participants}">
+      <td>
+        <div class="signature"><img th:if="${p.signature}" th:src="${p.signature}" alt="" /></div>
+        <div><span th:text="${p.name}">Mia Schulz</span> (<span th:text="${p.role}">Mieter</span>)</div>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

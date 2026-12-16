@@ -1,0 +1,22 @@
+Seite 1 von 1
+Wohnungsgeberbestätigung
+nach § 19 Bundesmeldegesetz (BMG)
+Name und Anschrift des
+Wohnungsgebers
+, Olga Owner –
+vertreten durch {organization}
+Art des meldepflichtigen
+Vorgangs
+Einzug  am {moveIn}
+Anschrift der Wohnung Lindenstraße 12, 10969 Berlin
+WE 01
+Namen der meldepflichtigen
+Personen
+Jonas Schulz
+Ich bestätige, dass die genannten Personen in die Wohnung tatsächlich eingezogen sind.
+Es ist verboten, eine Wohnanschrift für eine Anmeldung einem Dritten anzubieten oder zur Verfügung zu stellen, obwohl ein
+tatsächlicher Bezug der Wohnung durch einen Dritten weder stattfindet noch beabsichtigt ist (§ 19 Abs. 6 BMG).
+Berlin, {today}
+Unterschrift des Wohnungsgebers oder der
+beauftragten Person
+{organization}

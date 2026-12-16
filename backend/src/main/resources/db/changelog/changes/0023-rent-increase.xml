@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0023-rent-increase" author="opentenancy">
+        <comment>
+            Rent adjustments (requirement 010): consumer price index, index base of leases, capping limit of properties
+            and rent increases; with RLS (ADR-002) and audit fields (ADR-013).
+        </comment>
+        <!-- Consumer price index (Destatis, base 2020 = 100), maintained per organization (decision 32). -->
+        <createTable tableName="price_index_value">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="price_index_value_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="month" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value" type="numeric(6, 1)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE price_index_value ADD CONSTRAINT price_index_value_month_check CHECK (extract(day FROM month) = 1);
+ALTER TABLE price_index_value ADD CONSTRAINT price_index_value_value_check CHECK (value > 0);
+        ]]></sql>
+        <addUniqueConstraint tableName="price_index_value"
+                             columnNames="tenant_id, month"
+                             constraintName="price_index_value_tenant_id_month_key"/>
+        <addForeignKeyConstraint baseTableName="price_index_value"
+                                 baseColumnNames="created_by"
+                                 constraintName="price_index_value_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="price_index_value"
+                                 baseColumnNames="updated_by"
+                                 constraintName="price_index_value_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <!-- Index leases: the index at the start of the lease (or the agreed base). -->
+        <addColumn tableName="lease">
+            <column name="index_base_month" type="date"/>
+        </addColumn>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE lease ADD CONSTRAINT lease_index_base_month_check CHECK (extract(day FROM index_base_month) = 1);
+        ]]></sql>
+        <addColumn tableName="lease">
+            <column name="index_base_value" type="numeric(6, 1)"/>
+        </addColumn>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE lease ADD CONSTRAINT lease_index_base_value_check CHECK (index_base_value > 0);
+        ]]></sql>
+        <!-- Capping limit of § 558 (3) BGB: 20 %, or 15 % in areas with a state ordinance (decision 32). -->
+        <addColumn tableName="property">
+            <column name="capping_limit_percent" type="integer" defaultValueNumeric="20">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE property ADD CONSTRAINT property_capping_limit_percent_check CHECK (capping_limit_percent IN (15, 20));
+        ]]></sql>
+        <createTable tableName="rent_increase">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="rent_increase_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="current_base_rent" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="new_base_rent" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="max_base_rent" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="index_old_month" type="date"/>
+            <column name="index_old_value" type="numeric(6, 1)"/>
+            <column name="index_new_month" type="date"/>
+            <column name="index_new_value" type="numeric(6, 1)"/>
+            <column name="justification" type="varchar(2000)"/>
+            <column name="received_date" type="date"/>
+            <column name="consent_deadline" type="date"/>
+            <column name="consent_date" type="date"/>
+            <column name="effective_date" type="date"/>
+            <column name="rent_term_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE rent_increase ADD CONSTRAINT rent_increase_kind_check CHECK (kind IN ('INDEX', 'COMPARATIVE_RENT'));
+ALTER TABLE rent_increase ADD CONSTRAINT rent_increase_status_check
+    CHECK (status IN ('DRAFT', 'DECLARED', 'EFFECTIVE', 'REJECTED', 'CANCELLED'));
+ALTER TABLE rent_increase ADD CONSTRAINT rent_increase_new_base_rent_check CHECK (new_base_rent > 0);
+        ]]></sql>
+        <addForeignKeyConstraint baseTableName="rent_increase"
+                                 baseColumnNames="created_by"
+                                 constraintName="rent_increase_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="rent_increase"
+                                 baseColumnNames="updated_by"
+                                 constraintName="rent_increase_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="rent_increase"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="rent_increase_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="rent_increase"
+                                 baseColumnNames="rent_term_id, tenant_id"
+                                 constraintName="rent_increase_rent_term_id_tenant_id_fkey"
+                                 referencedTableName="rent_term"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="rent_increase_lease_idx" tableName="rent_increase">
+            <column name="lease_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['price_index_value', 'rent_increase'] LOOP
+        EXECUTE format('CREATE INDEX %I ON %I (tenant_id)', t || '_tenant_idx', t);
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+                            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I
+                            USING (tenant_id = current_tenant_id())
+                            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END
+$$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE rent_increase, price_index_value;
+ALTER TABLE property DROP COLUMN capping_limit_percent;
+ALTER TABLE lease DROP COLUMN index_base_value;
+ALTER TABLE lease DROP COLUMN index_base_month;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

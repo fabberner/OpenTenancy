@@ -1,0 +1,142 @@
+<ng-container *transloco="let t">
+  <ot-page-header>
+    <div class="ot-title">
+      <h1>{{ t('contacts.title') }}</h1>
+      <ot-help-link chapter="contacts" anchor="list" />
+    </div>
+    <ng-container ngProjectAs="[pageHeaderActions]">
+      <div class="actions">
+        @if (currentUser.canImportContacts()) {
+          <button matButton type="button" data-testid="contact-import" (click)="import()">
+            <mat-icon>upload_file</mat-icon>
+            {{ t('contacts.import.action') }}
+          </button>
+        }
+        @if (currentUser.canExportContacts()) {
+          <button matButton type="button" data-testid="contact-export" (click)="export()">
+            <mat-icon>download</mat-icon>
+            {{ t('contacts.export.action') }}
+          </button>
+        }
+        @if (currentUser.canEditMasterData()) {
+          <button matButton="filled" type="button" data-testid="contact-create" (click)="create()">
+            <mat-icon>add</mat-icon>
+            {{ t('contacts.create') }}
+          </button>
+        }
+      </div>
+    </ng-container>
+  </ot-page-header>
+
+  <ot-list-toolbar [list]="list" [searchLabel]="t('contacts.search')" searchTestId="contact-search">
+    <ot-filter-chip
+      [list]="list"
+      name="types"
+      [label]="t('contacts.fields.types')"
+      [options]="typeOptions()"
+      [multiple]="true"
+      testId="contact-filter-types"
+    />
+    <ot-filter-chip
+      [list]="list"
+      name="kind"
+      [label]="t('contacts.fields.kind')"
+      [options]="kindOptions()"
+      testId="contact-filter-kind"
+    />
+    <ot-filter-chip
+      [list]="list"
+      name="trade"
+      [label]="t('contacts.filters.trade')"
+      [options]="tradeOptions()"
+      testId="contact-filter-trade"
+    />
+  </ot-list-toolbar>
+
+  @if (list.isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (list.error()) {
+    <ot-notice tone="error" role="alert">{{ t('common.errors.loadFailed') }}</ot-notice>
+  } @else {
+    <table
+      mat-table
+      otPhoneCards="name"
+      [phoneHidden]="['email', 'city']"
+      matSort
+      [matSortActive]="list.sortActive()"
+      [matSortDirection]="list.sortDirection()"
+      class="table"
+      [dataSource]="list.items()"
+      (matSortChange)="list.onSort($event)"
+      data-testid="contact-table"
+    >
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('contacts.fields.name') }}</th>
+        <td mat-cell *matCellDef="let contact">
+          <span class="name">
+            <mat-icon class="kind" [matTooltip]="t('contacts.kinds.' + contact.kind)">
+              {{ contact.kind === 'COMPANY' ? 'business' : 'person' }}
+            </mat-icon>
+            <a
+              [routerLink]="['/contacts', contact.id]"
+              [attr.data-testid]="'contact-link-' + contact.id"
+              >{{ contact.displayName }}</a
+            >
+            <!-- Requirement 125: pinned notes; requirement 221: the first one for who may read notes. -->
+            @if (contact.pinnedNotes > 0) {
+              <mat-icon
+                inline
+                class="pinned-notes"
+                [attr.aria-label]="pinnedNoteText(contact, t)"
+                [matTooltip]="pinnedNoteText(contact, t)"
+                [attr.data-testid]="'contact-pinned-notes-' + contact.id"
+                >keep</mat-icon
+              >
+            }
+          </span>
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="email">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('contacts.fields.email') }}</th>
+        <td mat-cell *matCellDef="let contact">{{ contact.email }}</td>
+      </ng-container>
+      <ng-container matColumnDef="phone">
+        <th mat-header-cell *matHeaderCellDef>{{ t('contacts.fields.phone') }}</th>
+        <td mat-cell *matCellDef="let contact">{{ contact.phone }}</td>
+      </ng-container>
+      <ng-container matColumnDef="types">
+        <th mat-header-cell *matHeaderCellDef>{{ t('contacts.fields.types') }}</th>
+        <td mat-cell *matCellDef="let contact" [attr.data-testid]="'contact-types-' + contact.id">
+          @for (type of contact.types; track type) {
+            <span class="type">{{ t('contacts.types.' + type) }}</span>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="city">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('address.city') }}</th>
+        <td mat-cell *matCellDef="let contact">{{ contact.city }}</td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr
+        mat-row
+        otRowLink
+        *matRowDef="let contact; columns: columns"
+        [attr.data-testid]="'contact-row-' + contact.id"
+      ></tr>
+      <tr class="mat-row" *matNoDataRow>
+        <td class="mat-cell empty" [attr.colspan]="columns.length">{{ t('contacts.empty') }}</td>
+      </tr>
+    </table>
+
+    <mat-paginator
+      [length]="list.totalItems()"
+      [pageIndex]="list.pageIndex()"
+      [pageSize]="list.pageSize()"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="list.onPage($event)"
+    />
+  }
+</ng-container>

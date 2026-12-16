@@ -1,0 +1,171 @@
+<ng-container *transloco="let t">
+  <h2 mat-dialog-title>{{ t(data.unit ? 'units.form.editTitle' : 'units.form.createTitle') }}</h2>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-dialog-content class="content">
+      <div class="row">
+        <mat-form-field>
+          <mat-label>{{ t('units.fields.type') }}</mat-label>
+          <mat-select formControlName="type" data-testid="unit-type">
+            @for (unitType of unitTypes; track unitType) {
+              <mat-option [value]="unitType" [attr.data-testid]="'unit-type-' + unitType">
+                {{ t('units.types.' + unitType) }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('units.fields.name') }}</mat-label>
+          <input matInput formControlName="name" data-testid="unit-name" />
+          @if (message('name'); as m) {
+            <mat-error data-testid="unit-name-error">{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <div class="row">
+        @if (data.buildings.length > 1) {
+          <mat-form-field>
+            <mat-label>{{ t('units.fields.building') }}</mat-label>
+            <mat-select formControlName="buildingId" data-testid="unit-building">
+              @for (building of data.buildings; track building.id) {
+                <mat-option [value]="building.id">{{ building.name }}</mat-option>
+              }
+            </mat-select>
+            @if (message('buildingId'); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+        }
+        <mat-form-field>
+          <mat-label>{{ t('units.fields.floor') }}</mat-label>
+          <input matInput formControlName="floor" data-testid="unit-floor" />
+          <mat-hint>{{ t('units.floorHint') }}</mat-hint>
+          @if (message('floor'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('units.fields.areaSqm') }}</mat-label>
+          <input
+            matInput
+            type="number"
+            step="0.01"
+            formControlName="areaSqm"
+            data-testid="unit-area"
+          />
+          <span matTextSuffix>m²</span>
+          @if (message('areaSqm'); as m) {
+            <mat-error data-testid="unit-area-error">{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('units.fields.heatedAreaSqm') }}</mat-label>
+          <input
+            matInput
+            type="number"
+            step="0.01"
+            min="0"
+            formControlName="heatedAreaSqm"
+            data-testid="unit-heated-area"
+          />
+          <span matTextSuffix>m²</span>
+          <mat-hint>{{ t('units.heatedAreaHint') }}</mat-hint>
+        </mat-form-field>
+      </div>
+
+      @if (hasLivingDetails(type())) {
+        <div class="row" data-testid="unit-living-details">
+          <mat-form-field>
+            <mat-label>{{ t('units.fields.numberOfRooms') }}</mat-label>
+            <input
+              matInput
+              type="number"
+              step="0.5"
+              formControlName="numberOfRooms"
+              data-testid="unit-rooms"
+            />
+            @if (message('numberOfRooms'); as m) {
+              <mat-error data-testid="unit-rooms-error">{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('units.fields.numberOfBathrooms') }}</mat-label>
+            <input matInput type="number" formControlName="numberOfBathrooms" />
+            @if (message('numberOfBathrooms'); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('units.fields.numberOfBalconies') }}</mat-label>
+            <input matInput type="number" formControlName="numberOfBalconies" />
+            @if (message('numberOfBalconies'); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('units.fields.numberOfFloors') }}</mat-label>
+            <input matInput type="number" formControlName="numberOfFloors" />
+            @if (message('numberOfFloors'); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+        <div class="checks">
+          <mat-checkbox formControlName="hasGarden">{{ t('units.fields.hasGarden') }}</mat-checkbox>
+          <mat-checkbox formControlName="hasKitchenRoom">{{
+            t('units.fields.hasKitchenRoom')
+          }}</mat-checkbox>
+          <mat-checkbox formControlName="hasBuiltInKitchen">{{
+            t('units.fields.hasBuiltInKitchen')
+          }}</mat-checkbox>
+        </div>
+        <mat-form-field>
+          <mat-label>{{ t('units.fields.yearOfLastRenovation') }}</mat-label>
+          <input matInput type="number" formControlName="yearOfLastRenovation" />
+          @if (message('yearOfLastRenovation'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+      }
+
+      @if (canBeSubsidized(type()) && germanLaw(data.jurisdiction)) {
+        <div class="row">
+          <mat-checkbox formControlName="subsidizedHousing" data-testid="unit-subsidized">
+            {{ t('units.fields.subsidizedHousing') }}
+          </mat-checkbox>
+          @if (subsidized()) {
+            <mat-form-field>
+              <mat-label>{{ t('units.fields.subsidyBindingUntil') }}</mat-label>
+              <input
+                [matDatepicker]="pickerSubsidybindinguntil"
+                matInput
+                formControlName="subsidyBindingUntil"
+                data-testid="unit-subsidy-until"
+              />
+              <mat-datepicker-toggle matIconSuffix [for]="pickerSubsidybindinguntil" />
+              <mat-datepicker #pickerSubsidybindinguntil />
+              @if (message('subsidyBindingUntil'); as m) {
+                <mat-error data-testid="unit-subsidy-until-error">{{
+                  t(m.key, m.params)
+                }}</mat-error>
+              }
+            </mat-form-field>
+          }
+        </div>
+      }
+
+      <mat-form-field>
+        <mat-label>{{ t('units.fields.description') }}</mat-label>
+        <textarea matInput formControlName="description" rows="2"></textarea>
+        @if (message('description'); as m) {
+          <mat-error>{{ t(m.key, m.params) }}</mat-error>
+        }
+      </mat-form-field>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" mat-dialog-close>{{ t('common.cancel') }}</button>
+      <button matButton="filled" type="submit" data-testid="unit-save" [disabled]="saving()">
+        {{ t('common.save') }}
+      </button>
+    </mat-dialog-actions>
+  </form>
+</ng-container>

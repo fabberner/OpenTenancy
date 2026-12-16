@@ -1,0 +1,185 @@
+<ng-container *transloco="let t">
+  <ot-page-header>
+    <div class="ot-title">
+      <h1>{{ t('properties.title') }}</h1>
+      <ot-help-link chapter="properties" anchor="list" />
+    </div>
+    <ng-container ngProjectAs="[pageHeaderActions]">
+      @if (currentUser.canEditMasterData()) {
+        <span class="actions">
+          <button matButton type="button" data-testid="property-import" (click)="importFile()">
+            <mat-icon>upload_file</mat-icon>
+            {{ t('properties.import.action') }}
+          </button>
+          <!-- Requirement 156: a whole property with owners, tenants, leases, meters and accounts. -->
+          <button
+            matButton
+            type="button"
+            data-testid="property-workbook"
+            (click)="importWorkbook()"
+          >
+            <mat-icon>table_view</mat-icon>
+            {{ t('properties.workbook.action') }}
+          </button>
+          <button matButton="filled" type="button" data-testid="property-create" (click)="create()">
+            <mat-icon>add</mat-icon>
+            {{ t('properties.create') }}
+          </button>
+        </span>
+      }
+    </ng-container>
+  </ot-page-header>
+
+  <ot-list-toolbar
+    [list]="list"
+    [searchLabel]="t('properties.search')"
+    searchTestId="property-search"
+  >
+    <ot-filter-chip
+      [list]="list"
+      name="kind"
+      [label]="t('properties.fields.kind')"
+      [options]="kindOptions()"
+      testId="property-filter-kind"
+    />
+    <ot-toggle-chip
+      [list]="list"
+      name="mine"
+      [label]="t('properties.onlyMine')"
+      testId="property-only-mine"
+    />
+    <ot-toggle-chip
+      [list]="list"
+      name="archived"
+      [label]="t('properties.showArchived')"
+      testId="property-show-archived"
+    />
+    <!-- Requirement 137: list or grid of picture tiles, remembered in the browser. -->
+    <ot-view-switch
+      [options]="[
+        {
+          value: 'list',
+          icon: 'view_list',
+          label: t('properties.view.list'),
+          testId: 'property-view-list',
+        },
+        {
+          value: 'grid',
+          icon: 'grid_view',
+          label: t('properties.view.grid'),
+          testId: 'property-view-grid',
+        },
+      ]"
+      [value]="view()"
+      (valueChange)="setView($any($event))"
+      [label]="t('properties.view.label')"
+    />
+  </ot-list-toolbar>
+
+  @if (list.isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (list.error()) {
+    <ot-notice tone="error" role="alert">{{ t('common.errors.loadFailed') }}</ot-notice>
+  } @else if (view() === 'grid') {
+    <div class="property-grid" data-testid="property-grid">
+      @for (property of list.items(); track property.id) {
+        <ot-property-tile [property]="property" />
+      } @empty {
+        <ot-empty-state icon="apartment" [text]="t('properties.empty')" />
+      }
+    </div>
+    <mat-paginator
+      [length]="list.totalItems()"
+      [pageIndex]="list.pageIndex()"
+      [pageSize]="list.pageSize()"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="list.onPage($event)"
+    />
+  } @else {
+    <table
+      mat-table
+      otPhoneCards="name"
+      [phoneHidden]="['buildingCount']"
+      matSort
+      [matSortActive]="list.sortActive()"
+      [matSortDirection]="list.sortDirection()"
+      class="table"
+      [dataSource]="list.items()"
+      (matSortChange)="list.onSort($event)"
+      data-testid="property-table"
+    >
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('properties.fields.name') }}</th>
+        <td mat-cell *matCellDef="let property">
+          <span class="name">
+            @if (property.coverDocumentId) {
+              <ot-thumbnail
+                class="cover"
+                [documentId]="property.coverDocumentId"
+                [attr.data-testid]="'property-cover-' + property.id"
+              />
+            }
+            <a
+              [routerLink]="['/properties', property.id]"
+              [attr.data-testid]="'property-link-' + property.id"
+              >{{ property.name }}</a
+            >
+            <!-- Requirement 125: pinned notes; requirement 221: the first one for who may read notes. -->
+            @if (property.pinnedNotes > 0) {
+              <mat-icon
+                inline
+                class="pinned-notes"
+                [attr.aria-label]="pinnedNoteText(property, t)"
+                [matTooltip]="pinnedNoteText(property, t)"
+                [attr.data-testid]="'property-pinned-notes-' + property.id"
+                >keep</mat-icon
+              >
+            }
+          </span>
+          @if (property.archived) {
+            <mat-chip class="archived" disabled>{{ t('properties.archived') }}</mat-chip>
+          }
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="city">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>
+          {{ t('properties.fields.address') }}
+        </th>
+        <td mat-cell *matCellDef="let property">{{ formatAddress(property.address) }}</td>
+      </ng-container>
+      <ng-container matColumnDef="buildingCount">
+        <th mat-header-cell *matHeaderCellDef class="number">
+          {{ t('properties.fields.buildingCount') }}
+        </th>
+        <td mat-cell *matCellDef="let property" class="number">{{ property.buildingCount }}</td>
+      </ng-container>
+      <ng-container matColumnDef="unitCount">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header="units" class="number">
+          {{ t('properties.fields.unitCount') }}
+        </th>
+        <td mat-cell *matCellDef="let property" class="number">{{ property.unitCount }}</td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr
+        mat-row
+        otRowLink
+        *matRowDef="let property; columns: columns"
+        [attr.data-testid]="'property-row-' + property.id"
+      ></tr>
+      <tr class="mat-row" *matNoDataRow>
+        <td class="mat-cell empty" [attr.colspan]="columns.length">{{ t('properties.empty') }}</td>
+      </tr>
+    </table>
+
+    <mat-paginator
+      [length]="list.totalItems()"
+      [pageIndex]="list.pageIndex()"
+      [pageSize]="list.pageSize()"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="list.onPage($event)"
+    />
+  }
+</ng-container>

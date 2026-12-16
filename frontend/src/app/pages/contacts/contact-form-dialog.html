@@ -1,0 +1,257 @@
+<ng-container *transloco="let t">
+  <h2 mat-dialog-title>
+    {{ t(data.contact ? 'contacts.form.editTitle' : 'contacts.form.createTitle') }}
+  </h2>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-dialog-content class="content">
+      <mat-button-toggle-group
+        formControlName="kind"
+        class="kind"
+        data-testid="contact-kind"
+        [attr.aria-label]="t('contacts.fields.kind')"
+      >
+        <mat-button-toggle value="PERSON" data-testid="contact-kind-person">{{
+          t('contacts.kinds.PERSON')
+        }}</mat-button-toggle>
+        <mat-button-toggle value="COMPANY" data-testid="contact-kind-company">{{
+          t('contacts.kinds.COMPANY')
+        }}</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      @if (kind() === 'PERSON') {
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('contacts.fields.salutation') }}</mat-label>
+            <mat-select formControlName="salutation" data-testid="contact-salutation">
+              @for (salutation of salutations(); track salutation) {
+                <mat-option [value]="salutation">{{
+                  t('contacts.salutations.' + salutation)
+                }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('contacts.fields.academicTitle') }}</mat-label>
+            <mat-select formControlName="academicTitle" data-testid="contact-academic-title">
+              <mat-option value="">{{ t('contacts.noTitle') }}</mat-option>
+              @for (title of titles(); track title) {
+                <mat-option [value]="title">{{ title }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('contacts.fields.firstName') }}</mat-label>
+            <input matInput formControlName="firstName" data-testid="contact-first-name" />
+            @if (message('firstName'); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('contacts.fields.lastName') }}</mat-label>
+            <input matInput formControlName="lastName" data-testid="contact-last-name" />
+            @if (message('lastName'); as m) {
+              <mat-error data-testid="contact-last-name-error">{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      } @else {
+        <mat-form-field>
+          <mat-label>{{ t('contacts.fields.companyName') }}</mat-label>
+          <input matInput formControlName="companyName" data-testid="contact-company-name" />
+          @if (message('companyName'); as m) {
+            <mat-error>{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+      }
+
+      <mat-form-field>
+        <mat-label>{{ t('contacts.fields.email') }}</mat-label>
+        <input matInput type="email" formControlName="email" data-testid="contact-email" />
+        @if (message('email'); as m) {
+          <mat-error data-testid="contact-email-error">{{ t(m.key, m.params) }}</mat-error>
+        }
+      </mat-form-field>
+      <div class="row">
+        <mat-form-field>
+          <mat-label>{{ t('contacts.fields.phoneLandline') }}</mat-label>
+          <input
+            matInput
+            type="tel"
+            formControlName="phoneLandline"
+            data-testid="contact-landline"
+            (blur)="formatPhone('phoneLandline')"
+          />
+          @if (message('phoneLandline'); as m) {
+            <mat-error data-testid="contact-landline-error">{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>{{ t('contacts.fields.phoneMobile') }}</mat-label>
+          <input
+            matInput
+            type="tel"
+            formControlName="phoneMobile"
+            data-testid="contact-mobile"
+            (blur)="formatPhone('phoneMobile')"
+          />
+          @if (message('phoneMobile'); as m) {
+            <mat-error data-testid="contact-mobile-error">{{ t(m.key, m.params) }}</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      @if (kind() === 'PERSON') {
+        <ng-container formGroupName="personalDetails">
+          <h3>{{ t('contacts.personalDetails') }}</h3>
+          <p class="hint">{{ t('contacts.personalDetailsHint') }}</p>
+          <div class="row">
+            <mat-form-field>
+              <mat-label>{{ t('contacts.fields.dateOfBirth') }}</mat-label>
+              <input
+                [matDatepicker]="pickerDateofbirth"
+                matInput
+                min="1900-01-01"
+                formControlName="dateOfBirth"
+                data-testid="contact-date-of-birth"
+              />
+              <mat-datepicker-toggle matIconSuffix [for]="pickerDateofbirth" />
+              <mat-datepicker #pickerDateofbirth />
+              @if (message('personalDetails.dateOfBirth'); as m) {
+                <mat-error>{{ t(m.key, m.params) }}</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('contacts.fields.placeOfBirth') }}</mat-label>
+              <input matInput formControlName="placeOfBirth" />
+            </mat-form-field>
+          </div>
+          <div class="row">
+            <mat-form-field>
+              <mat-label>{{ t('contacts.fields.nationality') }}</mat-label>
+              <mat-select formControlName="nationality" data-testid="contact-nationality">
+                <mat-select-trigger>
+                  @if (form.controls.personalDetails.controls.nationality.value; as code) {
+                    <span class="ot-flag-value"
+                      ><ot-flag [country]="code" /><span class="ot-flag-name" otTruncated>{{
+                        countryName(code)
+                      }}</span></span
+                    >
+                  } @else {
+                    {{ t('contacts.noNationality') }}
+                  }
+                </mat-select-trigger>
+                <mat-option value="">{{ t('contacts.noNationality') }}</mat-option>
+                <mat-optgroup [label]="t('countries.frequent')">
+                  @for (c of countries().frequent; track c.code) {
+                    <mat-option [value]="c.code"
+                      ><ot-flag [country]="c.code" /><span class="ot-flag-name" otTruncated>{{
+                        c.name
+                      }}</span></mat-option
+                    >
+                  }
+                </mat-optgroup>
+                <mat-optgroup [label]="t('countries.all')">
+                  @for (c of countries().others; track c.code) {
+                    <mat-option [value]="c.code"
+                      ><ot-flag [country]="c.code" /><span class="ot-flag-name" otTruncated>{{
+                        c.name
+                      }}</span></mat-option
+                    >
+                  }
+                </mat-optgroup>
+              </mat-select>
+              @if (message('personalDetails.nationality'); as m) {
+                <mat-error>{{ t(m.key, m.params) }}</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('contacts.fields.idCardNumber') }}</mat-label>
+              <input matInput formControlName="idCardNumber" data-testid="contact-id-card" />
+              @if (message('personalDetails.idCardNumber'); as m) {
+                <mat-error>{{ t(m.key, m.params) }}</mat-error>
+              }
+            </mat-form-field>
+          </div>
+        </ng-container>
+      }
+
+      <div class="row service-provider">
+        <mat-checkbox formControlName="serviceProvider" data-testid="contact-service-provider">
+          {{ t('contacts.fields.serviceProvider') }}
+        </mat-checkbox>
+        @if (serviceProvider()) {
+          <mat-form-field>
+            <mat-label>{{ t('contacts.fields.trades') }}</mat-label>
+            <mat-select formControlName="trades" multiple data-testid="contact-trade">
+              @for (trade of trades(); track trade) {
+                <mat-option [value]="trade">{{ trade }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('contacts.fields.emergencyPhone') }}</mat-label>
+            <input
+              matInput
+              type="tel"
+              formControlName="emergencyPhone"
+              data-testid="contact-emergency-phone"
+            />
+            @if (message('emergencyPhone'); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('contacts.fields.vatId') }}</mat-label>
+            <input matInput formControlName="vatId" data-testid="contact-vat-id" />
+            <mat-hint>{{ t('contacts.vatIdHint') }}</mat-hint>
+            @if (message('vatId'); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+        }
+      </div>
+
+      <mat-form-field>
+        <mat-label>{{ t('contacts.fields.correspondenceLanguage') }}</mat-label>
+        <mat-select formControlName="correspondenceLanguage" data-testid="contact-language">
+          <mat-select-trigger>
+            @if (form.controls.correspondenceLanguage.value; as language) {
+              <span class="ot-flag-value"
+                ><ot-flag [language]="language" /><span class="ot-flag-name" otTruncated>{{
+                  t('languages.' + language)
+                }}</span></span
+              >
+            } @else {
+              {{ t('contacts.organizationLanguage') }}
+            }
+          </mat-select-trigger>
+          <mat-option value="">{{ t('contacts.organizationLanguage') }}</mat-option>
+          <mat-option value="de"
+            ><ot-flag language="de" /><span class="ot-flag-name" otTruncated>{{
+              t('languages.de')
+            }}</span></mat-option
+          >
+          <mat-option value="en"
+            ><ot-flag language="en" /><span class="ot-flag-name" otTruncated>{{
+              t('languages.en')
+            }}</span></mat-option
+          >
+        </mat-select>
+        <mat-hint>{{ t('contacts.correspondenceLanguageHint') }}</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field>
+        <mat-label>{{ t('contacts.fields.description') }}</mat-label>
+        <textarea matInput formControlName="description" rows="2"></textarea>
+      </mat-form-field>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" mat-dialog-close>{{ t('common.cancel') }}</button>
+      <button matButton="filled" type="submit" data-testid="contact-save" [disabled]="saving()">
+        {{ t('common.save') }}
+      </button>
+    </mat-dialog-actions>
+  </form>
+</ng-container>

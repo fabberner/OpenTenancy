@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0071-document-templates" author="opentenancy">
+        <comment>
+            Own copies of document templates per organization and language (requirement 056, decisions 156-159).
+            Without a row the shipped template of the application is used; "reset" deletes the row. shipped_hash
+            identifies the shipped version a copy was based on, so a newer shipped version can be pointed out.
+        </comment>
+        <createTable tableName="document_template">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="document_template_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="language" type="varchar(2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="body" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="shipped_hash" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="document_template" columnNames="tenant_id, type, language"
+                             constraintName="document_template_tenant_id_type_language_key"/>
+        <addForeignKeyConstraint baseTableName="document_template" baseColumnNames="tenant_id"
+                                 constraintName="document_template_tenant_id_fkey"
+                                 referencedTableName="organization" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="document_template" baseColumnNames="created_by"
+                                 constraintName="document_template_created_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="document_template" baseColumnNames="updated_by"
+                                 constraintName="document_template_updated_by_fkey"
+                                 referencedTableName="app_user" referencedColumnNames="id"/>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE document_template ADD CONSTRAINT document_template_language_check CHECK (language IN ('de', 'en'));
+ALTER TABLE document_template ADD CONSTRAINT document_template_body_check CHECK (length(body) <= 200000);
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON document_template
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON document_template
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+ALTER TABLE document_template ENABLE ROW LEVEL SECURITY;
+ALTER TABLE document_template FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON document_template
+    USING (tenant_id = current_tenant_id())
+    WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE document_template;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

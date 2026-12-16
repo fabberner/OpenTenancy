@@ -1,0 +1,126 @@
+# Dependabot version updates: weekly on Monday morning, minor and patch updates of an ecosystem in one pull request,
+# major updates as single pull requests so they are taken on deliberately. Security updates come right away,
+# independent of this schedule (enabled in the repository settings).
+version: 2
+
+updates:
+  # Backend: libs.versions.toml, build.gradle.kts (Spring Boot BOM) and the Gradle wrapper.
+  - package-ecosystem: gradle
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 10
+    groups:
+      gradle-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Liquibase 5 is under the Functional Source License, not compatible with the AGPL-3.0 (requirement 097,
+      # decision 285); 4.x stays.
+      - dependency-name: org.liquibase:liquibase-core
+        versions: [">= 5"]
+
+  # Frontend: package.json and package-lock.json.
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 10
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 needs Angular support (Angular 22 accepts >=6.0 <6.1; decision 312). Look again with Angular 23.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+
+  # pdf.js for the help screenshots of PDFs (requirement 224); a tool only, not part of the application.
+  - package-ecosystem: npm
+    directory: /frontend/help-screenshots/pdf
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 2
+    groups:
+      help-pdf-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Desktop app (requirement 099); Electron majors bring a new Chromium and are reviewed one by one.
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      desktop-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 needs typescript-eslint support (8.x accepts <6.1; decision 312). Look again with its next major.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+
+  # Apps for Android and iOS (requirement 123, ADR-043; requirement 223). Capacitor majors come as single pull requests,
+  # because they need `npx cap migrate` of the native projects.
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      mobile-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 needs typescript-eslint support (8.x accepts <6.1; decision 312). Look again with its next major.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+
+  # Workflows: actions pinned by commit SHA with the version as comment.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Base images of the backend and frontend images.
+  - package-ecosystem: docker
+    directories:
+      - /backend
+      - /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    groups:
+      docker-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Images of the local stack (PostgreSQL, Keycloak, SeaweedFS, Mailpit).
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    groups:
+      compose-minor-and-patch:
+        update-types: [minor, patch]

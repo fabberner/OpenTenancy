@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>[[${heading}]]: [[${listing}]]</title>
+</head>
+<body>
+  <p th:text="${text.greeting}">Guten Tag,</p>
+  <p th:text="${message}">vielen Dank für Ihre Anfrage. Über den folgenden Link sehen Sie den Stand Ihrer Bewerbung.</p>
+  <p th:text="${link}">https://hausverwaltung.example/application/abc</p>
+  <p th:text="${text.privacy}">Ihre Angaben werden nur für die Vermietung dieser Wohnung verwendet.</p>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0067-pictures" author="opentenancy">
+        <comment>
+            Pictures of properties and units (requirement 049, decision 145): a picture type and a caption for
+            documents of category PICTURE, a cover picture per property and unit, and the selection list of the
+            picture types. Thumbnails are stored next to the original (storage key + ".thumb").
+        </comment>
+        <addColumn tableName="document">
+            <column name="picture_type" type="varchar(50)"/>
+            <column name="caption" type="varchar(200)"/>
+        </addColumn>
+        <addColumn tableName="property">
+            <column name="cover_document_id" type="bigint"/>
+        </addColumn>
+        <addColumn tableName="unit">
+            <column name="cover_document_id" type="bigint"/>
+        </addColumn>
+        <createIndex indexName="property_cover_document_id_idx" tableName="property">
+            <column name="cover_document_id"/>
+        </createIndex>
+        <createIndex indexName="unit_cover_document_id_idx" tableName="unit">
+            <column name="cover_document_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE document ADD CONSTRAINT document_picture_type_check
+    CHECK (picture_type IS NULL OR category = 'PICTURE');
+ALTER TABLE property ADD CONSTRAINT property_cover_document_id_tenant_id_fkey
+    FOREIGN KEY (cover_document_id, tenant_id) REFERENCES document (id, tenant_id)
+    ON DELETE SET NULL (cover_document_id);
+ALTER TABLE unit ADD CONSTRAINT unit_cover_document_id_tenant_id_fkey
+    FOREIGN KEY (cover_document_id, tenant_id) REFERENCES document (id, tenant_id)
+    ON DELETE SET NULL (cover_document_id);
+
+ALTER TABLE selection_list DROP CONSTRAINT selection_list_list_check;
+ALTER TABLE selection_list ADD CONSTRAINT selection_list_list_check
+    CHECK (list IN ('SALUTATION', 'ACADEMIC_TITLE', 'COUNTRY', 'TRADE', 'PICTURE_TYPE'));
+
+-- Existing pictures get the type "other".
+UPDATE document SET picture_type = 'OTHER' WHERE category = 'PICTURE';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM selection_list WHERE list = 'PICTURE_TYPE';
+ALTER TABLE selection_list DROP CONSTRAINT selection_list_list_check;
+ALTER TABLE selection_list ADD CONSTRAINT selection_list_list_check
+    CHECK (list IN ('SALUTATION', 'ACADEMIC_TITLE', 'COUNTRY', 'TRADE'));
+ALTER TABLE unit DROP CONSTRAINT unit_cover_document_id_tenant_id_fkey;
+ALTER TABLE property DROP CONSTRAINT property_cover_document_id_tenant_id_fkey;
+ALTER TABLE document DROP CONSTRAINT document_picture_type_check;
+DROP INDEX unit_cover_document_id_idx;
+DROP INDEX property_cover_document_id_idx;
+ALTER TABLE unit DROP COLUMN cover_document_id;
+ALTER TABLE property DROP COLUMN cover_document_id;
+ALTER TABLE document DROP COLUMN caption;
+ALTER TABLE document DROP COLUMN picture_type;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

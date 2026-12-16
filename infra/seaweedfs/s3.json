@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "opentenancy",
+      "credentials": [{"accessKey": "ot_dev", "secretKey": "ot_dev_only_secret"}],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

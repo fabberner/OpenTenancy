@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Hausordnung</title>
+  <style>
+    @page { size: A4; margin: 25mm 20mm 25mm 25mm; }
+    body { font-family: 'Liberation Sans'; font-size: 10pt; color: #000; line-height: 1.45; }
+    h1 { font-size: 16pt; font-weight: bold; margin: 0 0 1mm; }
+    h2 { font-size: 11pt; font-weight: bold; margin: 5mm 0 1.5mm; page-break-after: avoid; }
+    p { margin: 0 0 2mm; }
+    .muted { color: #555; }
+    ul { margin: 0 0 2mm; padding-left: 5mm; }
+    li { margin: 0 0 1mm; }
+    .section { page-break-inside: avoid; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${title}">Hausordnung</h1>
+  <p class="muted"><span th:text="${property}">Wohnanlage Lindenhof</span> · <span th:text="${address}">Lindenstraße 12, 10969 Berlin</span></p>
+  <div class="section" th:each="section : ${sections}">
+    <h2 th:text="${section.title}">Ruhezeiten</h2>
+    <th:block th:each="block : ${section.blocks}">
+      <p th:if="${block.text}" th:text="${block.text}">Nachtruhe ist von 22:00 bis 06:00 Uhr.</p>
+      <ul th:if="${block.items}">
+        <li th:each="item : ${block.items}" th:text="${item}">Fahrräder im Fahrradkeller abstellen</li>
+      </ul>
+    </th:block>
+  </div>
+</body>
+</html>

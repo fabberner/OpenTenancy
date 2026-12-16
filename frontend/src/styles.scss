@@ -1,0 +1,1178 @@
+// Include theming for Angular Material with `mat.theme()`.
+// This Sass mixin will define CSS variables that are used for styling Angular Material
+// components according to the Material 3 design spec.
+// Learn more about theming and how to use it for your application's
+// custom components at https://material.angular.dev/guide/theming
+@use 'sass:map';
+@use '@angular/material' as mat;
+// The palettes of the colour schemes (requirement 126, decisions 354, 365), each generated from one seed colour by
+// `ng generate @angular/material:theme-color`: the OpenTenancy blue #2f4db3 (decision 326, the default), green #2e7d32,
+// teal #00796b, violet #6a3fb5, burgundy #8e2c48 and graphite #4a5560.
+@use './themes/blue/theme-colors' as theme-colors;
+@use './themes/green/theme-colors' as green-palettes;
+@use './themes/teal/theme-colors' as teal-palettes;
+@use './themes/violet/theme-colors' as violet-palettes;
+@use './themes/burgundy/theme-colors' as burgundy-palettes;
+@use './themes/graphite/theme-colors' as graphite-palettes;
+@use 'spacing';
+@use 'breakpoints' as bp;
+
+html {
+  height: 100%;
+  @include mat.theme(
+    (
+      color: (
+        primary: theme-colors.$primary-palette,
+        tertiary: theme-colors.$tertiary-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+// Users who ask for more contrast get the high-contrast variant of the palettes.
+@media (prefers-contrast: more) {
+  html {
+    @include theme-colors.high-contrast-overrides(color-scheme);
+  }
+}
+
+// The scheme of the organization is a class on <html> (core/theme/theme.ts); only the colour tokens change.
+@mixin scheme($palettes) {
+  @include mat.theme(
+    (
+      color: (
+        primary: map.get($palettes, primary),
+        tertiary: map.get($palettes, tertiary),
+      ),
+    )
+  );
+}
+
+html.scheme-green {
+  @include scheme(
+    (
+      primary: green-palettes.$primary-palette,
+      tertiary: green-palettes.$tertiary-palette,
+    )
+  );
+}
+
+html.scheme-teal {
+  @include scheme(
+    (
+      primary: teal-palettes.$primary-palette,
+      tertiary: teal-palettes.$tertiary-palette,
+    )
+  );
+}
+
+html.scheme-violet {
+  @include scheme(
+    (
+      primary: violet-palettes.$primary-palette,
+      tertiary: violet-palettes.$tertiary-palette,
+    )
+  );
+}
+
+html.scheme-burgundy {
+  @include scheme(
+    (
+      primary: burgundy-palettes.$primary-palette,
+      tertiary: burgundy-palettes.$tertiary-palette,
+    )
+  );
+}
+
+html.scheme-graphite {
+  @include scheme(
+    (
+      primary: graphite-palettes.$primary-palette,
+      tertiary: graphite-palettes.$tertiary-palette,
+    )
+  );
+}
+
+@media (prefers-contrast: more) {
+  html.scheme-green {
+    @include green-palettes.high-contrast-overrides(color-scheme);
+  }
+  html.scheme-teal {
+    @include teal-palettes.high-contrast-overrides(color-scheme);
+  }
+  html.scheme-violet {
+    @include violet-palettes.high-contrast-overrides(color-scheme);
+  }
+  html.scheme-burgundy {
+    @include burgundy-palettes.high-contrast-overrides(color-scheme);
+  }
+  html.scheme-graphite {
+    @include graphite-palettes.high-contrast-overrides(color-scheme);
+  }
+}
+
+// Spacing steps (requirement 190, decision 554): --ot-space-1 … --ot-space-6.
+html {
+  @include spacing.custom-properties;
+}
+
+// Material 3 limits dialogs to 560px; the dialogs have three widths up to 56rem (requirement 190, decision 553,
+// core/dialog/dialog-size.ts). Phones show them full screen (below).
+html {
+  @include mat.dialog-overrides(
+    (
+      container-max-width: 56rem,
+    )
+  );
+}
+
+// Requirement 090 (WCAG 1.4.3): the label of a focused filled field in the primary colour reached only 3.97:1 on the
+// field container; the darker "on primary container" keeps the colour hint with enough contrast in both modes.
+html {
+  @include mat.form-field-overrides(
+    (
+      filled-focus-label-text-color: var(--mat-sys-on-primary-container),
+    )
+  );
+}
+
+// Light and dark mode (requirement 053): the Material tokens use light-dark(), so the color scheme of the root
+// element decides. By default the system setting applies; the user's choice sets a class (core/theme/theme.ts).
+html {
+  color-scheme: light dark;
+
+  &.theme-light {
+    color-scheme: light;
+  }
+
+  &.theme-dark {
+    color-scheme: dark;
+  }
+}
+
+// Charts (requirement 068, ADR-035; palette of requirement 088): eight categorical series colours in a fixed order,
+// each with its own step for light and dark mode, checked together for colour-vision deficiency (adjacent pairs) and
+// contrast; read by core/charts. Assign them in order and by entity, never by rank. Light slots 2-5 are below 3:1 on
+// the light surface, so every chart also has its table view, a legend and tooltips.
+:root {
+  --ot-chart-1: light-dark(#2a78d6, #3987e5);
+  --ot-chart-2: light-dark(#eb6834, #d95926);
+  --ot-chart-3: light-dark(#1baf7a, #199e70);
+  --ot-chart-4: light-dark(#eda100, #c98500);
+  --ot-chart-5: light-dark(#e87ba4, #d55181);
+  --ot-chart-6: light-dark(#008300, #0ca30c);
+  --ot-chart-7: light-dark(#6250d6, #9085e9);
+  --ot-chart-8: light-dark(#e34948, #e66767);
+  // Status (e.g. paid, late, missing): reserved, never a series colour, always with a label.
+  --ot-status-good: #0ca30c;
+  --ot-status-warning: #fab219;
+  --ot-status-serious: #ec835a;
+  --ot-status-critical: #d03b3b;
+  --ot-status-neutral: light-dark(#9a9a9a, #6f6f6f);
+  // Money coming in and going out (requirement 122): text colours with at least 4.5:1 on the surfaces, always with
+  // sign and icon (core/money.ts).
+  --ot-income: light-dark(#1b6b36, #7fd69b);
+  --ot-expense: light-dark(#b3261e, #ffb4ab);
+  // Tones of status chips and notices (requirement 191, decisions 557–558) that Material has no role for; info,
+  // neutral and error use the containers of the theme. Every pair has at least 7:1 in both modes.
+  --ot-tone-success-bg: light-dark(#d4edd0, #1f3d24);
+  --ot-tone-success-fg: light-dark(#14532d, #b4e5ad);
+  --ot-tone-warning-bg: light-dark(#ffe3b8, #4d3200);
+  --ot-tone-warning-fg: light-dark(#663c00, #ffd59e);
+}
+
+body {
+  // Set a default background, font and text colors for the application using
+  // Angular Material's system-level CSS variables. Learn more about these
+  // variables at https://material.angular.dev/guide/system-variables
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+
+  // Reset the user agent margin.
+  margin: 0;
+  height: 100%;
+}
+/* You can add global styles to this file, and also import other style files */
+
+// Tabs of detail pages (requirement 044): space between the tab bar and the content.
+.detail-tabs {
+  margin-top: 0.5rem;
+
+  .mat-mdc-tab-body-content {
+    padding-top: 1rem;
+  }
+}
+
+// A list toolbar at the top of a tab keeps the distance to the tab bar, as on the list pages (requirement 121);
+// detail tabs have that space already.
+// The toolbar is a block, otherwise its top margin has no effect (requirement 134: the search field sat on the tabs).
+ot-list-toolbar {
+  display: block;
+}
+
+.mat-mdc-tab-body-content > ot-list-toolbar:first-child {
+  margin-top: 1.5rem;
+}
+
+.detail-tabs .mat-mdc-tab-body-content > ot-list-toolbar:first-child {
+  margin-top: 0;
+}
+
+// Sortable number columns: the title and its sort arrow are right-aligned like the numbers (requirement 043).
+th.number .mat-sort-header-container {
+  justify-content: flex-end;
+}
+
+// Printing (e.g. a help chapter, requirement 033): only the page content, without toolbar and menu.
+@media print {
+  html,
+  html.theme-dark {
+    color-scheme: light;
+  }
+
+  .mat-toolbar,
+  .mat-sidenav,
+  .portal-nav {
+    display: none !important;
+  }
+
+  .mat-sidenav-content {
+    margin-left: 0 !important;
+  }
+}
+
+// Headings keep the browser's sizes but inherited the 20 px line height of the body text, so a title on two lines
+// overlapped itself on phones (requirement 196).
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+// A page or section title with its "?" help button (requirement 033).
+.ot-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+// Form dialogs whose form sits inside the dialog content (e.g. writing a letter): one field below the other.
+.mat-mdc-dialog-content > form {
+  display: flex;
+  flex-direction: column;
+}
+
+// Portal pages: one column on phones, two side by side on wide screens (cards, lists, forms).
+.portal-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@include bp.desktop {
+  .portal-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+// Interactive tour (requirement 052): driver.js popovers in the colours of the theme (light and dark).
+.driver-popover.ot-tour {
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+  border-radius: var(--mat-sys-corner-large);
+  box-shadow: var(--mat-sys-level3);
+  max-width: min(22rem, calc(100vw - 2rem));
+  font: var(--mat-sys-body-medium);
+
+  .driver-popover-title {
+    font: var(--mat-sys-title-medium);
+  }
+
+  .driver-popover-description {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .driver-popover-progress-text {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .driver-popover-close-btn {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .driver-popover-footer button {
+    border: 1px solid var(--mat-sys-outline);
+    border-radius: var(--mat-sys-corner-full);
+    background: transparent;
+    color: var(--mat-sys-primary);
+    text-shadow: none;
+    padding: 0.375rem 0.875rem;
+    font: var(--mat-sys-label-large);
+  }
+
+  .driver-popover-footer .driver-popover-next-btn {
+    background: var(--mat-sys-primary);
+    border-color: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary);
+  }
+
+  .driver-popover-arrow-side-top.driver-popover-arrow {
+    border-top-color: var(--mat-sys-surface-container-high);
+  }
+  .driver-popover-arrow-side-bottom.driver-popover-arrow {
+    border-bottom-color: var(--mat-sys-surface-container-high);
+  }
+  .driver-popover-arrow-side-left.driver-popover-arrow {
+    border-left-color: var(--mat-sys-surface-container-high);
+  }
+  .driver-popover-arrow-side-right.driver-popover-arrow {
+    border-right-color: var(--mat-sys-surface-container-high);
+  }
+}
+
+// On phones every step is a bottom sheet over the full width.
+.driver-popover.ot-tour-phone {
+  position: fixed !important;
+  inset: auto 0 0 0 !important;
+  max-width: none;
+  width: 100%;
+  border-radius: var(--mat-sys-corner-extra-large) var(--mat-sys-corner-extra-large) 0 0;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+
+  .driver-popover-arrow {
+    display: none;
+  }
+}
+
+// Template editor (requirement 054): token colours of CodeMirror in light and dark mode; the editor itself takes the
+// Material tokens in its CodeMirror theme (core/template-editor/codemirror-editor.ts).
+.ot-template-editor-host {
+  .ot-tok-tag {
+    color: light-dark(#1a5fb4, #8ab4f8);
+  }
+  .ot-tok-attribute {
+    color: light-dark(#7a3e9d, #d7aefb);
+  }
+  .ot-tok-string {
+    color: light-dark(#26734d, #81c995);
+  }
+  .ot-tok-comment {
+    color: var(--mat-sys-on-surface-variant);
+    font-style: italic;
+  }
+  .ot-tok-property {
+    color: light-dark(#a3470a, #fcad70);
+  }
+  .ot-tok-number {
+    color: light-dark(#8a4b00, #fdd663);
+  }
+  .ot-tok-variable,
+  .ot-tok-variable span {
+    color: light-dark(#b3261e, #f2b8b5);
+    font-weight: 600;
+  }
+  .ot-tok-thymeleaf,
+  .ot-tok-thymeleaf span {
+    color: light-dark(#006a6a, #4fd8eb);
+    font-weight: 600;
+  }
+  .ot-tok-bold {
+    color: light-dark(#8a4b00, #fdd663);
+    font-weight: 700;
+  }
+}
+
+/* Text only for screen readers, e.g. the column headers of compact tables (requirement 107). */
+.ot-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+// Requirement 112: a profile picture next to a name in tables and lists.
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Look of OpenTenancy (requirement 108, decisions 327, 328, 343): cards that separate the areas, calm links in
+// tables and cards, tabs with icons, one shape for search fields. Shared styles instead of page-by-page changes.
+// ---------------------------------------------------------------------------------------------------------------
+
+// Cards: white (lowest container) on the page surface, a thin outline (also visible in forced colors), radius 16.
+html {
+  @include mat.card-overrides(
+    (
+      outlined-container-color: var(--mat-sys-surface-container-lowest),
+      outlined-container-shape: 16px,
+      outlined-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
+}
+
+// Actions of a card stay on one line each and wrap as whole buttons (requirement 192, decision 563).
+.mat-mdc-card-actions {
+  flex-wrap: wrap;
+  gap: var(--ot-space-1) var(--ot-space-2);
+
+  .mat-mdc-button-base {
+    white-space: nowrap;
+  }
+}
+
+// Tables are areas of their own: the same card surface, so lists and sections of detail pages stand apart.
+.mat-mdc-table {
+  background: var(--mat-sys-surface-container-lowest) !important;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+// The row of a table without content (requirement 191, decision 559): the look of ot-empty-state – its icon and the
+// muted text – inside the table.
+td.mat-cell.empty {
+  padding: var(--ot-space-4);
+  color: var(--mat-sys-on-surface-variant);
+
+  &::before {
+    content: 'inbox';
+    font-family: 'Material Symbols Outlined';
+    font-size: 1.5rem;
+    line-height: 1;
+    vertical-align: middle;
+    margin-inline-end: var(--ot-space-3);
+  }
+}
+
+// Plain tables of a page (not mat-table) in the same look (requirement 191, decision 560): card surface, the row
+// height and lines of mat-table.
+table.ot-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 16px;
+  overflow: hidden;
+
+  th,
+  td {
+    padding: var(--ot-space-3) var(--ot-space-4);
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    font: var(--mat-sys-body-medium);
+  }
+
+  thead th {
+    font: var(--mat-sys-title-small);
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: none;
+  }
+}
+
+// A row reacts to the pointer; its link stays the target for keyboard and screen readers (decision 328).
+.mat-mdc-row:hover {
+  background: color-mix(in srgb, var(--mat-sys-primary) 6%, transparent);
+}
+
+// Links in tables, cards and lists of the overview: the name in the text color, underlined on hover and focus
+// only; links in running text keep their underline (WCAG 1.4.1).
+.mat-mdc-table a:not(.mat-mdc-button-base),
+.mat-mdc-card a:not(.mat-mdc-button-base):not(.ot-text-link),
+.ot-calm-links a:not(.mat-mdc-button-base) {
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+// Tabs with an icon before the name (requirement 108).
+.ot-tab-icon {
+  margin-inline-end: 8px;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+// Search fields (help, licenses) in the shape of the list search.
+.ot-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 26rem;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border-radius: 1.25rem;
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
+  box-sizing: border-box;
+
+  &:focus-within {
+    outline: 2px solid var(--mat-sys-primary);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-body-large);
+  }
+}
+
+// Forced colors (Windows high contrast): areas keep a border.
+@media (forced-colors: active) {
+  .mat-mdc-table,
+  .mat-mdc-card {
+    border: 1px solid CanvasText;
+  }
+}
+
+// Requirement 110: the full explanation of a field is longer than a usual tooltip.
+.ot-field-info-tooltip .mdc-tooltip__surface {
+  max-width: 320px;
+  text-align: start;
+}
+
+// Page header on phones (requirement 192, decision 561): text actions other than the main action show only their icon
+// (the text stays in the button for screen readers), so title, main action and "More" fit the first screen.
+@include bp.phone {
+  ot-page-header .actions .mat-mdc-button:not(.mat-mdc-unelevated-button):has(> .mat-icon) {
+    min-width: 40px;
+    padding-inline: var(--ot-space-2);
+
+    > .mat-icon {
+      margin: 0;
+    }
+
+    > .mdc-button__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
+
+// The second level of a page as segments (requirements 134 and 193, decision 564): a row of links or buttons in one
+// outline; the chosen one filled with a check mark. Used where there would otherwise be a second tab bar.
+.ot-segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.ot-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 var(--ot-space-4);
+  border: none;
+  border-inline-end: 1px solid var(--mat-sys-outline);
+  background: none;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-label-large);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:last-child {
+    border-inline-end: none;
+  }
+
+  &.active,
+  &[aria-selected='true'] {
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+
+  .mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@include bp.phone {
+  .ot-segments {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+}
+
+// Tab groups of the second level look like segments (requirement 193, decision 564): one tab bar per page, the second
+// level as a row of segments; keyboard and panels stay those of mat-tab-group.
+.ot-segment-tabs {
+  > .mat-mdc-tab-header {
+    border-bottom: none;
+    margin-block: var(--ot-space-2) var(--ot-space-3);
+  }
+
+  .mat-mdc-tab-labels {
+    display: inline-flex;
+    flex-grow: 0;
+    border: 1px solid var(--mat-sys-outline);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+
+  .mat-mdc-tab.mdc-tab {
+    flex-grow: 0;
+    height: 40px;
+    padding: 0 var(--ot-space-4);
+    border-inline-end: 1px solid var(--mat-sys-outline);
+
+    &:last-child {
+      border-inline-end: none;
+    }
+  }
+
+  .mat-mdc-tab.mdc-tab--active {
+    background: var(--mat-sys-secondary-container);
+
+    .mdc-tab__text-label {
+      color: var(--mat-sys-on-secondary-container);
+    }
+  }
+
+  .mdc-tab-indicator {
+    display: none;
+  }
+}
+
+// The title row of a section (requirement 190, decision 556, core/layout/section-header.ts): title left, actions right,
+// wrapping on narrow screens.
+ot-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ot-space-2) var(--ot-space-4);
+  margin-block: var(--ot-space-5) var(--ot-space-2);
+
+  &:first-child {
+    margin-top: 0;
+  }
+
+  > :first-child {
+    margin-inline-end: auto;
+  }
+
+  h2,
+  h3,
+  h4 {
+    margin: 0;
+  }
+}
+
+/* Requirement 117: "No connection to your installation", drawn before Angular starts (core/pwa/offline-page.ts). */
+.ot-offline {
+  max-width: 420px;
+  margin: 15vh auto 0;
+  padding: 0 16px;
+  text-align: center;
+  font: var(--mat-sys-body-large);
+  color: var(--mat-sys-on-surface);
+}
+
+.ot-offline h1 {
+  font: var(--mat-sys-headline-small);
+}
+
+.ot-offline-icon {
+  font-size: 56px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.ot-offline-retry {
+  min-height: 44px;
+  padding: 0 24px;
+  border: none;
+  border-radius: 999px;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+}
+
+.ot-offline-retry:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 3px;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Requirement 195 (decision 569): lists of the portal as cards in the look of the phone cards – icon, title with a
+// line below, status chip or action at the end. `<ul class="ot-card-list"><li><a class="ot-list-card">` with
+// `.ot-list-card-body` (`-title`, `-meta`) and `.ot-list-card-end`; a `div.ot-list-card` for items without a page.
+// ---------------------------------------------------------------------------------------------------------------
+.ot-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ot-space-2);
+  margin: 0 0 var(--ot-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.ot-list-card {
+  display: flex;
+  align-items: center;
+  gap: var(--ot-space-2) var(--ot-space-3);
+  padding: 12px 16px;
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+
+  > mat-icon {
+    flex: none;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+a.ot-list-card:hover {
+  background: var(--mat-sys-surface-container-low);
+}
+
+a.ot-list-card:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+.ot-list-card-body {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ot-list-card-title {
+  font: var(--mat-sys-body-large);
+  overflow-wrap: anywhere;
+}
+
+.ot-list-card-meta {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.ot-list-card-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ot-space-2);
+  max-width: 100%;
+}
+
+// On phones a long status goes below the title, aligned with it.
+@include bp.phone {
+  .ot-list-card {
+    flex-wrap: wrap;
+  }
+
+  .ot-list-card > mat-icon + .ot-list-card-body + .ot-list-card-end:has(ot-status) {
+    margin-inline-start: calc(24px + var(--ot-space-3));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Requirement 118 (decision 347): the staff area on phones.
+// ---------------------------------------------------------------------------------------------------------------
+@include bp.phone {
+  // The main lists (directive otPhoneCards) as cards: the title on top, the other columns as "label value" lines.
+  table.ot-phone-cards {
+    display: block;
+    background: transparent !important;
+    border: none;
+    border-radius: 0;
+    overflow: visible;
+
+    thead,
+    .mat-mdc-header-row {
+      display: none;
+    }
+
+    tbody,
+    tfoot {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mat-mdc-row,
+    .mat-mdc-no-data-row,
+    tr.mat-row,
+    tbody > tr,
+    tfoot > tr {
+      display: flex;
+      flex-direction: column;
+      height: auto;
+      padding: 12px 16px;
+      background: var(--mat-sys-surface-container-lowest);
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: 16px;
+    }
+
+    .mat-mdc-cell,
+    td.mat-cell,
+    td {
+      display: block;
+      position: relative;
+      min-height: 0;
+      padding: 2px 0 2px 40%;
+      border: none;
+      // Plain tables align their amounts right in their own styles; a card reads from the left.
+      text-align: start !important;
+      font: var(--mat-sys-body-medium);
+    }
+
+    .mat-mdc-cell::before,
+    td[data-label]::before {
+      content: attr(data-label);
+      position: absolute;
+      left: 0;
+      width: 38%;
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+      line-height: inherit;
+    }
+
+    .mat-mdc-cell.ot-card-title,
+    .mat-mdc-cell[data-label=''],
+    td.ot-card-title,
+    td[data-label=''],
+    td:not([data-label]),
+    td.mat-cell.empty {
+      padding-left: 0;
+    }
+
+    .mat-mdc-cell.ot-card-title,
+    td.ot-card-title {
+      order: -1;
+      margin-bottom: 4px;
+      font: var(--mat-sys-title-medium);
+    }
+
+    .mat-mdc-cell.ot-card-title::before,
+    .mat-mdc-cell[data-label='']::before,
+    td.ot-card-title::before {
+      display: none;
+    }
+
+    .mat-mdc-cell.ot-card-hidden,
+    td.ot-card-hidden {
+      display: none;
+    }
+
+    // Plain tables bring cell padding, borders and hover colours in their component styles, which are more specific
+    // than these rules (requirement 196).
+    &:not(.mat-mdc-table) td {
+      padding: 2px 0 2px 40% !important;
+      border: none !important;
+      background: none !important;
+    }
+
+    &:not(.mat-mdc-table) td.ot-card-title,
+    &:not(.mat-mdc-table) td[data-label=''],
+    &:not(.mat-mdc-table) td:not([data-label]) {
+      padding-left: 0 !important;
+    }
+  }
+
+  // Dialogs fill the screen; the content scrolls and the actions stay at the bottom, in reach of the thumb. The
+  // panel size given by a page (width, maxWidth) applies from 600 px on.
+  .cdk-overlay-pane.mat-mdc-dialog-panel {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100% !important;
+    max-height: 100% !important;
+  }
+
+  .mat-mdc-dialog-panel .mat-mdc-dialog-container .mat-mdc-dialog-surface {
+    border-radius: 0;
+  }
+
+  // The dialog's component sits between the surface and its title, content and actions: it becomes the column.
+  .mat-mdc-dialog-panel .mat-mdc-dialog-surface > *,
+  .mat-mdc-dialog-panel .mat-mdc-dialog-surface > * > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .mat-mdc-dialog-panel .mat-mdc-dialog-container .mat-mdc-dialog-content {
+    flex: 1 1 auto;
+    max-height: none;
+  }
+
+  .mat-mdc-dialog-panel .mat-mdc-dialog-actions {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  // Touch targets of at least 44 × 44 px for buttons (WCAG 2.5.5, as in the portal).
+  .mat-mdc-button-base:not(.mat-mdc-icon-button) {
+    min-height: 44px;
+  }
+
+  // Other tables keep their columns and scroll sideways inside their card. Positioned, so that hidden labels and
+  // ripples of the cells (absolutely positioned) stay inside and do not widen the page (requirement 152).
+  table.mat-mdc-table:not(.ot-phone-cards) {
+    display: block;
+    position: relative;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}
+
+// A wide plain table scrolls sideways inside this frame instead of widening the page on phones (requirement 152).
+.ot-scroll-x {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+// Selections with flags (countries, nationalities, languages): flag and name stay on one line, also next to the
+// check mark of the selected option; the list may grow wider than the field, but never wider than the screen
+// (requirement 121).
+.mat-mdc-option:has(ot-flag) .mdc-list-item__primary-text {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.mat-mdc-select-panel:has(ot-flag) {
+  min-width: max-content;
+  max-width: calc(100vw - 32px);
+}
+
+// Beyond the screen width the name is cut with "…" and shown in full as tooltip (`otTruncated`, requirement 221); the
+// selected value does the same in its trigger.
+.ot-flag-value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ot-flag-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// A dialog as panel at the right edge, e.g. the history of a record (requirement 123): full height, square corners,
+// the content scrolls.
+.ot-side-panel {
+  .mat-mdc-dialog-surface {
+    border-radius: 0;
+  }
+
+  .mat-mdc-dialog-content {
+    max-height: none;
+    flex: 1;
+  }
+}
+
+// An icon button as the end of a list row (download, remove): Material sizes the end slot for a 24 px icon, which
+// pushed the 48 px button's icon off centre (requirement 131). The button keeps its size; the row's end padding
+// absorbs the extra width.
+.mat-mdc-list-item .mdc-list-item__end.mat-mdc-icon-button {
+  width: var(--mat-icon-button-state-layer-size, 48px);
+  height: var(--mat-icon-button-state-layer-size, 48px);
+  margin-inline-end: -12px;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+// Buttons in table cells sit on one line: text buttons (40 px) and icon buttons (48 px) were aligned on their
+// baseline and stood at different heights (requirement 131, e.g. "Allocate" and "No rent payment" on payments).
+.mat-mdc-cell > .mat-mdc-button-base,
+.mat-mdc-cell > a.mat-mdc-button-base,
+.mat-mdc-cell > ot-row-actions,
+td.mat-cell > .mat-mdc-button-base {
+  vertical-align: middle;
+}
+
+// The actions of a page header as one group on the right, with the usual gap between buttons (requirement 131).
+.page-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Common page building blocks (requirement 133)
+
+// Facts of a card: the label column has one width on all cards of a page, so values line up across cards.
+.facts {
+  // Requirement 189: the labels take at most 40 % of the width, so values in narrow cards keep room; in a very narrow
+  // card label and value stand below one another. Words break at syllables (the page language is set), only words
+  // longer than the line (IBAN, email) anywhere.
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(6rem, min(var(--ot-label-width, 13rem), 40%)) minmax(0, 1fr);
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+}
+
+@container (max-width: 20rem) {
+  .facts > dt,
+  .facts > dd {
+    grid-column: 1 / -1;
+  }
+
+  .facts > dt:not(:first-child) {
+    margin-top: 0.25rem;
+  }
+}
+
+@include bp.phone {
+  .facts {
+    --ot-label-width: 9rem;
+  }
+}
+
+// Links to other records: primary colour, no underline until hovered or focused; breadcrumbs look the same. Links in
+// help texts stay underlined (their own styles); links with a class of their own (buttons, tabs, tiles) keep theirs.
+.record-link,
+main a:not([class]):not(markdown a):not(.help-body a) {
+  color: var(--mat-sys-primary);
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+// Overview cards side by side: columns of at least 360 px, one column on phones.
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22.5rem), 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-top: 1rem;
+
+  > .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+// Titles of cards in one style, inside the card.
+.mat-mdc-card-title {
+  font: var(--mat-sys-title-medium) !important;
+  font-weight: 500 !important;
+}
+
+// Rows that open their record with a click anywhere (requirement 134).
+tr.ot-row-link {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--mat-sys-surface-container-high);
+  }
+}
+
+/* The search panel (requirement 141): full screen without rounded corners on phones. */
+.ot-search-full .mat-mdc-dialog-surface {
+  border-radius: 0;
+}
+
+/* The part of a search hit that matches (requirement 141); the marks are created at runtime, outside the components'
+   style scope. */
+mark.ot-hit {
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--mat-sys-primary);
+  text-underline-offset: 3px;
+}
+
+/* The panel of the notification bell (requirement 143). */
+.ot-notification-panel {
+  min-width: min(24rem, 92vw);
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.25rem 0.5rem 0.25rem 1rem;
+    font: var(--mat-sys-title-small);
+  }
+  .item {
+    height: auto;
+    min-height: 56px;
+    padding-block: 0.5rem;
+  }
+  .item.unread .line {
+    font-weight: 600;
+  }
+  .text {
+    display: flex;
+    flex-direction: column;
+    white-space: normal;
+  }
+  .time {
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+  .empty {
+    padding: 1rem;
+    margin: 0;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}

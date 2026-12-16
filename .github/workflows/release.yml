@@ -1,0 +1,464 @@
+# Release of the self-hosting images (requirement 080, ADR-036): a tag v<calendar version> on main builds the four
+# images for linux/amd64 and linux/arm64, pushes them as release candidates, smoke-tests the amd64 candidates and
+# then tags them with the version and creates the GitHub release. The desktop app (requirement 099) is built for
+# Windows, macOS and Linux and attached to the release. See docs/release.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  JAVA_VERSION: "25"
+  # The images live with the repository owner: ghcr.io/fabberner (repository fabberner/OpenTenancy, decision 578).
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  check:
+    name: Release · checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      minor: ${{ steps.version.outputs.minor }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Version from the tag
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # Calendar versions (decision 250): YYYY.MM.N, optionally -alpha.N.
+          if ! [[ "$TAG" =~ ^v([0-9]{4})\.([0-9]{1,2})\.([0-9]+)(-alpha\.([0-9]+))?$ ]]; then
+            echo "::error::Tag $TAG is not a calendar version like v2026.12.0-alpha.1"
+            exit 1
+          fi
+          version="${TAG#v}"
+          minor="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+          prerelease=false
+          if [ -n "${BASH_REMATCH[4]}" ]; then
+            minor="$minor-alpha"
+            prerelease=true
+          fi
+          {
+            echo "version=$version"
+            echo "minor=$minor"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+      # fetch-depth 0 brings all branches, so origin/main is there. No "git fetch": the token is not kept
+      # (persist-credentials: false), and the repository is private (found by the check of requirement 091).
+      - name: The tag is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag must point to a commit on main."
+            exit 1
+          fi
+      - name: "What's new names the version"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          for lang in de en; do
+            if ! grep -qF "$VERSION" "frontend/public/help-content/$lang/whats-new.md"; then
+              echo "::error file=frontend/public/help-content/$lang/whats-new.md::No heading with version $VERSION"
+              exit 1
+            fi
+          done
+
+  jar:
+    name: Release · backend jar
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      # The jar does not depend on the architecture; it goes into both backend images.
+      - name: Build backend jar
+        working-directory: backend
+        env:
+          APP_VERSION: ${{ needs.check.outputs.version }}
+        run: ./gradlew bootJar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-jar
+          path: backend/build/libs/app.jar
+          retention-days: 1
+
+  desktop:
+    name: Release · desktop ${{ matrix.name }}
+    needs: [check, jar]
+    strategy:
+      fail-fast: true
+      matrix:
+        # Each package is built on its own system and processor: the bundled Java runtime and PostgreSQL of the
+        # local app (requirement 100) are native.
+        include:
+          - name: macOS arm64
+            os: macos-15
+            target: --mac dmg zip --arm64
+          - name: macOS x64
+            os: macos-15-intel
+            target: --mac dmg zip --x64
+          - name: Windows x64
+            os: windows-2025
+            target: --win nsis --x64
+          - name: Linux x64
+            os: ubuntu-24.04
+            target: --linux AppImage deb --x64
+          - name: Linux arm64
+            os: ubuntu-24.04-arm
+            target: --linux AppImage deb --arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-jar
+          path: backend/build/libs
+      - name: Build the frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Prepare the local app (PostgreSQL, Java runtime, backend, frontend)
+        working-directory: desktop
+        run: |
+          npm ci
+          npm test
+          npm run prepare:local
+      # Requirement 099 (ADR-040): unsigned in the alpha (decision 272). The app version must be semver, so the
+      # calendar version loses leading zeros there (2027.01.0 -> 2027.1.0); the file names keep the release version.
+      # Requirement 101: macOS builds are signed and notarized once the Apple secrets exist; signed builds of the
+      # public repository look for updates (repository variable DESKTOP_UPDATES).
+      - name: Build the packages
+        working-directory: desktop
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          CSC_LINK: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DESKTOP_UPDATES: ${{ vars.DESKTOP_UPDATES }}
+        run: |
+          semver=$(echo "$VERSION" | sed -E 's/^([0-9]+)\.0*([0-9]+)\.([0-9]+)/\1.\2.\3/')
+          options=()
+          if [ "$RUNNER_OS" = macOS ] && [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
+            options+=(--config.mac.notarize=true)
+          else
+            # Unsigned: electron-builder must not look for a certificate in the keychain.
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            unset CSC_LINK CSC_KEY_PASSWORD
+          fi
+          if [ "$DESKTOP_UPDATES" = true ]; then
+            options+=(--config.extraMetadata.otUpdates=true)
+          fi
+          npm run build
+          # shellcheck disable=SC2086 # TARGET holds several arguments.
+          npx electron-builder $TARGET --publish never "${options[@]}" \
+            --config.extraMetadata.version="$semver" \
+            --config.artifactName="opentenancy-$VERSION-\${os}-\${arch}.\${ext}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.os }}
+          # The yml files and block maps are read by the update check of signed builds (electron-updater).
+          path: |
+            desktop/release/*.dmg
+            desktop/release/*.zip
+            desktop/release/*.exe
+            desktop/release/*.AppImage
+            desktop/release/*.deb
+            desktop/release/*.yml
+            desktop/release/*.blockmap
+          if-no-files-found: error
+          retention-days: 3
+
+  android:
+    name: Release · Android app
+    needs: [check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      # Requirement 120: the APK signed with the project's own key (secrets); the stores come with the publication.
+      - name: Signed APK
+        env:
+          APP_VERSION: ${{ needs.check.outputs.version }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The secret ANDROID_KEYSTORE_BASE64 is missing (mobile/README.md, signing)"
+            exit 1
+          fi
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/opentenancy.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          npm run android:release
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify android/app/build/outputs/apk/release/app-release.apk
+          mkdir -p ../android-release
+          cp android/app/build/outputs/apk/release/app-release.apk "../android-release/opentenancy-$APP_VERSION-android.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android
+          path: android-release/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  images:
+    name: Release · image ${{ matrix.image }}
+    needs: [check, jar]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: backend
+            dockerfile: backend/Dockerfile
+          - image: frontend
+            dockerfile: frontend/Dockerfile
+          - image: postgres
+            dockerfile: infra/images/postgres/Dockerfile
+          - image: installer
+            dockerfile: infra/images/installer/Dockerfile
+          # Text recognition (requirement 168, ADR-051).
+          - image: ocr
+            dockerfile: infra/images/ocr/Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-jar
+          path: backend/build/libs
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: The version is not published yet
+        env:
+          IMAGE: ${{ env.REGISTRY }}/opentenancy-${{ matrix.image }}:${{ needs.check.outputs.version }}
+        run: |
+          if docker buildx imagetools inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "::error::$IMAGE exists already; images are immutable per version."
+            exit 1
+          fi
+      # Pushed as release candidate; tagged with the version only after the smoke test.
+      - name: Build and push the candidate (amd64 and arm64)
+        env:
+          IMAGE: ${{ env.REGISTRY }}/opentenancy-${{ matrix.image }}
+          VERSION: ${{ needs.check.outputs.version }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+        run: |
+          docker buildx build . -f "$DOCKERFILE" \
+            --platform linux/amd64,linux/arm64 \
+            --build-arg "APP_VERSION=$VERSION" \
+            --sbom=true --provenance=mode=max \
+            --tag "$IMAGE:$VERSION-rc" --push
+
+  smoke:
+    name: Release · smoke test (amd64)
+    needs: [check, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Playwright
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      # The self-hosting package with the candidates (requirement 081): setup.sh without questions, ports, the
+      # Keycloak administration, a restart and the first administrator in the browser.
+      - name: Install test with the candidates
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          SKIP_BUILD=1 OT_TEST_IMAGES="$REGISTRY/opentenancy" OT_TEST_VERSION="$VERSION-rc" \
+            OT_TEST_EXPECTED_VERSION="$VERSION" infra/self-hosting/test/install-test.sh
+      - name: Database and installer images
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          for image in postgres installer ocr; do
+            docker run --rm --entrypoint ls "$REGISTRY/opentenancy-$image:$VERSION-rc" /licenses/LICENSE
+          done
+
+  publish:
+    name: Release · publish
+    needs: [check, smoke, desktop, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # The tested candidates get the version tags without a rebuild (same manifests, SBOM and provenance).
+      - name: Tag the images
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          MINOR: ${{ needs.check.outputs.minor }}
+        run: |
+          for image in backend frontend postgres installer ocr; do
+            name="$REGISTRY/opentenancy-$image"
+            docker buildx imagetools create --tag "$name:$VERSION" --tag "$name:$MINOR" "$name:$VERSION-rc"
+          done
+      # The desktop packages of all systems, with checksums (requirement 099).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: desktop-parts
+      # The Android app (requirement 120) goes with the desktop packages and into the same checksums.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android
+          path: desktop-parts/android
+      - name: Desktop packages and checksums
+        run: |
+          mkdir desktop
+          find desktop-parts -type f ! -name latest-mac.yml -exec cp {} desktop/ \;
+          # Both macOS runners write latest-mac.yml; the update check needs one file listing both processors.
+          # shellcheck disable=SC2016 # $item is a yq variable.
+          yq eval-all '. as $item ireduce ({}; . *+ $item)' desktop-parts/*/latest-mac.yml > desktop/latest-mac.yml
+          cd desktop
+          sha256sum -- * > SHA256SUMS
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          # The release notes are the "What's new" section that names the version (German first, then English).
+          notes=$(mktemp)
+          for lang in de en; do
+            awk -v v="$VERSION" '/^## / { inside = index($0, v) > 0 } inside' \
+              "frontend/public/help-content/$lang/whats-new.md" >> "$notes"
+            echo >> "$notes"
+          done
+          flags=()
+          if [ "$PRERELEASE" = true ]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$TAG" --title "$VERSION" --notes-file "$notes" "${flags[@]}" \
+            desktop/*
+
+  homebrew:
+    name: Release · Homebrew cask
+    # Requirement 101: on, when the tap exists and its token is stored (repository variable HOMEBREW_TAP).
+    if: ${{ vars.HOMEBREW_TAP == 'true' }}
+    needs: [check, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-macos-*
+          path: desktop
+          merge-multiple: true
+      - name: Update the cask in the tap
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          arm=$(sha256sum "desktop/opentenancy-$VERSION-mac-arm64.dmg" | cut -d' ' -f1)
+          intel=$(sha256sum "desktop/opentenancy-$VERSION-mac-x64.dmg" | cut -d' ' -f1)
+          git clone --depth 1 "https://x-access-token:$TAP_TOKEN@github.com/$OWNER/homebrew-tap.git" tap
+          mkdir -p tap/Casks
+          sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA256_ARM@/$arm/" -e "s/@SHA256_INTEL@/$intel/" \
+            packaging/homebrew/opentenancy.rb > tap/Casks/opentenancy.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/opentenancy.rb
+          git commit -m "opentenancy $VERSION" -m "Signed-off-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          git push

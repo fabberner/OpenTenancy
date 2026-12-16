@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0005-dev-seed-manager-accountant" author="opentenancy" context="dev">
+        <comment>
+            Demo users for the roles MANAGER and ACCOUNTANT in organization A (local development only). The subjects
+            match the user IDs in infra/keycloak/realm-opentenancy.json.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO app_user (tenant_id, subject)
+SELECT o.id, u.subject
+FROM (VALUES ('55555555-5555-4555-8555-555555555555'),
+             ('66666666-6666-4666-8666-666666666666')) AS u (subject)
+JOIN organization o ON o.name = 'Demo Property Management A';
+INSERT INTO user_role (user_id, tenant_id, role)
+SELECT a.id, a.tenant_id, r.role
+FROM (VALUES ('55555555-5555-4555-8555-555555555555', 'MANAGER'),
+             ('66666666-6666-4666-8666-666666666666', 'ACCOUNTANT')) AS r (subject, role)
+JOIN app_user a ON a.subject = r.subject;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM app_user WHERE subject IN ('55555555-5555-4555-8555-555555555555', '66666666-6666-4666-8666-666666666666');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

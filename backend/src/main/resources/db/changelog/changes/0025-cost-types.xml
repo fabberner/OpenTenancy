@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0025-cost-types" author="opentenancy">
+        <comment>
+            Cost type catalogue (§ 2 BetrKV), allocation rules per property and manual allocation values per unit
+            (requirement 011), with RLS (ADR-002) and audit fields (ADR-013).
+        </comment>
+        <createTable tableName="cost_type">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="cost_type_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="code" type="varchar(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="apportionable_by_default" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="default_allocation_key" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="boolean" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sort_order" type="integer" defaultValueNumeric="1000">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE cost_type ADD CONSTRAINT cost_type_default_allocation_key_check
+    CHECK (default_allocation_key IN
+                                  ('AREA', 'PERSONS', 'UNITS', 'CONSUMPTION', 'CO_OWNERSHIP_SHARE', 'DIRECT'));
+        ]]></sql>
+        <addUniqueConstraint tableName="cost_type"
+                             columnNames="id, tenant_id"
+                             constraintName="cost_type_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="cost_type"
+                             columnNames="tenant_id, code"
+                             constraintName="cost_type_tenant_id_code_key"/>
+        <addForeignKeyConstraint baseTableName="cost_type"
+                                 baseColumnNames="created_by"
+                                 constraintName="cost_type_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="cost_type"
+                                 baseColumnNames="updated_by"
+                                 constraintName="cost_type_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <createTable tableName="cost_allocation_rule">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="cost_allocation_rule_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="property_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cost_type_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="allocation_key" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_scope" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- For CONSUMPTION: the meter type whose readings are used (requirement 013). -->
+            <column name="meter_type" type="varchar(30)"/>
+            <column name="valid_from" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE cost_allocation_rule ADD CONSTRAINT cost_allocation_rule_allocation_key_check
+    CHECK (allocation_key IN
+                        ('AREA', 'PERSONS', 'UNITS', 'CONSUMPTION', 'CO_OWNERSHIP_SHARE', 'DIRECT'));
+ALTER TABLE cost_allocation_rule ADD CONSTRAINT cost_allocation_rule_unit_scope_check
+    CHECK (unit_scope IN ('ALL', 'RESIDENTIAL', 'COMMERCIAL', 'SELECTED'));
+ALTER TABLE cost_allocation_rule ADD CONSTRAINT cost_allocation_rule_meter
+    CHECK ((allocation_key = 'CONSUMPTION') = (meter_type IS NOT NULL));
+        ]]></sql>
+        <addUniqueConstraint tableName="cost_allocation_rule"
+                             columnNames="id, tenant_id"
+                             constraintName="cost_allocation_rule_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="cost_allocation_rule"
+                             columnNames="property_id, cost_type_id, valid_from"
+                             constraintName="cost_allocation_rule_property_id_cost_type_id_valid_from_key"/>
+        <addForeignKeyConstraint baseTableName="cost_allocation_rule"
+                                 baseColumnNames="created_by"
+                                 constraintName="cost_allocation_rule_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="cost_allocation_rule"
+                                 baseColumnNames="updated_by"
+                                 constraintName="cost_allocation_rule_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="cost_allocation_rule"
+                                 baseColumnNames="property_id, tenant_id"
+                                 constraintName="cost_allocation_rule_property_id_tenant_id_fkey"
+                                 referencedTableName="property"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="cost_allocation_rule"
+                                 baseColumnNames="cost_type_id, tenant_id"
+                                 constraintName="cost_allocation_rule_cost_type_id_tenant_id_fkey"
+                                 referencedTableName="cost_type"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createTable tableName="cost_allocation_rule_unit">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="cost_allocation_rule_unit_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rule_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="cost_allocation_rule_unit"
+                             columnNames="rule_id, unit_id"
+                             constraintName="cost_allocation_rule_unit_rule_id_unit_id_key"/>
+        <addForeignKeyConstraint baseTableName="cost_allocation_rule_unit"
+                                 baseColumnNames="created_by"
+                                 constraintName="cost_allocation_rule_unit_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="cost_allocation_rule_unit"
+                                 baseColumnNames="updated_by"
+                                 constraintName="cost_allocation_rule_unit_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="cost_allocation_rule_unit"
+                                 baseColumnNames="rule_id, tenant_id"
+                                 constraintName="cost_allocation_rule_unit_rule_id_tenant_id_fkey"
+                                 referencedTableName="cost_allocation_rule"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="cost_allocation_rule_unit"
+                                 baseColumnNames="unit_id, tenant_id"
+                                 constraintName="cost_allocation_rule_unit_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <!-- Allocation bases that cannot be derived, e.g. co-ownership shares (125/1,000 → 125). -->
+        <createTable tableName="unit_allocation_value">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="unit_allocation_value_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="allocation_key" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value" type="numeric(14, 4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="valid_from" type="date"/>
+            <column name="valid_to" type="date"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE unit_allocation_value ADD CONSTRAINT unit_allocation_value_allocation_key_check
+    CHECK (allocation_key IN ('CO_OWNERSHIP_SHARE'));
+ALTER TABLE unit_allocation_value ADD CONSTRAINT unit_allocation_value_value_check CHECK (value >= 0);
+ALTER TABLE unit_allocation_value ADD CONSTRAINT unit_allocation_value_period
+    CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_from <= valid_to);
+        ]]></sql>
+        <addForeignKeyConstraint baseTableName="unit_allocation_value"
+                                 baseColumnNames="created_by"
+                                 constraintName="unit_allocation_value_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="unit_allocation_value"
+                                 baseColumnNames="updated_by"
+                                 constraintName="unit_allocation_value_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="unit_allocation_value"
+                                 baseColumnNames="unit_id, tenant_id"
+                                 constraintName="unit_allocation_value_unit_id_tenant_id_fkey"
+                                 referencedTableName="unit"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="cost_allocation_rule_property_idx" tableName="cost_allocation_rule">
+            <column name="property_id"/>
+        </createIndex>
+        <createIndex indexName="unit_allocation_value_unit_idx" tableName="unit_allocation_value">
+            <column name="unit_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['cost_type', 'cost_allocation_rule', 'cost_allocation_rule_unit',
+                             'unit_allocation_value'] LOOP
+        EXECUTE format('CREATE INDEX %I ON %I (tenant_id)', t || '_tenant_idx', t);
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+                            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I
+                            USING (tenant_id = current_tenant_id())
+                            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END
+$$;
+-- The catalogue of § 2 BetrKV for one organization (decision 35); smoke detectors as two types (decision 7).
+CREATE FUNCTION seed_cost_types(p_tenant_id bigint)
+    RETURNS void
+    LANGUAGE sql
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+    INSERT INTO cost_type (tenant_id, code, name, apportionable_by_default, default_allocation_key, sort_order,
+                           created_at, updated_at)
+    SELECT p_tenant_id, c.code, c.name, c.apportionable, c.allocation_key, c.sort_order, now(), now()
+    FROM (VALUES
+            ('BETRKV_01_PUBLIC_CHARGES', 'Grundsteuer und öffentliche Lasten', true, 'AREA', 10),
+            ('BETRKV_02_WATER_SUPPLY', 'Wasserversorgung', true, 'PERSONS', 20),
+            ('BETRKV_03_SEWAGE', 'Entwässerung', true, 'PERSONS', 30),
+            ('BETRKV_04_HEATING', 'Heizung', true, 'DIRECT', 40),
+            ('BETRKV_05_HOT_WATER', 'Warmwasser', true, 'DIRECT', 50),
+            ('BETRKV_06_HEATING_HOT_WATER', 'Verbundene Heizungs- und Warmwasseranlagen', true, 'DIRECT', 60),
+            ('BETRKV_07_ELEVATOR', 'Aufzug', true, 'AREA', 70),
+            ('BETRKV_08_STREET_CLEANING_WASTE', 'Straßenreinigung und Müllbeseitigung', true, 'PERSONS', 80),
+            ('BETRKV_09_BUILDING_CLEANING', 'Gebäudereinigung und Ungezieferbekämpfung', true, 'AREA', 90),
+            ('BETRKV_10_GARDEN', 'Gartenpflege', true, 'AREA', 100),
+            ('BETRKV_11_LIGHTING', 'Beleuchtung', true, 'AREA', 110),
+            ('BETRKV_12_CHIMNEY', 'Schornsteinreinigung', true, 'UNITS', 120),
+            ('BETRKV_13_INSURANCE', 'Sach- und Haftpflichtversicherung', true, 'AREA', 130),
+            ('BETRKV_14_CARETAKER', 'Hauswart', true, 'AREA', 140),
+            ('BETRKV_15_ANTENNA_BROADBAND', 'Gemeinschaftsantenne und Breitbandnetz', true, 'UNITS', 150),
+            ('BETRKV_16_LAUNDRY', 'Einrichtungen für die Wäschepflege', true, 'PERSONS', 160),
+            ('BETRKV_17_OTHER', 'Sonstige Betriebskosten', true, 'AREA', 170),
+            ('SMOKE_DETECTOR_MAINTENANCE', 'Rauchwarnmelder: Wartung', true, 'UNITS', 175),
+            ('SMOKE_DETECTOR_RENTAL', 'Rauchwarnmelder: Miete', false, 'UNITS', 176))
+         AS c (code, name, apportionable, allocation_key, sort_order)
+    ON CONFLICT (tenant_id, code) DO NOTHING
+$$;
+REVOKE ALL ON FUNCTION seed_cost_types(bigint) FROM PUBLIC;
+CREATE FUNCTION seed_cost_types_for_new_organization()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = public, pg_temp
+AS $$
+BEGIN
+    PERFORM seed_cost_types(NEW.id);
+    RETURN NEW;
+END
+$$;
+CREATE TRIGGER seed_cost_types AFTER INSERT ON organization
+    FOR EACH ROW EXECUTE FUNCTION seed_cost_types_for_new_organization();
+SELECT seed_cost_types(id) FROM organization;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TRIGGER seed_cost_types ON organization;
+DROP FUNCTION seed_cost_types_for_new_organization();
+DROP FUNCTION seed_cost_types(bigint);
+DROP TABLE unit_allocation_value, cost_allocation_rule_unit, cost_allocation_rule, cost_type;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

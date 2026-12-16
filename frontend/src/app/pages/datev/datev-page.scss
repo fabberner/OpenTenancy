@@ -1,0 +1,45 @@
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.client-select {
+  min-width: min(28rem, 100%);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ot-space-3);
+  align-items: baseline;
+  padding-top: var(--ot-space-4);
+}
+
+.preview,
+.client {
+  margin: var(--ot-space-4) 0;
+}
+
+.tab-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--ot-space-4) 0;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+td {
+  padding: var(--ot-space-1) var(--ot-space-3) var(--ot-space-1) 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.amount {
+  text-align: end;
+}
+
+.account {
+  width: 8rem;
+  padding: var(--ot-space-1);
+  font: inherit;
+}

@@ -1,0 +1,8 @@
+<table class="ot-footer-columns" th:if="${layout.hasFooterColumns}">
+  <tr>
+    <td th:each="column : ${layout.footerColumns}">
+      <div th:each="line : ${column.lines}" th:text="${line}">Zeile</div>
+    </td>
+  </tr>
+</table>
+<div class="ot-page-number" th:if="${layout.pageNumbers}"></div>

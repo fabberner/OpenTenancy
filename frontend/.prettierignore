@@ -1,0 +1,11 @@
+dist/
+coverage/
+node_modules/
+playwright-report/
+test-results/
+package-lock.json
+src/app/api/
+public/licenses.json
+reports/
+# Files written by test runs (backup status of the help screenshots)
+e2e/runtime/

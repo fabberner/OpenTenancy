@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0047-bulk-runs" author="opentenancy">
+        <comment>
+            Bulk runs (requirement 026, ADR-018): a run of one kind with its parameters and its items, processed in the
+            background item by item. With RLS (ADR-002) and audit fields; the run is in the audit log, its items
+            (progress) are not.
+        </comment>
+        <createTable tableName="bulk_run">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="bulk_run_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="kind" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="parameters" type="jsonb" defaultValue="{}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(10)" defaultValue="PREVIEW">
+                <constraints nullable="false"/>
+            </column>
+            <column name="started_by" type="bigint"/>
+            <column name="started_at" type="timestamptz"/>
+            <column name="finished_at" type="timestamptz"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE bulk_run ADD CONSTRAINT bulk_run_kind_check
+    CHECK (kind IN ('INDEX_INCREASES', 'COMPARATIVE_INCREASES', 'INCREASE_LETTERS',
+                    'RECORD_INCREASE_RECEIPT', 'STATEMENT_RUNS', 'STATEMENT_FINALIZE', 'STATEMENT_LETTERS',
+                    'STATEMENT_SENDING', 'PREPAYMENT_ACCEPTANCE'));
+ALTER TABLE bulk_run ADD CONSTRAINT bulk_run_status_check
+    CHECK (status IN ('PREVIEW', 'QUEUED', 'RUNNING', 'DONE', 'STOPPED', 'FAILED'));
+        ]]></sql>
+        <addUniqueConstraint tableName="bulk_run"
+                             columnNames="id, tenant_id"
+                             constraintName="bulk_run_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="bulk_run"
+                                 baseColumnNames="started_by"
+                                 constraintName="bulk_run_started_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="bulk_run"
+                                 baseColumnNames="created_by"
+                                 constraintName="bulk_run_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="bulk_run"
+                                 baseColumnNames="updated_by"
+                                 constraintName="bulk_run_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <!-- One lease, rent increase, property or statement run of a bulk run; details hold amounts and dates only, never -->
+        <!-- personal data. -->
+        <createTable tableName="bulk_run_item">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="bulk_run_item_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="run_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="position" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_type" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="label" type="varchar(300)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="result_code" type="varchar(50)"/>
+            <column name="result_id" type="bigint"/>
+            <column name="details" type="jsonb" defaultValue="{}">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE bulk_run_item ADD CONSTRAINT bulk_run_item_target_type_check
+    CHECK (target_type IN ('LEASE', 'RENT_INCREASE', 'PROPERTY', 'STATEMENT_RUN'));
+ALTER TABLE bulk_run_item ADD CONSTRAINT bulk_run_item_status_check
+    CHECK (status IN ('PENDING', 'DONE', 'SKIPPED', 'FAILED'));
+        ]]></sql>
+        <addUniqueConstraint tableName="bulk_run_item"
+                             columnNames="run_id, target_id"
+                             constraintName="bulk_run_item_run_id_target_id_key"/>
+        <addForeignKeyConstraint baseTableName="bulk_run_item"
+                                 baseColumnNames="created_by"
+                                 constraintName="bulk_run_item_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="bulk_run_item"
+                                 baseColumnNames="updated_by"
+                                 constraintName="bulk_run_item_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="bulk_run_item"
+                                 baseColumnNames="run_id, tenant_id"
+                                 constraintName="bulk_run_item_run_id_tenant_id_fkey"
+                                 referencedTableName="bulk_run"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <createIndex indexName="bulk_run_status_idx" tableName="bulk_run">
+            <column name="status"/>
+        </createIndex>
+        <createIndex indexName="bulk_run_item_run_idx" tableName="bulk_run_item">
+            <column name="run_id"/>
+            <column name="position"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['bulk_run', 'bulk_run_item'] LOOP
+        EXECUTE format('CREATE INDEX %I ON %I (tenant_id)', t || '_tenant_idx', t);
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I '
+                       'FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id()) '
+                       'WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON bulk_run
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+-- The user who started a run gets a task when it is done.
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check
+    CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION',
+    'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE', 'SUBSIDY_BINDING', 'BULK_RUN_FINISHED'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM task WHERE kind = 'BULK_RUN_FINISHED';
+ALTER TABLE task DROP CONSTRAINT task_kind_check;
+ALTER TABLE task ADD CONSTRAINT task_kind_check CHECK (kind IN ('STATEMENT_DEADLINE', 'METER_CALIBRATION', 'MAINTENANCE', 'LEASE_END', 'CONSENT_DEADLINE', 'SUBSIDY_BINDING'));
+DROP TABLE bulk_run_item, bulk_run;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

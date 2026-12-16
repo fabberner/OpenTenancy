@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0098-dev-seed-plausibility" author="opentenancy" context="dev">
+        <comment>
+            Plausibility checks (requirement 076) on the demo run of last year for Wohnanlage Lindenhof: a further
+            water bill makes water 32 % more expensive than the year before (final run of changeset 0086), and the
+            insurance bill was recorded twice, five days apart (fictitious data, local development only).
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO bill (tenant_id, property_id, vendor_contact_id, cost_type_id, invoice_number, invoice_date,
+                  service_period_from, service_period_to, gross_amount, apportionable_amount, description)
+SELECT p.tenant_id, p.id, b.vendor_contact_id, b.cost_type_id, 'W-NACH-' || y.year, make_date(y.year + 1, 2, 10),
+       make_date(y.year, 1, 1), make_date(y.year, 12, 31), x.amount, x.amount, 'Nachberechnung Wasser ' || y.year
+FROM property p
+CROSS JOIN (SELECT extract(year FROM current_date)::int - 1 AS year) y
+JOIN cost_type t ON t.tenant_id = p.tenant_id AND t.code = 'BETRKV_02_WATER_SUPPLY'
+JOIN LATERAL (SELECT vendor_contact_id, cost_type_id FROM bill
+              WHERE property_id = p.id AND cost_type_id = t.id ORDER BY id LIMIT 1) b ON true
+CROSS JOIN LATERAL (SELECT round(
+        (SELECT coalesce(sum(apportionable_amount), 0) FROM bill WHERE property_id = p.id AND cost_type_id = t.id
+            AND extract(year FROM service_period_from) = y.year - 1) * 1.32
+        - (SELECT coalesce(sum(apportionable_amount), 0) FROM bill WHERE property_id = p.id AND cost_type_id = t.id
+            AND extract(year FROM service_period_from) = y.year), 2) AS amount) x
+WHERE p.name = 'Wohnanlage Lindenhof' AND x.amount > 0;
+INSERT INTO bill (tenant_id, property_id, vendor_contact_id, cost_type_id, invoice_number, invoice_date,
+                  service_period_from, service_period_to, gross_amount, apportionable_amount, description)
+SELECT b.tenant_id, b.property_id, b.vendor_contact_id, b.cost_type_id, NULL, b.invoice_date + 5,
+       b.service_period_from, b.service_period_to, b.gross_amount, b.apportionable_amount,
+       'Versicherung (doppelt erfasst)'
+FROM bill b JOIN property p ON p.id = b.property_id AND p.name = 'Wohnanlage Lindenhof'
+JOIN cost_type t ON t.id = b.cost_type_id AND t.code = 'BETRKV_13_INSURANCE'
+WHERE extract(year FROM b.service_period_from) = extract(year FROM current_date)::int - 1
+ORDER BY b.id LIMIT 1;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM bill WHERE description = 'Versicherung (doppelt erfasst)' OR description LIKE 'Nachberechnung Wasser %';
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

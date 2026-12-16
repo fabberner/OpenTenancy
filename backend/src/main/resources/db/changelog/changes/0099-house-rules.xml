@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0099-house-rules" author="opentenancy">
+        <comment>
+            House rules per property (requirement 079, decision 248): one row per version with the form data and the
+            generated PDF (a property document of the category HOUSE_RULES, shared with the tenants while it is the
+            current version).
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+CREATE TABLE house_rules (
+    id          bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id   bigint      NOT NULL DEFAULT current_tenant_id() REFERENCES organization (id),
+    property_id bigint      NOT NULL,
+    valid_from  date        NOT NULL,
+    form_data   jsonb       NOT NULL,
+    document_id bigint,
+    language    varchar(2)  NOT NULL CHECK (language IN ('de', 'en')),
+    created_at  timestamptz NOT NULL,
+    created_by  bigint      REFERENCES app_user (id),
+    updated_at  timestamptz NOT NULL,
+    updated_by  bigint      REFERENCES app_user (id),
+    version     integer     NOT NULL DEFAULT 0,
+    FOREIGN KEY (property_id, tenant_id) REFERENCES property (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id)
+);
+CREATE INDEX house_rules_property_id_idx ON house_rules (property_id);
+CREATE INDEX house_rules_tenant_id_idx ON house_rules (tenant_id);
+CREATE INDEX house_rules_document_id_idx ON house_rules (document_id);
+
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON house_rules
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON house_rules
+    FOR EACH ROW EXECUTE FUNCTION audit_log_row();
+
+ALTER TABLE house_rules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE house_rules FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON house_rules
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE house_rules;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

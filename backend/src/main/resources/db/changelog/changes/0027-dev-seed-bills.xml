@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0027-dev-seed-bills" author="opentenancy" context="dev">
+        <comment>
+            Fictitious demo vendors and bills of 2025 for Wohnanlage Lindenhof (local development only): property tax,
+            water, waste, insurance across the year change, caretaker with labour cost; one open outgoing payment to the
+            caretaker that can be linked to the bill.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO contact (tenant_id, kind, company_name)
+SELECT o.id, 'COMPANY', v.company
+FROM (VALUES ('Bezirkskasse Musterstadt'), ('Wasserbetriebe Musterstadt AG'), ('Abfallbetrieb Musterstadt'),
+             ('Musterhaus Versicherung AG')) AS v (company)
+JOIN organization o ON o.name = 'Demo Property Management A';
+INSERT INTO bank_account (tenant_id, contact_id, iban)
+SELECT c.tenant_id, c.id, 'DE27100777770209299700'
+FROM contact c WHERE c.display_name = 'Hausmeisterservice Schmidt GmbH';
+INSERT INTO bill (tenant_id, property_id, vendor_contact_id, cost_type_id, invoice_number, invoice_date,
+                  service_period_from, service_period_to, gross_amount, apportionable_amount, labor_cost,
+                  description)
+SELECT p.tenant_id, p.id, c.id, t.id, b.invoice_number, b.invoice_date, b.period_from, b.period_to, b.gross,
+       b.apportionable, b.labor, b.description
+FROM (VALUES
+        ('Bezirkskasse Musterstadt', 'BETRKV_01_PUBLIC_CHARGES', 'GS-2025-4711', DATE '2025-02-15',
+         DATE '2025-01-01', DATE '2025-12-31', 1850.40, 1850.40, NULL::numeric, 'Grundsteuer 2025'),
+        ('Wasserbetriebe Musterstadt AG', 'BETRKV_02_WATER_SUPPLY', 'W-25-10023', DATE '2026-01-20',
+         DATE '2025-01-01', DATE '2025-12-31', 2940.00, 2940.00, NULL, 'Jahresabrechnung Wasser 2025'),
+        ('Abfallbetrieb Musterstadt', 'BETRKV_08_STREET_CLEANING_WASTE', 'A-2025-0815', DATE '2025-01-10',
+         DATE '2025-01-01', DATE '2025-12-31', 1320.00, 1320.00, NULL, 'Müllabfuhr 2025'),
+        ('Musterhaus Versicherung AG', 'BETRKV_13_INSURANCE', 'V-2024-778', DATE '2024-06-15',
+         DATE '2024-07-01', DATE '2025-06-30', 1460.00, 1460.00, NULL, 'Gebäudeversicherung 2024/25'),
+        ('Musterhaus Versicherung AG', 'BETRKV_13_INSURANCE', 'V-2025-912', DATE '2025-06-16',
+         DATE '2025-07-01', DATE '2026-06-30', 1520.00, 1520.00, NULL, 'Gebäudeversicherung 2025/26'),
+        ('Hausmeisterservice Schmidt GmbH', 'BETRKV_14_CARETAKER', 'HS-2025-12', DATE '2025-12-31',
+         DATE '2025-01-01', DATE '2025-12-31', 4800.00, 4560.00, 3900.00,
+         'Hausmeisterdienst 2025, davon 240,00 Reparaturen (nicht umlagefähig)'))
+     AS b (vendor, cost_type, invoice_number, invoice_date, period_from, period_to, gross, apportionable, labor,
+           description)
+JOIN property p ON p.name = 'Wohnanlage Lindenhof'
+JOIN contact c ON c.display_name = b.vendor AND c.tenant_id = p.tenant_id
+JOIN cost_type t ON t.code = b.cost_type AND t.tenant_id = p.tenant_id;
+INSERT INTO payment (tenant_id, bank_account_id, booking_date, value_date, amount, direction, counterparty_name,
+                     counterparty_iban, purpose, bank_reference, source, status)
+SELECT a.tenant_id, a.id, CURRENT_DATE - 10, CURRENT_DATE - 10, 4800.00, 'OUT', 'Hausmeisterservice Schmidt GmbH',
+       'DE27100777770209299700', 'Rechnung HS-2025-12', 'DEMO-OUT-HS-2025-12', 'BANK_IMPORT', 'OPEN'
+FROM managed_bank_account a WHERE a.name = 'Mietkonto Musterbank';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM payment WHERE bank_reference = 'DEMO-OUT-HS-2025-12';
+DELETE FROM bill;
+DELETE FROM bank_account WHERE iban = 'DE27100777770209299700';
+DELETE FROM contact WHERE company_name IN ('Bezirkskasse Musterstadt', 'Wasserbetriebe Musterstadt AG', 'Abfallbetrieb Musterstadt', 'Musterhaus Versicherung AG');
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

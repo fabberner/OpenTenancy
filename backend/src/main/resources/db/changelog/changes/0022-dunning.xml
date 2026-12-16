@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0022-dunning" author="opentenancy">
+        <comment>
+            Dunning settings, notices and their items (requirement 009), with RLS (ADR-002) and audit fields (ADR-013).
+        </comment>
+        <!-- Per organization: thresholds for proposals. Without a row the defaults apply. -->
+        <createTable tableName="dunning_policy">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="dunning_policy_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="minimum_amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="grace_days" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE dunning_policy ADD CONSTRAINT dunning_policy_minimum_amount_check CHECK (minimum_amount >= 0);
+ALTER TABLE dunning_policy ADD CONSTRAINT dunning_policy_grace_days_check CHECK (grace_days BETWEEN 0 AND 60);
+        ]]></sql>
+        <addUniqueConstraint tableName="dunning_policy"
+                             columnNames="tenant_id"
+                             constraintName="dunning_policy_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="dunning_policy"
+                                 baseColumnNames="created_by"
+                                 constraintName="dunning_policy_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="dunning_policy"
+                                 baseColumnNames="updated_by"
+                                 constraintName="dunning_policy_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <!-- Per organization and level 1-3: name, fee and payment deadline. Without rows the defaults apply. -->
+        <createTable tableName="dunning_level">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="dunning_level_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="level" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="varchar(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="fee" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deadline_days" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE dunning_level ADD CONSTRAINT dunning_level_level_check CHECK (level BETWEEN 1 AND 3);
+ALTER TABLE dunning_level ADD CONSTRAINT dunning_level_fee_check CHECK (fee >= 0);
+ALTER TABLE dunning_level ADD CONSTRAINT dunning_level_deadline_days_check CHECK (deadline_days BETWEEN 1 AND 60);
+        ]]></sql>
+        <addUniqueConstraint tableName="dunning_level"
+                             columnNames="tenant_id, level"
+                             constraintName="dunning_level_tenant_id_level_key"/>
+        <addForeignKeyConstraint baseTableName="dunning_level"
+                                 baseColumnNames="created_by"
+                                 constraintName="dunning_level_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="dunning_level"
+                                 baseColumnNames="updated_by"
+                                 constraintName="dunning_level_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <createTable tableName="dunning_notice">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="dunning_notice_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="level" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="notice_date" type="date"/>
+            <column name="deadline" type="date"/>
+            <column name="fee" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_overdue" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="fee_charge_id" type="bigint"/>
+            <column name="document_id" type="bigint"/>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE dunning_notice ADD CONSTRAINT dunning_notice_level_check CHECK (level BETWEEN 1 AND 3);
+ALTER TABLE dunning_notice ADD CONSTRAINT dunning_notice_status_check
+    CHECK (status IN ('DRAFT', 'APPROVED', 'DISCARDED', 'CANCELLED'));
+ALTER TABLE dunning_notice ADD CONSTRAINT dunning_notice_fee_check CHECK (fee >= 0);
+ALTER TABLE dunning_notice ADD CONSTRAINT dunning_notice_approved
+    CHECK (status IN ('DRAFT', 'DISCARDED') OR notice_date IS NOT NULL);
+        ]]></sql>
+        <addUniqueConstraint tableName="dunning_notice"
+                             columnNames="id, tenant_id"
+                             constraintName="dunning_notice_id_tenant_id_key"/>
+        <addForeignKeyConstraint baseTableName="dunning_notice"
+                                 baseColumnNames="document_id"
+                                 constraintName="dunning_notice_document_id_fkey"
+                                 referencedTableName="document"
+                                 referencedColumnNames="id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="dunning_notice"
+                                 baseColumnNames="created_by"
+                                 constraintName="dunning_notice_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="dunning_notice"
+                                 baseColumnNames="updated_by"
+                                 constraintName="dunning_notice_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="dunning_notice"
+                                 baseColumnNames="lease_id, tenant_id"
+                                 constraintName="dunning_notice_lease_id_tenant_id_fkey"
+                                 referencedTableName="lease"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <addForeignKeyConstraint baseTableName="dunning_notice"
+                                 baseColumnNames="fee_charge_id, tenant_id"
+                                 constraintName="dunning_notice_fee_charge_id_tenant_id_fkey"
+                                 referencedTableName="charge"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <sql splitStatements="false"><![CDATA[
+-- At most one draft per lease.
+CREATE UNIQUE INDEX dunning_notice_one_draft ON dunning_notice (lease_id) WHERE status = 'DRAFT';
+        ]]></sql>
+        <createIndex indexName="dunning_notice_lease_idx" tableName="dunning_notice">
+            <column name="lease_id"/>
+        </createIndex>
+        <createTable tableName="dunning_notice_item">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="dunning_notice_item_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="notice_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="charge_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="open_amount" type="numeric(12, 2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE dunning_notice_item ADD CONSTRAINT dunning_notice_item_open_amount_check CHECK (open_amount > 0);
+        ]]></sql>
+        <addForeignKeyConstraint baseTableName="dunning_notice_item"
+                                 baseColumnNames="created_by"
+                                 constraintName="dunning_notice_item_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="dunning_notice_item"
+                                 baseColumnNames="updated_by"
+                                 constraintName="dunning_notice_item_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="dunning_notice_item"
+                                 baseColumnNames="notice_id, tenant_id"
+                                 constraintName="dunning_notice_item_notice_id_tenant_id_fkey"
+                                 referencedTableName="dunning_notice"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="dunning_notice_item"
+                                 baseColumnNames="charge_id, tenant_id"
+                                 constraintName="dunning_notice_item_charge_id_tenant_id_fkey"
+                                 referencedTableName="charge"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="dunning_notice_item_notice_idx" tableName="dunning_notice_item">
+            <column name="notice_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['dunning_policy', 'dunning_level', 'dunning_notice', 'dunning_notice_item'] LOOP
+        EXECUTE format('CREATE INDEX %I ON %I (tenant_id)', t || '_tenant_idx', t);
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I
+                            FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I
+                            USING (tenant_id = current_tenant_id())
+                            WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END
+$$;
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DROP TABLE dunning_notice_item, dunning_notice, dunning_level, dunning_policy;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

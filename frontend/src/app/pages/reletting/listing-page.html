@@ -1,0 +1,347 @@
+<ng-container *transloco="let t; currentLang as lang">
+  @if (listing.error()) {
+    <ot-page-header [crumbs]="[{ label: t('reletting.title'), link: '/listings' }]" />
+    <ot-notice tone="error" role="alert" data-testid="load-error">{{
+      t('reletting.notFound')
+    }}</ot-notice>
+  } @else if (listing.hasValue()) {
+    @let l = listing.value();
+    <ot-page-header
+      [crumbs]="[
+        { label: t('reletting.title'), link: '/listings' },
+        { label: l.propertyName, link: '/properties/' + l.propertyId },
+      ]"
+      [label]="t('common.breadcrumb')"
+    >
+      <div class="ot-title">
+        <h1 data-testid="listing-page-title">{{ l.data.title }}</h1>
+        <ot-help-link chapter="reletting" anchor="listing" />
+      </div>
+      <a class="unit" [routerLink]="['/units', l.unitId]">{{ l.unitName }} · {{ l.address }}</a>
+      <ot-status
+        [value]="l.status"
+        [hint]="t('reletting.statusHints.' + l.status)"
+        data-testid="listing-status"
+        >{{ t('reletting.statuses.' + l.status) }}</ot-status
+      >
+      <ng-container ngProjectAs="[pageHeaderActions]">
+        <!-- Requirement 192: at most three actions; the others in "More". -->
+        @if (canEdit()) {
+          <button matButton type="button" (click)="edit()" data-testid="listing-edit">
+            <mat-icon>edit</mat-icon>{{ t('common.edit') }}
+          </button>
+          @if (!l.online) {
+            <button
+              matButton="filled"
+              type="button"
+              (click)="publish()"
+              data-testid="listing-publish"
+            >
+              <mat-icon>public</mat-icon>{{ t('reletting.publication.publish') }}
+            </button>
+          }
+        }
+        <button matButton type="button" (click)="expose()" data-testid="listing-expose">
+          <mat-icon>picture_as_pdf</mat-icon>{{ t('reletting.publication.expose') }}
+        </button>
+        <button
+          matIconButton
+          type="button"
+          data-testid="page-more"
+          [matMenuTriggerFor]="more"
+          [attr.aria-label]="t('common.more')"
+          [matTooltip]="t('common.more')"
+        >
+          <mat-icon>more_vert</mat-icon>
+        </button>
+        <mat-menu #more="matMenu">
+          @if (canEdit() && l.online) {
+            <button
+              mat-menu-item
+              type="button"
+              (click)="copyLink()"
+              data-testid="listing-copy-link"
+            >
+              <mat-icon>link</mat-icon>{{ t('reletting.publication.copyLink') }}
+            </button>
+            <button mat-menu-item type="button" (click)="stop()" data-testid="listing-stop">
+              <mat-icon>public_off</mat-icon>{{ t('reletting.publication.stop') }}
+            </button>
+          }
+          <button mat-menu-item type="button" (click)="adText()" data-testid="listing-ad-text">
+            <mat-icon>notes</mat-icon>{{ t('reletting.publication.adText') }}
+          </button>
+          @if (canEdit()) {
+            <button mat-menu-item type="button" (click)="withdraw()" data-testid="listing-withdraw">
+              <mat-icon>block</mat-icon>{{ t('reletting.withdraw') }}
+            </button>
+          }
+        </mat-menu>
+      </ng-container>
+    </ot-page-header>
+
+    @if (l.data.missingEnergy.length > 0) {
+      <ot-notice tone="warning" role="status" data-testid="listing-page-energy-warning"
+        >{{ t('reletting.energy.pageWarning') }}
+      </ot-notice>
+    }
+    @if (l.status === 'LET' && l.leaseId) {
+      <ot-notice tone="info" icon="key" data-testid="listing-let"
+        >{{ t('reletting.letInfo') }}
+        <a [routerLink]="['/leases', l.leaseId]">{{ t('reletting.select.openLease') }}</a>
+      </ot-notice>
+    }
+
+    <div class="cards">
+      <mat-card appearance="outlined" class="card" data-testid="listing-facts">
+        <mat-card-header
+          ><mat-card-title>{{ t('reletting.facts') }}</mat-card-title></mat-card-header
+        >
+        <mat-card-content>
+          <dl class="facts">
+            <dt>{{ t('reletting.fields.availableFrom') }}</dt>
+            <dd>{{ date(l.data.availableFrom) }}</dd>
+            <dt>{{ t('reletting.fields.baseRent') }}</dt>
+            <dd>{{ money(l.data.baseRent) }}</dd>
+            @if (l.data.utilityPrepayment) {
+              <dt>{{ t('reletting.fields.utilityPrepayment') }}</dt>
+              <dd>{{ money(l.data.utilityPrepayment) }}</dd>
+            }
+            @if (l.data.heatingPrepayment) {
+              <dt>{{ t('reletting.fields.heatingPrepayment') }}</dt>
+              <dd>{{ money(l.data.heatingPrepayment) }}</dd>
+            }
+            @if (l.data.deposit) {
+              <dt>{{ t('reletting.fields.deposit') }}</dt>
+              <dd>{{ money(l.data.deposit) }}</dd>
+            }
+            <dt>{{ t('reletting.applicants.title') }}</dt>
+            <dd>{{ t('reletting.applicantCount', { open: openCount(), all: l.applicants }) }}</dd>
+          </dl>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card appearance="outlined" class="card" data-testid="listing-viewings">
+        <mat-card-header>
+          <mat-card-title>{{ t('reletting.viewings.title') }}</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          @if ((viewings.value() ?? []).length === 0) {
+            <ot-empty-state [text]="t('reletting.viewings.none')" />
+          }
+          <ul class="viewings">
+            @for (v of viewings.value() ?? []; track v.id) {
+              <li [class.cancelled]="v.cancelled" [attr.data-testid]="'listing-viewing-' + v.id">
+                <span>
+                  {{ dateTime(v.startsAt) }}
+                  · {{ t('reletting.viewings.booked', { booked: v.booked, capacity: v.capacity }) }}
+                  @if (v.cancelled) {
+                    · {{ t('reletting.viewings.cancelled') }}
+                  }
+                </span>
+                @if (canEdit() && !v.cancelled) {
+                  <button
+                    matIconButton
+                    type="button"
+                    (click)="cancelViewing(v.id)"
+                    [attr.aria-label]="t('reletting.viewings.cancel')"
+                    [matTooltip]="t('reletting.viewings.cancel')"
+                  >
+                    <mat-icon>event_busy</mat-icon>
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+          @if (canEdit()) {
+            <button
+              matButton="tonal"
+              type="button"
+              (click)="offerViewing()"
+              data-testid="listing-offer-viewing"
+            >
+              <mat-icon>event_available</mat-icon>{{ t('reletting.viewings.offer') }}
+            </button>
+          }
+        </mat-card-content>
+      </mat-card>
+    </div>
+
+    <section class="applicants">
+      <ot-section-header>
+        <h2>{{ t('reletting.applicants.title') }}</h2>
+        <span class="spacer"></span>
+        @if (canEdit()) {
+          <button
+            matButton="tonal"
+            type="button"
+            [disabled]="selected().length === 0"
+            disabledInteractive
+            [matTooltip]="selected().length === 0 ? t('reletting.applicants.selectFirst') : ''"
+            (click)="invite()"
+            data-testid="applicants-invite"
+          >
+            <mat-icon>mail</mat-icon>{{ t('reletting.applicants.invite') }}
+          </button>
+          <button matButton type="button" (click)="addApplicant()" data-testid="applicants-add">
+            <mat-icon>person_add</mat-icon>{{ t('reletting.applicants.add') }}
+          </button>
+        }
+        @if (currentUser.canEditMasterData() && l.status === 'LET' && openCount() > 0) {
+          <button
+            matButton="filled"
+            type="button"
+            (click)="rejections()"
+            data-testid="applicants-reject-all"
+          >
+            <mat-icon>send</mat-icon>{{ t('reletting.rejections.send') }}
+          </button>
+        }
+      </ot-section-header>
+      @if ((applicants.value() ?? []).length === 0) {
+        <ot-empty-state [text]="t('reletting.applicants.none')" data-testid="applicants-empty" />
+      } @else {
+        <div class="ot-scroll-x">
+          <table
+            mat-table
+            [dataSource]="applicants.value() ?? []"
+            [trackBy]="trackApplicant"
+            data-testid="applicants"
+          >
+            <ng-container matColumnDef="select">
+              <th mat-header-cell *matHeaderCellDef></th>
+              <td mat-cell *matCellDef="let a">
+                @if (canEdit() && openApplicant(a.status)) {
+                  <mat-checkbox
+                    [checked]="selected().includes(a.id)"
+                    (change)="toggle(a.id)"
+                    [attr.aria-label]="a.firstName + ' ' + a.lastName"
+                    [attr.data-testid]="'applicant-check-' + a.id"
+                  />
+                }
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="name">
+              <th mat-header-cell *matHeaderCellDef>{{ t('reletting.applicants.name') }}</th>
+              <td mat-cell *matCellDef="let a">
+                <a
+                  href=""
+                  (click)="$event.preventDefault(); details(a)"
+                  [attr.data-testid]="'applicant-link-' + a.id"
+                  >{{ a.lastName }}, {{ a.firstName }}</a
+                >
+                <div class="hint">{{ a.email }}</div>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef>{{ t('reletting.applicants.status') }}</th>
+              <td mat-cell *matCellDef="let a" [attr.data-testid]="'applicant-status-' + a.id">
+                {{ t('reletting.applicantStatuses.' + a.status) }}
+                @if (a.disclosureRequestedAt && !a.disclosedAt) {
+                  <div class="hint">{{ t('reletting.applicants.disclosureAsked') }}</div>
+                }
+                @if (a.documentsRequestedAt) {
+                  <div class="hint">{{ t('reletting.applicants.documentsAsked') }}</div>
+                }
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="viewing">
+              <th mat-header-cell *matHeaderCellDef>{{ t('reletting.applicants.viewing') }}</th>
+              <td mat-cell *matCellDef="let a">{{ viewingOf(a) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="createdAt">
+              <th mat-header-cell *matHeaderCellDef>{{ t('reletting.applicants.received') }}</th>
+              <td mat-cell *matCellDef="let a">{{ instantDate(a.createdAt) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef></th>
+              <td mat-cell *matCellDef="let a" class="row-actions">
+                @if (canEdit() && openApplicant(a.status)) {
+                  <button
+                    matIconButton
+                    type="button"
+                    [matMenuTriggerFor]="menu"
+                    [attr.aria-label]="t('reletting.more')"
+                    [matTooltip]="t('reletting.more')"
+                    [attr.data-testid]="'applicant-menu-' + a.id"
+                  >
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                  <mat-menu #menu="matMenu">
+                    <button
+                      mat-menu-item
+                      type="button"
+                      (click)="copyApplicantLink(a)"
+                      [attr.data-testid]="'applicant-copy-link-' + a.id"
+                    >
+                      <mat-icon>link</mat-icon>{{ t('reletting.applicants.copyLink') }}
+                    </button>
+                    <button mat-menu-item type="button" (click)="invite([a.id])">
+                      <mat-icon>mail</mat-icon>{{ t('reletting.applicants.inviteOne') }}
+                    </button>
+                    @if (a.status === 'NEW' || a.status === 'INVITED') {
+                      <button
+                        mat-menu-item
+                        type="button"
+                        (click)="setStatus(a, 'VIEWED')"
+                        [attr.data-testid]="'applicant-viewed-' + a.id"
+                      >
+                        <mat-icon>visibility</mat-icon>{{ t('reletting.applicants.markViewed') }}
+                      </button>
+                    }
+                    @if (a.status === 'VIEWED') {
+                      <button
+                        mat-menu-item
+                        type="button"
+                        (click)="requestDisclosure(a)"
+                        [attr.data-testid]="'applicant-disclosure-' + a.id"
+                      >
+                        <mat-icon>assignment</mat-icon
+                        >{{ t('reletting.applicants.requestDisclosure') }}
+                      </button>
+                    }
+                    @if (a.status === 'VIEWED' || a.status === 'DISCLOSED') {
+                      <button
+                        mat-menu-item
+                        type="button"
+                        (click)="setStatus(a, 'SHORTLISTED')"
+                        [attr.data-testid]="'applicant-shortlist-' + a.id"
+                      >
+                        <mat-icon>star</mat-icon>{{ t('reletting.applicants.shortlist') }}
+                      </button>
+                    }
+                    @if (a.status === 'SHORTLISTED') {
+                      <button
+                        mat-menu-item
+                        type="button"
+                        (click)="requestDocuments(a)"
+                        [attr.data-testid]="'applicant-documents-' + a.id"
+                      >
+                        <mat-icon>upload_file</mat-icon
+                        >{{ t('reletting.applicants.requestDocuments') }}
+                      </button>
+                    }
+                    <button
+                      mat-menu-item
+                      type="button"
+                      (click)="select(a)"
+                      [attr.data-testid]="'applicant-select-' + a.id"
+                    >
+                      <mat-icon>how_to_reg</mat-icon>{{ t('reletting.applicants.select') }}
+                    </button>
+                    <button mat-menu-item type="button" (click)="setStatus(a, 'REJECTED')">
+                      <mat-icon>person_remove</mat-icon>{{ t('reletting.applicants.reject') }}
+                    </button>
+                  </mat-menu>
+                }
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="columns"></tr>
+            <tr mat-row *matRowDef="let a; columns: columns"></tr>
+          </table>
+        </div>
+      }
+      <p class="hint">{{ t('reletting.applicants.privacyHint') }}</p>
+    </section>
+  }
+</ng-container>

@@ -1,0 +1,71 @@
+name: User documentation
+
+# Every user-visible change updates the help in the same pull request (requirement 033, decision 124). Pull
+# requests without visible change (refactorings, fixes without UI change, dependency updates) get the label
+# "no-docs". Own workflow, so adding or removing the label re-runs only this check; editing the description re-runs
+# the website check (the link to the pull request of the website repository).
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  help-updated:
+    name: Help updated with the user interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-docs') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Pages or UI texts changed only together with the help
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
+          ui=$(printf '%s\n' "$changed" | grep -E '^frontend/(src/app/pages/|public/i18n/)' || true)
+          help=$(printf '%s\n' "$changed" | grep -E '^frontend/public/help-content/' || true)
+          if [ -n "$ui" ] && [ -z "$help" ]; then
+            echo "::error::This pull request changes pages or UI texts but not the help (frontend/public/help-content)."
+            echo "Update the affected chapters in both languages and add a \"What's new\" entry,"
+            echo "or add the label \"no-docs\" if nothing visible changes. Changed UI files:"
+            printf '%s\n' "$ui"
+            exit 1
+          fi
+          echo "OK"
+
+  website-updated:
+    name: Website updated with "What's new"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Decision 259, ADR-065: a new "What's new" entry comes with a pull request in the website repository
+    # (fabberner/OpenTenancyWebsite), linked in the description, or has the label "no-website".
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-website') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: What's new changed only together with the website
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
+          news=$(printf '%s\n' "$changed" | grep -E '^frontend/public/help-content/[a-z]+/whats-new\.md$' || true)
+          website=$(printf '%s\n' "$BODY" | grep -E 'OpenTenancyWebsite(/pull/|#)[0-9]+' || true)
+          if [ -n "$news" ] && [ -z "$website" ]; then
+            echo "::error::This pull request adds to \"What's new\" but links no pull request of the website."
+            echo "Describe the new feature in src/features.ts of fabberner/OpenTenancyWebsite (both languages),"
+            echo "regenerate the screenshots of changed pages (cd frontend && npm run website:screenshots) and link"
+            echo "that pull request in the description (fabberner/OpenTenancyWebsite#N), or add the label"
+            echo "\"no-website\" if the change does not belong on the website."
+            exit 1
+          fi
+          echo "OK"

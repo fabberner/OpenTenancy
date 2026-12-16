@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0055-community-statement" author="opentenancy">
+        <comment>
+            WEG annual statement and asset report (requirement 030, decisions 108-110): the bank accounts of a community
+            with their opening balances, withdrawals from reserves on bills, the statement of a year with its
+            calculation (lines, warnings, asset report as JSON) and one statement per unit with the settlement.
+        </comment>
+        <!-- Bank accounts of the community: receipts and payments of the statement and the bank balances of the asset report. -->
+        <createTable tableName="community_bank_account">
+            <column name="id" type="bigint" autoIncrement="true" generationType="ALWAYS">
+                <constraints primaryKey="true" primaryKeyName="community_bank_account_pkey"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="community_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bank_account_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Balance at the end of the day before opening_date. -->
+            <column name="opening_balance" type="numeric(12, 2)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="opening_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="community_bank_account"
+                             columnNames="id, tenant_id"
+                             constraintName="community_bank_account_id_tenant_id_key"/>
+        <addUniqueConstraint tableName="community_bank_account"
+                             columnNames="bank_account_id"
+                             constraintName="community_bank_account_bank_account_id_key"/>
+        <addForeignKeyConstraint baseTableName="community_bank_account"
+                                 baseColumnNames="created_by"
+                                 constraintName="community_bank_account_created_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="community_bank_account"
+                                 baseColumnNames="updated_by"
+                                 constraintName="community_bank_account_updated_by_fkey"
+                                 referencedTableName="app_user"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="community_bank_account"
+                                 baseColumnNames="community_id, tenant_id"
+                                 constraintName="community_bank_account_community_id_tenant_id_fkey"
+                                 referencedTableName="community"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="community_bank_account"
+                                 baseColumnNames="bank_account_id, tenant_id"
+                                 constraintName="community_bank_account_bank_account_id_tenant_id_fkey"
+                                 referencedTableName="managed_bank_account"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <!-- A bill paid from a reserve (by resolution) is a withdrawal: listed separately, not allocated (decision 109). -->
+        <addColumn tableName="bill">
+            <column name="reserve_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="bill"
+                                 baseColumnNames="reserve_id, tenant_id"
+                                 constraintName="bill_reserve_id_tenant_id_fkey"
+                                 referencedTableName="reserve"
+                                 referencedColumnNames="id, tenant_id"
+                                 onDelete="RESTRICT"/>
+        <createIndex indexName="bill_reserve_idx" tableName="bill">
+            <column name="reserve_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+-- The annual statement of a community (Jahresabrechnung, § 28 (2) WEG).
+CREATE TABLE community_statement (
+    id                     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id              bigint          NOT NULL DEFAULT current_tenant_id(),
+    community_id           bigint          NOT NULL,
+    year                   integer         NOT NULL CHECK (year BETWEEN 2000 AND 2200),
+    status                 varchar(10)     NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'FINAL')),
+    -- A correction replaces the final statement it corrects (decision 47).
+    corrects_id            bigint,
+    calculated_at          timestamptz,
+    -- Lines, warnings, bank reconciliation and asset report of the last calculation.
+    result                 jsonb,
+    resolution_date        date,
+    resolution_reference   varchar(100),
+    settlement_due_date    date,
+    finalized_at           timestamptz,
+    document_id            bigint,
+    created_at             timestamptz     NOT NULL,
+    created_by             bigint          REFERENCES app_user (id),
+    updated_at             timestamptz     NOT NULL,
+    updated_by             bigint          REFERENCES app_user (id),
+    version                integer         NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    FOREIGN KEY (community_id, tenant_id) REFERENCES community (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (corrects_id, tenant_id) REFERENCES community_statement (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id),
+    CONSTRAINT community_statement_final CHECK (status = 'DRAFT'
+        OR (resolution_date IS NOT NULL AND settlement_due_date IS NOT NULL AND finalized_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX community_statement_one_draft ON community_statement (community_id, year)
+    WHERE status = 'DRAFT';
+-- The statement of one unit (Einzelabrechnung) with the settlement amount (Abrechnungsspitze).
+CREATE TABLE unit_statement (
+    id                    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant_id             bigint          NOT NULL DEFAULT current_tenant_id(),
+    statement_id          bigint          NOT NULL,
+    unit_id               bigint          NOT NULL,
+    -- The unit account that owes the settlement: the one of the owner at the time of the resolution.
+    unit_account_id       bigint,
+    allocated_total       numeric(12, 2)  NOT NULL,
+    advances_due          numeric(12, 2)  NOT NULL,
+    advances_paid         numeric(12, 2)  NOT NULL,
+    settlement            numeric(12, 2)  NOT NULL,
+    apportionable         numeric(12, 2)  NOT NULL DEFAULT 0,
+    labor_cost            numeric(12, 2)  NOT NULL DEFAULT 0,
+    -- Basis and share per statement line, advances of former owners (decision 110).
+    lines                 jsonb           NOT NULL,
+    former_owners         jsonb,
+    settlement_charge_id  bigint,
+    document_id           bigint,
+    created_at            timestamptz     NOT NULL,
+    created_by            bigint          REFERENCES app_user (id),
+    updated_at            timestamptz     NOT NULL,
+    updated_by            bigint          REFERENCES app_user (id),
+    version               integer         NOT NULL DEFAULT 0,
+    UNIQUE (id, tenant_id),
+    UNIQUE (statement_id, unit_id),
+    FOREIGN KEY (statement_id, tenant_id) REFERENCES community_statement (id, tenant_id) ON DELETE CASCADE,
+    FOREIGN KEY (unit_id, tenant_id) REFERENCES unit (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (unit_account_id, tenant_id) REFERENCES unit_account (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (settlement_charge_id, tenant_id) REFERENCES charge (id, tenant_id) ON DELETE RESTRICT,
+    FOREIGN KEY (document_id, tenant_id) REFERENCES document (id, tenant_id) ON DELETE SET NULL (document_id)
+);
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOREACH t IN ARRAY ARRAY['community_bank_account', 'community_statement', 'unit_statement'] LOOP
+        EXECUTE format('CREATE INDEX %I ON %I (tenant_id)', t || '_tenant_idx', t);
+        EXECUTE format('CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON %I '
+                       'FOR EACH ROW EXECUTE FUNCTION set_audit_fields()', t);
+        EXECUTE format('CREATE TRIGGER audit_log AFTER INSERT OR UPDATE OR DELETE ON %I '
+                       'FOR EACH ROW EXECUTE FUNCTION audit_log_row()', t);
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+        EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+        EXECUTE format('CREATE POLICY tenant_isolation ON %I USING (tenant_id = current_tenant_id()) '
+                       'WITH CHECK (tenant_id = current_tenant_id())', t);
+    END LOOP;
+END $$;
+        ]]></sql>
+        <createIndex indexName="community_bank_account_community_idx" tableName="community_bank_account">
+            <column name="community_id"/>
+        </createIndex>
+        <createIndex indexName="community_statement_community_idx" tableName="community_statement">
+            <column name="community_id"/>
+        </createIndex>
+        <createIndex indexName="community_statement_corrects_idx" tableName="community_statement">
+            <column name="corrects_id"/>
+        </createIndex>
+        <createIndex indexName="community_statement_document_idx" tableName="community_statement">
+            <column name="document_id"/>
+        </createIndex>
+        <createIndex indexName="unit_statement_unit_idx" tableName="unit_statement">
+            <column name="unit_id"/>
+        </createIndex>
+        <createIndex indexName="unit_statement_unit_account_idx" tableName="unit_statement">
+            <column name="unit_account_id"/>
+        </createIndex>
+        <createIndex indexName="unit_statement_charge_idx" tableName="unit_statement">
+            <column name="settlement_charge_id"/>
+        </createIndex>
+        <createIndex indexName="unit_statement_document_idx" tableName="unit_statement">
+            <column name="document_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+INSERT INTO audit_parent (table_name, parent_column, parent_table) VALUES
+    ('community_bank_account', 'community_id', 'community'),
+    ('community_statement', 'community_id', 'community'),
+    ('unit_statement', 'statement_id', 'community_statement');
+INSERT INTO audit_column_rule (table_name, column_name, rule) VALUES
+    ('community_statement', 'result', 'EXCLUDE'),
+    ('unit_statement', 'lines', 'EXCLUDE');
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM audit_column_rule WHERE table_name IN ('community_statement', 'unit_statement');
+DELETE FROM audit_parent WHERE table_name IN ('community_bank_account', 'community_statement', 'unit_statement');
+ALTER TABLE bill DROP COLUMN reserve_id;
+DROP TABLE unit_statement, community_statement, community_bank_account;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

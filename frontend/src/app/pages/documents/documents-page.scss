@@ -1,0 +1,40 @@
+.hint,
+.description {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.hint {
+  margin-top: 0;
+}
+
+.file {
+  margin-inline-start: -12px;
+  text-align: start;
+  // Long file names wrap instead of widening the table (names without spaces anywhere).
+  height: auto;
+  min-height: 40px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tabs {
+  margin-bottom: var(--ot-space-4);
+}
+
+.selection-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--ot-space-2);
+}
+
+// Requirement 182: mark of a detected e-invoice.
+.e-invoice {
+  display: inline-block;
+  margin: 0 var(--ot-space-1);
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-small);
+}

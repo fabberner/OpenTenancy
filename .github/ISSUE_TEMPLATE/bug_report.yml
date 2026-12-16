@@ -1,0 +1,40 @@
+name: Bug report
+description: Something does not work as described in the help.
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not include personal data of real tenants or owners. Security problems: see SECURITY.md, not here.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown under "Your menu" › "About" and below the chapters of the help.
+      placeholder: 2026.12.0-alpha.1
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation
+      options:
+        - Installation package on a server or NAS
+        - Desktop app with an installation
+        - Desktop app on this computer
+        - Development stack
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open …\n2. Click …"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and what happened
+    validations:
+      required: true

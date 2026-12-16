@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Email</title>
+    <link rel="stylesheet" href="start.css" />
+  </head>
+  <body>
+    <main>
+      <h1 id="title"></h1>
+      <p id="intro" class="hint"></p>
+      <form id="form">
+        <label
+          ><span id="host-label"></span
+          ><input id="host" type="text" maxlength="200" data-testid="mail-host"
+        /></label>
+        <label
+          ><span id="port-label"></span
+          ><input id="port" type="number" min="1" max="65535" value="587" data-testid="mail-port"
+        /></label>
+        <label
+          ><span id="security-label"></span>
+          <select id="security" data-testid="mail-security">
+            <option value="starttls">STARTTLS</option>
+            <option value="ssl">SSL/TLS</option>
+            <option value="none">–</option>
+          </select></label
+        >
+        <label
+          ><span id="username-label"></span
+          ><input
+            id="username"
+            type="text"
+            maxlength="200"
+            autocomplete="username"
+            data-testid="mail-username"
+        /></label>
+        <label
+          ><span id="password-label"></span
+          ><input
+            id="password"
+            type="password"
+            maxlength="200"
+            autocomplete="current-password"
+            data-testid="mail-password"
+        /></label>
+        <label
+          ><span id="from-label"></span
+          ><input id="from" type="email" maxlength="254" data-testid="mail-from"
+        /></label>
+        <button type="submit" id="save" data-testid="mail-save"></button>
+        <button type="button" id="remove" class="secondary" data-testid="mail-remove"></button>
+        <p id="message" role="status"></p>
+      </form>
+    </main>
+    <script src="mail.js"></script>
+  </body>
+</html>

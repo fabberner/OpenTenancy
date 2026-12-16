@@ -1,0 +1,541 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <ot-accounting-tabs />
+  <ot-page-header>
+    <div class="ot-title">
+      <h1>{{ t('dunning.title') }}</h1>
+      <ot-help-link chapter="dunning" anchor="open-items" />
+    </div>
+  </ot-page-header>
+
+  <mat-tab-group mat-stretch-tabs="false" class="tabs ot-segment-tabs">
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">pending_actions</mat-icon
+        >{{ t('dunning.tabs.openItems') }}</ng-template
+      >
+      @if (currentUser.canExportReports()) {
+        <div class="export-row">
+          <ot-export-button
+            [exporter]="openItemsExporter"
+            fileName="open-items"
+            testId="open-items-export"
+          />
+        </div>
+      }
+      <!-- Requirement 214 (L8): filters by property, dunning level and age, kept in the URL. -->
+      <ot-list-toolbar [list]="openItems">
+        <ot-filter-chip
+          [list]="openItems"
+          name="propertyId"
+          [label]="t('leases.fields.property')"
+          [options]="properties.options()"
+          testId="open-items-property-filter"
+        />
+        <ot-filter-chip
+          [list]="openItems"
+          name="level"
+          [label]="t('dunning.fields.level')"
+          [options]="openLevelOptions()"
+          testId="open-items-level-filter"
+        />
+        <ot-filter-chip
+          [list]="openItems"
+          name="ageBand"
+          [label]="t('dunning.age.label')"
+          [options]="ageOptions(t)"
+          testId="open-items-age-filter"
+        />
+      </ot-list-toolbar>
+      <table
+        otPhoneCards="tenants"
+        [phoneHidden]="['oldest', 'hint']"
+        mat-table
+        matSort
+        [matSortActive]="openItems.sortActive()"
+        [matSortDirection]="openItems.sortDirection()"
+        (matSortChange)="openItems.onSort($event)"
+        class="table"
+        [dataSource]="openItems.items()"
+        data-testid="open-items"
+      >
+        <ng-container matColumnDef="tenants">
+          <th mat-header-cell *matHeaderCellDef>{{ t('leases.tenants') }}</th>
+          <td mat-cell *matCellDef="let o">
+            <a [routerLink]="['/leases', o.leaseId]" [queryParams]="{ tab: 'account' }">{{
+              o.tenantNames.join('; ') || '–'
+            }}</a>
+            @if (o.reference) {
+              <div class="hint">{{ o.reference }}</div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="property">
+          <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.property') }}</th>
+          <td mat-cell *matCellDef="let o">
+            {{ o.propertyName }}
+            <div class="hint">{{ o.unitNames.join(', ') }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="total">
+          <th
+            mat-header-cell
+            *matHeaderCellDef
+            mat-sort-header="totalOverdue"
+            arrowPosition="before"
+            class="number"
+          >
+            {{ t('dunning.fields.overdue') }}
+          </th>
+          <td mat-cell *matCellDef="let o" class="number">
+            {{ formatMoney(o.totalOverdue, lang) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="oldest">
+          <th mat-header-cell *matHeaderCellDef>{{ t('dunning.fields.oldestDue') }}</th>
+          <td mat-cell *matCellDef="let o">{{ formatDate(o.oldestDueDate, lang) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="age">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header="daysOverdue">
+            {{ t('dunning.age.column') }}
+          </th>
+          <td mat-cell *matCellDef="let o" [attr.data-testid]="'open-item-age-' + o.leaseId">
+            {{ t('dunning.age.days', { days: o.daysOverdue }) }}
+            <div class="hint">{{ t('dunning.age.bands.' + o.ageBand) }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="level">
+          <th mat-header-cell *matHeaderCellDef>{{ t('dunning.fields.lastLevel') }}</th>
+          <td mat-cell *matCellDef="let o">{{ o.lastLevel || '–' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="hint">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let o">
+            @if (o.terminationHint) {
+              <span
+                class="termination"
+                [matTooltip]="t('dunning.terminationTooltip')"
+                [attr.data-testid]="'termination-hint-' + o.leaseId"
+              >
+                {{ t('dunning.terminationHint') }}
+              </span>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="openColumns"></tr>
+        <tr
+          mat-row
+          otRowLink
+          *matRowDef="let o; columns: openColumns"
+          [attr.data-testid]="'open-item-' + o.leaseId"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="openColumns.length">
+            {{
+              t(
+                openItems.hasActiveFilters() ? 'dunning.noOpenItemsFiltered' : 'dunning.noOpenItems'
+              )
+            }}
+          </td>
+        </tr>
+      </table>
+      <mat-paginator
+        otPaginatorVisibility
+        [length]="openItems.totalItems()"
+        [pageIndex]="openItems.pageIndex()"
+        [pageSize]="openItems.pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="openItems.onPage($event)"
+      />
+      @if (openTotals.hasValue() && openTotals.value().properties.length) {
+        <!-- Requirement 214 (L8): the total per property follows the filters, not the page. -->
+        <ot-info-card
+          class="totals"
+          [title]="t('dunning.totals.title')"
+          data-testid="open-items-totals"
+        >
+          <table class="totals-table">
+            <thead>
+              <tr>
+                <th>{{ t('leases.fields.property') }}</th>
+                <th class="number">{{ t('dunning.totals.leases') }}</th>
+                <th class="number">{{ t('dunning.fields.overdue') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of openTotals.value().properties; track p.propertyId) {
+                <tr [attr.data-testid]="'open-items-total-' + p.propertyId">
+                  <td>{{ p.propertyName }}</td>
+                  <td class="number">{{ p.leases }}</td>
+                  <td class="number">{{ formatMoney(p.totalOverdue, lang) }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr data-testid="open-items-total">
+                <th>{{ t('dunning.totals.total') }}</th>
+                <th class="number">{{ openTotals.value().leases }}</th>
+                <th class="number">{{ formatMoney(openTotals.value().totalOverdue, lang) }}</th>
+              </tr>
+            </tfoot>
+          </table>
+        </ot-info-card>
+      }
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">edit_note</mat-icon
+        >{{ t('dunning.tabs.drafts', { count: drafts.totalItems() }) }}</ng-template
+      >
+      @if (currentUser.canEditAccounting()) {
+        <div class="tab-actions">
+          <button
+            matButton
+            type="button"
+            data-testid="dunning-propose"
+            [disabled]="busy()"
+            (click)="propose()"
+          >
+            <mat-icon>autorenew</mat-icon>
+            {{ t('dunning.propose') }}
+          </button>
+          <button
+            matButton="filled"
+            type="button"
+            data-testid="dunning-approve-selected"
+            [disabled]="busy() || selected().size === 0"
+            (click)="approveSelected()"
+          >
+            {{ t('dunning.approveSelected', { count: selected().size }) }}
+          </button>
+        </div>
+      }
+      <table
+        otPhoneCards="tenants"
+        mat-table
+        class="table"
+        [dataSource]="drafts.items()"
+        data-testid="dunning-drafts"
+      >
+        <ng-container matColumnDef="select">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let n">
+            @if (currentUser.canApproveAccounting()) {
+              <mat-checkbox
+                [checked]="selected().has(n.id)"
+                (change)="toggle(n.id, $event.checked)"
+                [attr.data-testid]="'draft-select-' + n.id"
+              />
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="tenants">
+          <th mat-header-cell *matHeaderCellDef>{{ t('leases.tenants') }}</th>
+          <td mat-cell *matCellDef="let n">
+            @if (n.leaseId) {
+              <a [routerLink]="['/leases', n.leaseId]" [queryParams]="{ tab: 'account' }">{{
+                n.tenantNames?.join('; ')
+              }}</a>
+            } @else {
+              <a [routerLink]="['/unit-accounts', n.unitAccountId]">{{
+                n.tenantNames?.join('; ')
+              }}</a>
+            }
+            <div class="hint">{{ n.propertyName }} {{ n.leaseReference }}</div>
+            @if (n.ownerAddressMissing) {
+              <div class="hint" [attr.data-testid]="'draft-no-address-' + n.id">
+                {{ t('dunning.ownerAddressMissing') }}
+              </div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="level">
+          <th mat-header-cell *matHeaderCellDef>{{ t('dunning.fields.level') }}</th>
+          <td mat-cell *matCellDef="let n">{{ t('dunning.levels.' + n.level) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="total">
+          <th mat-header-cell *matHeaderCellDef class="number">
+            {{ t('dunning.fields.overdue') }}
+          </th>
+          <td mat-cell *matCellDef="let n" class="number">
+            {{ formatMoney(n.totalOverdue, lang) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="fee">
+          <th mat-header-cell *matHeaderCellDef class="number">{{ t('dunning.fields.fee') }}</th>
+          <td mat-cell *matCellDef="let n" class="number">{{ formatMoney(n.fee, lang) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let n" class="row-actions">
+            @if (currentUser.canApproveAccounting()) {
+              <button
+                matButton
+                type="button"
+                [attr.data-testid]="'draft-approve-' + n.id"
+                [disabled]="busy()"
+                (click)="approve([n])"
+              >
+                {{ t('dunning.approve') }}
+              </button>
+              <button
+                matIconButton
+                type="button"
+                [attr.data-testid]="'draft-discard-' + n.id"
+                [attr.aria-label]="t('dunning.discard')"
+                [matTooltip]="t('dunning.discard')"
+                [disabled]="busy()"
+                (click)="discard(n)"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="draftColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let n; columns: draftColumns"
+          [attr.data-testid]="'draft-' + n.id"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="draftColumns.length">
+            {{ t('dunning.noDrafts') }}
+          </td>
+        </tr>
+      </table>
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">check_circle</mat-icon
+        >{{ t('dunning.tabs.approved') }}</ng-template
+      >
+      <div class="tab-actions">
+        <button
+          matButton
+          type="button"
+          data-testid="dunning-letters"
+          [disabled]="approved.items().length === 0"
+          disabledInteractive
+          [matTooltip]="approved.items().length === 0 ? t('dunning.noApproved') : ''"
+          (click)="allLetters()"
+        >
+          <mat-icon>print</mat-icon>
+          {{ t('dunning.allLetters') }}
+        </button>
+      </div>
+      <ot-list-toolbar
+        [list]="approved"
+        [searchLabel]="t('dunning.search')"
+        searchTestId="dunning-search"
+      >
+        <ot-filter-chip
+          [list]="approved"
+          name="level"
+          [label]="t('dunning.fields.level')"
+          [options]="levelOptions()"
+          testId="dunning-level-filter"
+        />
+        <ot-filter-chip
+          [list]="approved"
+          name="propertyId"
+          [label]="t('leases.fields.property')"
+          [options]="properties.options()"
+          testId="dunning-property-filter"
+        />
+        <ot-period-chip
+          [list]="approved"
+          [label]="t('dunning.fields.noticeDate')"
+          testId="dunning-period"
+        />
+      </ot-list-toolbar>
+      <table
+        otPhoneCards="tenants"
+        mat-table
+        matSort
+        [matSortActive]="approved.sortActive()"
+        [matSortDirection]="approved.sortDirection()"
+        class="table"
+        [dataSource]="approved.items()"
+        (matSortChange)="approved.onSort($event)"
+        data-testid="dunning-approved"
+      >
+        <ng-container matColumnDef="noticeDate">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>
+            {{ t('dunning.fields.noticeDate') }}
+          </th>
+          <td mat-cell *matCellDef="let n">{{ formatDate(n.noticeDate, lang) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="tenants">
+          <th mat-header-cell *matHeaderCellDef>{{ t('leases.tenants') }}</th>
+          <td mat-cell *matCellDef="let n">
+            @if (n.leaseId) {
+              <a [routerLink]="['/leases', n.leaseId]" [queryParams]="{ tab: 'account' }">{{
+                n.tenantNames?.join('; ')
+              }}</a>
+            } @else {
+              <a [routerLink]="['/unit-accounts', n.unitAccountId]">{{
+                n.tenantNames?.join('; ')
+              }}</a>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="level">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('dunning.fields.level') }}</th>
+          <td mat-cell *matCellDef="let n">{{ t('dunning.levels.' + n.level) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="total">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header="totalOverdue" class="number">
+            {{ t('dunning.fields.overdue') }}
+          </th>
+          <td mat-cell *matCellDef="let n" class="number">
+            {{ formatMoney(n.totalOverdue, lang) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="deadline">
+          <th mat-header-cell *matHeaderCellDef>{{ t('dunning.fields.deadline') }}</th>
+          <td mat-cell *matCellDef="let n">{{ formatDate(n.deadline, lang) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let n" class="row-actions">
+            <button
+              matIconButton
+              type="button"
+              [attr.data-testid]="'notice-letter-' + n.id"
+              [attr.aria-label]="t('dunning.letter')"
+              [matTooltip]="t('dunning.letter')"
+              (click)="letter(n)"
+            >
+              <mat-icon>picture_as_pdf</mat-icon>
+            </button>
+            <button
+              matIconButton
+              type="button"
+              [matMenuTriggerFor]="rowMenu0"
+              [attr.aria-label]="t('common.more')"
+              [matTooltip]="t('common.more')"
+            >
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #rowMenu0="matMenu">
+              @if (currentUser.canApproveAccounting()) {
+                <button
+                  mat-menu-item
+                  type="button"
+                  [attr.data-testid]="'notice-email-' + n.id"
+                  [disabled]="busy()"
+                  (click)="email(n)"
+                >
+                  <mat-icon>mail</mat-icon>{{ t('dunning.email') }}
+                </button>
+                <button
+                  mat-menu-item
+                  type="button"
+                  [attr.data-testid]="'notice-cancel-' + n.id"
+                  [disabled]="busy()"
+                  (click)="cancel(n)"
+                >
+                  <mat-icon>block</mat-icon>{{ t('dunning.cancel.confirm') }}
+                </button>
+              }
+            </mat-menu>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="approvedColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let n; columns: approvedColumns"
+          [attr.data-testid]="'notice-' + n.id"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="approvedColumns.length">
+            {{ t('dunning.noNotices') }}
+          </td>
+        </tr>
+      </table>
+      <mat-paginator
+        [length]="approved.totalItems()"
+        [pageIndex]="approved.pageIndex()"
+        [pageSize]="approved.pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="approved.onPage($event)"
+      />
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">tune</mat-icon>{{ t('dunning.tabs.settings') }}</ng-template
+      >
+      <form class="settings" [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
+        <p class="hint">{{ t('dunning.feeHint') }}</p>
+        <div class="row">
+          <mat-form-field>
+            <mat-label>{{ t('dunning.fields.minimumAmount') }}</mat-label>
+            <input
+              matInput
+              type="number"
+              step="0.01"
+              formControlName="minimumAmount"
+              data-testid="dunning-minimum"
+            />
+            <span matTextSuffix>€</span>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('dunning.fields.graceDays') }}</mat-label>
+            <input matInput type="number" formControlName="graceDays" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('dunning.fields.rentMissingAfterDays') }}</mat-label>
+            <input
+              matInput
+              type="number"
+              formControlName="rentMissingAfterDays"
+              data-testid="dunning-missing-after"
+            />
+            <mat-hint>{{ t('dunning.fields.rentMissingAfterDaysHint') }}</mat-hint>
+          </mat-form-field>
+        </div>
+        @for (level of settingsForm.controls.levels.controls; track $index) {
+          <div class="row" [formGroup]="level">
+            <mat-form-field>
+              <mat-label>{{
+                t('dunning.fields.levelName', { level: level.controls.level.value })
+              }}</mat-label>
+              <input matInput formControlName="name" />
+              @if (message(level.controls.name); as m) {
+                <mat-error>{{ t(m.key, m.params) }}</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('dunning.fields.fee') }}</mat-label>
+              <input
+                matInput
+                type="number"
+                step="0.01"
+                formControlName="fee"
+                [attr.data-testid]="'dunning-fee-' + level.controls.level.value"
+              />
+              <span matTextSuffix>€</span>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('dunning.fields.deadlineDays') }}</mat-label>
+              <input matInput type="number" formControlName="deadlineDays" />
+            </mat-form-field>
+          </div>
+        }
+        @if (currentUser.canEditAccountingSettings()) {
+          <button
+            matButton="filled"
+            type="submit"
+            data-testid="dunning-settings-save"
+            [disabled]="busy() || settingsForm.pristine"
+          >
+            {{ t('common.save') }}
+          </button>
+        }
+      </form>
+    </mat-tab>
+  </mat-tab-group>
+</ng-container>

@@ -1,0 +1,452 @@
+<ng-container *transloco="let t; currentLang as lang">
+  @if (contact.isLoading() || busy()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  @if (contact.error()) {
+    <ot-page-header [crumbs]="[{ label: t('contacts.title'), link: '/contacts' }]" />
+    <ot-notice tone="error" role="alert" data-testid="load-error">{{
+      t('contacts.notFound')
+    }}</ot-notice>
+  } @else if (contact.hasValue()) {
+    @let c = contact.value();
+    <!-- Requirement 133: the common page header. -->
+    <ot-page-header [crumbs]="[{ label: t('contacts.title'), link: '/contacts' }]">
+      <div class="ot-title">
+        <h1 data-testid="contact-title">{{ c.displayName }}</h1>
+        <ot-help-link chapter="contacts" anchor="create" />
+      </div>
+      <ng-container ngProjectAs="[pageHeaderActions]">
+        @if (currentUser.canWriteLetters()) {
+          <button
+            matButton
+            type="button"
+            data-testid="contact-write-letter"
+            (click)="writeLetter(c.id)"
+          >
+            <mat-icon>mail</mat-icon>
+            {{ t('letters.write.action') }}
+          </button>
+        }
+        @if (currentUser.canEditMasterData()) {
+          <button matButton type="button" data-testid="contact-edit" (click)="edit(c)">
+            <mat-icon>edit</mat-icon>
+            {{ t('common.edit') }}
+          </button>
+          <button
+            matIconButton
+            type="button"
+            data-testid="page-more"
+            [matMenuTriggerFor]="more"
+            [attr.aria-label]="t('common.more')"
+            [matTooltip]="t('common.more')"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #more="matMenu">
+            <button
+              mat-menu-item
+              type="button"
+              data-testid="contact-delete"
+              [disabled]="busy()"
+              (click)="delete(c)"
+            >
+              <mat-icon>delete</mat-icon>
+              {{ t('common.delete') }}
+            </button>
+          </mat-menu>
+        }
+      </ng-container>
+      <ot-change-info pageHeaderInfo table="contact" [recordId]="c.id" />
+    </ot-page-header>
+
+    <ot-tab-groups [state]="tabs" [groups]="tabGroups" prefix="contact" testId="contact-tabs">
+      @switch (tabs.current()) {
+        @case ('overview') {
+          <!-- Requirement 133: the cards of the overview side by side, the notes among them. -->
+          <div class="tiles">
+            <mat-card appearance="outlined" class="card">
+              <mat-card-content>
+                <dl class="facts" data-testid="contact-facts">
+                  <dt>{{ t('contacts.fields.kind') }}</dt>
+                  <dd>{{ t('contacts.kinds.' + c.kind) }}</dd>
+                  @if (c.kind === 'PERSON') {
+                    <dt>{{ t('contacts.fields.name') }}</dt>
+                    <dd>
+                      {{
+                        nameLine(
+                          c,
+                          c.salutation && c.salutation !== 'NONE'
+                            ? t('contacts.salutations.' + c.salutation)
+                            : ''
+                        )
+                      }}
+                    </dd>
+                  }
+                  @if (c.email) {
+                    <dt>{{ t('contacts.fields.email') }}</dt>
+                    <dd>
+                      <a [href]="'mailto:' + c.email">{{ c.email }}</a>
+                    </dd>
+                  }
+                  <!-- Requirement 118: a tap calls the number. -->
+                  @if (c.phoneMobile) {
+                    <dt>{{ t('contacts.fields.phoneMobile') }}</dt>
+                    <dd>
+                      <a [href]="telLink(c.phoneMobile)" data-testid="contact-phone-mobile">{{
+                        c.phoneMobile
+                      }}</a>
+                    </dd>
+                  }
+                  @if (c.phoneLandline) {
+                    <dt>{{ t('contacts.fields.phoneLandline') }}</dt>
+                    <dd>
+                      <a [href]="telLink(c.phoneLandline)" data-testid="contact-phone-landline">{{
+                        c.phoneLandline
+                      }}</a>
+                    </dd>
+                  }
+                  @if (c.serviceProvider) {
+                    <dt>{{ t('contacts.fields.serviceProvider') }}</dt>
+                    <dd data-testid="contact-trade-value">
+                      {{ c.trades.length ? c.trades.join(', ') : t('common.yes') }}
+                    </dd>
+                    @if (c.emergencyPhone) {
+                      <dt>{{ t('contacts.fields.emergencyPhone') }}</dt>
+                      <dd>
+                        <a
+                          [href]="telLink(c.emergencyPhone)"
+                          data-testid="contact-emergency-phone"
+                          >{{ c.emergencyPhone }}</a
+                        >
+                      </dd>
+                    }
+                  }
+                  @if (c.vatId) {
+                    <dt>{{ t('contacts.fields.vatId') }}</dt>
+                    <dd data-testid="contact-vat-id-value">{{ c.vatId }}</dd>
+                  }
+                  <dt>{{ t('contacts.fields.correspondenceLanguage') }}</dt>
+                  <dd data-testid="contact-language-value">
+                    @if (c.correspondenceLanguage) {
+                      <ot-flag [language]="c.correspondenceLanguage" />
+                    }
+                    {{
+                      c.correspondenceLanguage
+                        ? t('languages.' + c.correspondenceLanguage)
+                        : t('contacts.organizationLanguage')
+                    }}
+                  </dd>
+                  @if (c.description) {
+                    <dt>{{ t('contacts.fields.description') }}</dt>
+                    <dd class="description">{{ c.description }}</dd>
+                  }
+                </dl>
+              </mat-card-content>
+            </mat-card>
+
+            @if (c.personalDetails; as personal) {
+              <mat-card appearance="outlined" class="card" data-testid="personal-details">
+                <mat-card-header>
+                  <mat-card-title>{{ t('contacts.personalDetails') }}</mat-card-title>
+                </mat-card-header>
+                <mat-card-content>
+                  <dl class="facts">
+                    <dt>{{ t('contacts.fields.dateOfBirth') }}</dt>
+                    <dd>{{ personal.dateOfBirth ?? '–' }}</dd>
+                    <dt>{{ t('contacts.fields.placeOfBirth') }}</dt>
+                    <dd>{{ personal.placeOfBirth ?? '–' }}</dd>
+                    <dt>{{ t('contacts.fields.nationality') }}</dt>
+                    <dd data-testid="contact-nationality-value">
+                      @if (personal.nationality) {
+                        <ot-flag [country]="personal.nationality" />{{
+                          countryName(personal.nationality)
+                        }}
+                      } @else {
+                        –
+                      }
+                    </dd>
+                    <dt>{{ t('contacts.fields.idCardNumber') }}</dt>
+                    <dd>{{ personal.idCardNumber ?? '–' }}</dd>
+                  </dl>
+                </mat-card-content>
+              </mat-card>
+            }
+
+            <!-- Requirement 125: the notes of the record, pinned ones first. -->
+            @if (currentUser.canSeePersonalData()) {
+              <ot-notes-card
+                [scope]="{ contactId: c.id }"
+                [self]="{ link: { contactId: c.id }, label: c.displayName }"
+                [proposals]="[]"
+              />
+            }
+          </div>
+
+          <section class="card" data-testid="address-section">
+            <ot-section-header>
+              <h2>{{ t('contacts.addresses.title') }}</h2>
+              @if (currentUser.canEditMasterData()) {
+                <button matButton type="button" data-testid="address-add" (click)="editAddress(c)">
+                  <mat-icon>add</mat-icon>
+                  {{ t('contacts.addresses.add') }}
+                </button>
+              }
+            </ot-section-header>
+            <table mat-table class="table" [dataSource]="c.addresses" data-testid="address-table">
+              <ng-container matColumnDef="type">
+                <th mat-header-cell *matHeaderCellDef>{{ t('contacts.addresses.type') }}</th>
+                <td mat-cell *matCellDef="let a">{{ t('contacts.addressTypes.' + a.type) }}</td>
+              </ng-container>
+              <ng-container matColumnDef="address">
+                <th mat-header-cell *matHeaderCellDef>{{ t('properties.fields.address') }}</th>
+                <td mat-cell *matCellDef="let a">
+                  {{ formatAddress(a.address) }}
+                  <!-- Requirement 118: on phones the address opens in the map app. -->
+                  @if (mapLink(formatAddress(a.address)); as map) {
+                    <a
+                      matIconButton
+                      [href]="map"
+                      target="_blank"
+                      rel="noopener"
+                      [attr.aria-label]="t('contacts.addresses.map')"
+                      [matTooltip]="t('contacts.addresses.map')"
+                      [attr.data-testid]="'address-map-' + a.id"
+                    >
+                      <mat-icon>map</mat-icon>
+                    </a>
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="validity">
+                <th mat-header-cell *matHeaderCellDef>{{ t('contacts.addresses.validity') }}</th>
+                <td mat-cell *matCellDef="let a">
+                  @if (a.validFrom || a.validTo) {
+                    {{ a.validFrom ?? '…' }} – {{ a.validTo ?? '…' }}
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="actions">
+                <th mat-header-cell *matHeaderCellDef></th>
+                <td mat-cell *matCellDef="let a" class="row-actions">
+                  @if (currentUser.canEditMasterData()) {
+                    <button
+                      matIconButton
+                      type="button"
+                      [attr.data-testid]="'address-edit-' + a.id"
+                      [attr.aria-label]="t('common.edit')"
+                      [matTooltip]="t('common.edit')"
+                      (click)="editAddress(c, a)"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button
+                      matIconButton
+                      type="button"
+                      [matMenuTriggerFor]="rowMenu0"
+                      [attr.aria-label]="t('common.more')"
+                      [matTooltip]="t('common.more')"
+                    >
+                      <mat-icon>more_vert</mat-icon>
+                    </button>
+                    <mat-menu #rowMenu0="matMenu">
+                      <button
+                        mat-menu-item
+                        type="button"
+                        [attr.data-testid]="'address-delete-' + a.id"
+                        [disabled]="busy()"
+                        (click)="deleteAddress(c, a)"
+                      >
+                        <mat-icon>delete</mat-icon>{{ t('common.delete') }}
+                      </button>
+                    </mat-menu>
+                  }
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="addressColumns"></tr>
+              <tr
+                mat-row
+                *matRowDef="let a; columns: addressColumns"
+                [attr.data-testid]="'address-row-' + a.id"
+              ></tr>
+              <tr class="mat-row" *matNoDataRow>
+                <td class="mat-cell empty" [attr.colspan]="addressColumns.length">
+                  {{ t('contacts.addresses.empty') }}
+                </td>
+              </tr>
+            </table>
+          </section>
+
+          <section class="card" data-testid="bank-section">
+            <ot-section-header>
+              <h2>{{ t('contacts.bankAccounts.title') }}</h2>
+              @if (currentUser.canEditMasterData()) {
+                <button matButton type="button" data-testid="bank-add" (click)="editBankAccount(c)">
+                  <mat-icon>add</mat-icon>
+                  {{ t('contacts.bankAccounts.add') }}
+                </button>
+              }
+            </ot-section-header>
+            <table mat-table class="table" [dataSource]="c.bankAccounts" data-testid="bank-table">
+              <ng-container matColumnDef="iban">
+                <th mat-header-cell *matHeaderCellDef>{{ t('contacts.bankAccounts.iban') }}</th>
+                <td mat-cell *matCellDef="let b" class="iban">{{ formatIban(b.iban) }}</td>
+              </ng-container>
+              <ng-container matColumnDef="bic">
+                <th mat-header-cell *matHeaderCellDef>{{ t('contacts.bankAccounts.bic') }}</th>
+                <td mat-cell *matCellDef="let b">{{ b.bic }}</td>
+              </ng-container>
+              <ng-container matColumnDef="accountHolder">
+                <th mat-header-cell *matHeaderCellDef>
+                  {{ t('contacts.bankAccounts.accountHolder') }}
+                </th>
+                <td mat-cell *matCellDef="let b">{{ b.accountHolder ?? c.displayName }}</td>
+              </ng-container>
+              <ng-container matColumnDef="actions">
+                <th mat-header-cell *matHeaderCellDef></th>
+                <td mat-cell *matCellDef="let b" class="row-actions">
+                  @if (currentUser.canEditMasterData()) {
+                    <button
+                      matIconButton
+                      type="button"
+                      [attr.data-testid]="'bank-edit-' + b.id"
+                      [attr.aria-label]="t('common.edit')"
+                      [matTooltip]="t('common.edit')"
+                      (click)="editBankAccount(c, b)"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button
+                      matIconButton
+                      type="button"
+                      [matMenuTriggerFor]="rowMenu1"
+                      [attr.aria-label]="t('common.more')"
+                      [matTooltip]="t('common.more')"
+                    >
+                      <mat-icon>more_vert</mat-icon>
+                    </button>
+                    <mat-menu #rowMenu1="matMenu">
+                      <button
+                        mat-menu-item
+                        type="button"
+                        [attr.data-testid]="'bank-delete-' + b.id"
+                        [disabled]="busy()"
+                        (click)="deleteBankAccount(c, b)"
+                      >
+                        <mat-icon>delete</mat-icon>{{ t('common.delete') }}
+                      </button>
+                    </mat-menu>
+                  }
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="bankColumns"></tr>
+              <tr
+                mat-row
+                *matRowDef="let b; columns: bankColumns"
+                [attr.data-testid]="'bank-row-' + b.id"
+              ></tr>
+              <tr class="mat-row" *matNoDataRow>
+                <td class="mat-cell empty" [attr.colspan]="bankColumns.length">
+                  {{ t('contacts.bankAccounts.empty') }}
+                </td>
+              </tr>
+            </table>
+          </section>
+        }
+        @case ('relations') {
+          <ot-lease-summary-section [source]="leaseSource()" />
+
+          <section class="card" data-testid="ownership-section">
+            <ot-section-header>
+              <h2>{{ t('ownerships.ofContact') }}</h2>
+            </ot-section-header>
+            @if (ownerships.error()) {
+              <ot-notice tone="error" role="alert">{{ t('common.errors.loadFailed') }}</ot-notice>
+            } @else {
+              <table
+                mat-table
+                class="table"
+                [dataSource]="ownerships.hasValue() ? ownerships.value() : []"
+                data-testid="ownership-table"
+              >
+                <ng-container matColumnDef="property">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('ownerships.fields.property') }}</th>
+                  <td mat-cell *matCellDef="let o">
+                    <a [routerLink]="['/properties', o.propertyId]">{{ o.propertyName }}</a>
+                    @if (o.status !== 'CURRENT') {
+                      <ot-status
+                        class="chip"
+                        [value]="o.status"
+                        [hint]="t('ownerships.statusHints.' + o.status)"
+                        >{{ t('ownerships.status.' + o.status) }}</ot-status
+                      >
+                    }
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="scope">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('ownerships.fields.scope') }}</th>
+                  <td mat-cell *matCellDef="let o">
+                    {{ o.unitName ?? t('ownerships.wholeProperty') }}
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="share">
+                  <th mat-header-cell *matHeaderCellDef class="number">
+                    {{ t('ownerships.fields.share') }}
+                  </th>
+                  <td mat-cell *matCellDef="let o" class="number share">
+                    {{ o.shareNumerator }}/{{ o.shareDenominator }}
+                  </td>
+                </ng-container>
+                <ng-container matColumnDef="period">
+                  <th mat-header-cell *matHeaderCellDef>{{ t('ownerships.fields.period') }}</th>
+                  <td mat-cell *matCellDef="let o">
+                    {{ formatPeriod(o.validFrom, o.validTo, lang) }}
+                  </td>
+                </ng-container>
+                <tr mat-header-row *matHeaderRowDef="ownershipColumns"></tr>
+                <tr
+                  mat-row
+                  otRowLink
+                  *matRowDef="let o; columns: ownershipColumns"
+                  [class.former]="o.status === 'FORMER'"
+                  [attr.data-testid]="'contact-ownership-row-' + o.id"
+                ></tr>
+                <tr class="mat-row" *matNoDataRow>
+                  <td class="mat-cell empty" [attr.colspan]="ownershipColumns.length">
+                    {{ t('ownerships.noneForContact') }}
+                  </td>
+                </tr>
+              </table>
+            }
+          </section>
+        }
+        @case ('portal') {
+          <ot-portal-access-section
+            [contactId]="c.id"
+            [contactName]="c.displayName"
+            [hasEmail]="!!c.email"
+          />
+        }
+        @case ('tasks') {
+          <ot-task-section [context]="{ contactId: c.id }" />
+          <ot-held-keys [contactId]="c.id" />
+          <ot-request-section [source]="{ contactId: c.id }" />
+        }
+        @case ('documents') {
+          <ot-confirmation-section [contactId]="c.id" [contactName]="c.displayName" />
+          <ot-document-section
+            [owner]="documentOwner()"
+            [canEdit]="currentUser.canEditMasterData()"
+          />
+        }
+        @case ('communication') {
+          <ot-communication-timeline
+            [scope]="{ contactId: c.id }"
+            [self]="{ link: { contactId: c.id }, label: c.displayName }"
+            [proposals]="[]"
+          />
+        }
+      }
+    </ot-tab-groups>
+  }
+</ng-container>

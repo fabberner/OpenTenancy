@@ -1,0 +1,66 @@
+// Requirement 180: a listing with its viewings and applicants.
+.unit {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.online {
+  --mat-chip-disabled-container-opacity: 1;
+}
+
+.warning,
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--ot-space-4);
+  margin: var(--ot-space-4) 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--ot-space-1) var(--ot-space-4);
+  margin: 0;
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.viewings {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--ot-space-2);
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ot-space-2);
+  }
+
+  .cancelled {
+    color: var(--mat-sys-on-surface-variant);
+    text-decoration: line-through;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.row-actions {
+  text-align: right;
+}
+
+table {
+  width: 100%;
+}

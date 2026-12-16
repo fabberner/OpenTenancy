@@ -1,0 +1,40 @@
+# Properties, buildings and units (demo: 3 = Wohnanlage Lindenhof). Run auth.http first.
+
+### List properties (paging, sorting, search: ADR-013)
+GET {{host}}/api/v1/properties?page=0&size=20&sort=name,asc
+Authorization: Bearer {{token}}
+
+### One property with its buildings
+GET {{host}}/api/v1/properties/3
+Authorization: Bearer {{token}}
+
+### Units of a property
+GET {{host}}/api/v1/properties/3/units
+Authorization: Bearer {{token}}
+
+### Meters of a property
+GET {{host}}/api/v1/properties/3/meters
+Authorization: Bearer {{token}}
+
+### Create a property (needs MASTER_DATA_WRITE)
+# @name created
+POST {{host}}/api/v1/properties
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"name": "HTTP example", "address": {"street": "Beispielweg", "houseNumber": "1", "zipCode": "10969", "city": "Berlin"}}
+
+> {% client.global.set("propertyId", response.body.id); client.global.set("propertyVersion", response.body.version); %}
+
+### Change it: send the version you read; a concurrent change gives 409 (ADR-013)
+PUT {{host}}/api/v1/properties/{{propertyId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"name": "HTTP example (renamed)", "address": {"street": "Beispielweg", "houseNumber": "1", "zipCode": "10969", "city": "Berlin"}, "version": {{propertyVersion}}}
+
+> {% client.global.set("propertyVersion", response.body.version); %}
+
+### Delete it again (only without leases and documents)
+DELETE {{host}}/api/v1/properties/{{propertyId}}?version={{propertyVersion}}
+Authorization: Bearer {{token}}

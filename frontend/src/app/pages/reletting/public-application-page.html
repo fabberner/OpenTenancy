@@ -1,0 +1,239 @@
+<ng-container *transloco="let t">
+  <main class="public">
+    @if (application.isLoading() && !application.hasValue()) {
+      <mat-progress-bar mode="indeterminate" />
+    } @else if (application.error() || !application.value()) {
+      <section class="gone" data-testid="public-application-gone">
+        <mat-icon aria-hidden="true">link_off</mat-icon>
+        <h1>{{ t('publicApplication.gone') }}</h1>
+        <p>{{ t('publicApplication.goneText') }}</p>
+      </section>
+    } @else {
+      @let a = application.value()!;
+      <section class="card status" data-testid="public-application-status">
+        <mat-icon aria-hidden="true">badge</mat-icon>
+        <div>
+          <strong>{{
+            t('publicApplication.hello', { name: a.firstName + ' ' + a.lastName })
+          }}</strong>
+          <div>{{ t('publicApplication.statuses.' + a.status) }}</div>
+        </div>
+      </section>
+      @if (message()) {
+        <p class="card" role="status" data-testid="public-application-message">
+          {{ t('publicApplication.messages.' + message()) }}
+        </p>
+      }
+
+      @if (
+        a.viewings.length &&
+        a.status !== 'WITHDRAWN' &&
+        a.status !== 'REJECTED' &&
+        a.status !== 'SELECTED'
+      ) {
+        <section class="card" aria-labelledby="viewings-title" data-testid="public-viewings">
+          <h2 id="viewings-title">{{ t('publicApplication.viewings') }}</h2>
+          <ul class="slots">
+            @for (v of a.viewings; track v.id) {
+              <li>
+                <button
+                  [matButton]="a.viewingId === v.id ? 'filled' : 'outlined'"
+                  type="button"
+                  [disabled]="busy() || (v.full && a.viewingId !== v.id)"
+                  (click)="book(v.id)"
+                  [attr.data-testid]="'public-viewing-' + v.id"
+                >
+                  @if (a.viewingId === v.id) {
+                    <mat-icon>check</mat-icon>
+                  }
+                  {{ dateTime(v.startsAt) }}
+                  @if (v.group) {
+                    · {{ t('publicApplication.group') }}
+                  }
+                  @if (v.full && a.viewingId !== v.id) {
+                    · {{ t('publicApplication.full') }}
+                  }
+                </button>
+                @if (v.place) {
+                  <div class="hint">{{ v.place }}</div>
+                }
+              </li>
+            }
+          </ul>
+          @if (a.viewingId) {
+            <div class="actions">
+              <button
+                matButton
+                type="button"
+                (click)="book(null)"
+                data-testid="public-viewing-cancel"
+              >
+                {{ t('publicApplication.cancelViewing') }}
+              </button>
+            </div>
+          }
+        </section>
+      }
+
+      @if (a.disclosureOpen) {
+        <section class="card" aria-labelledby="disclosure-title" data-testid="public-disclosure">
+          <h2 id="disclosure-title">{{ t('publicApplication.disclosure') }}</h2>
+          <p class="hint">{{ t('publicApplication.disclosureHint') }}</p>
+          <div class="grid">
+            <mat-form-field>
+              <mat-label>{{ t('reletting.disclosure.adults') }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="1"
+                max="20"
+                required
+                [(ngModel)]="disclosure.adults"
+                data-testid="public-adults"
+              />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('reletting.disclosure.children') }}</mat-label>
+              <input matInput type="number" min="0" max="20" [(ngModel)]="disclosure.children" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('reletting.disclosure.netIncome') }}</mat-label>
+              <input
+                matInput
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                [(ngModel)]="disclosure.netIncome"
+                data-testid="public-income"
+              />
+              <span matTextSuffix>€</span>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('reletting.disclosure.employment') }}</mat-label>
+              <mat-select
+                required
+                [(ngModel)]="disclosure.employment"
+                data-testid="public-employment"
+              >
+                @for (e of employments; track e) {
+                  <mat-option [value]="e">{{
+                    t('reletting.disclosure.employments.' + e)
+                  }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>{{ t('reletting.disclosure.pets') }}</mat-label>
+              <mat-select required [(ngModel)]="disclosure.pets" data-testid="public-pets">
+                @for (p of pets; track p) {
+                  <mat-option [value]="p">{{ t('reletting.disclosure.petKinds.' + p) }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            @if (a.listing.subsidized) {
+              <mat-form-field>
+                <mat-label>{{ t('reletting.disclosure.wbs') }}</mat-label>
+                <mat-select [(ngModel)]="disclosure.wbs">
+                  <mat-option [value]="true">{{ t('common.yes') }}</mat-option>
+                  <mat-option [value]="false">{{ t('common.no') }}</mat-option>
+                </mat-select>
+              </mat-form-field>
+              @if (disclosure.wbs) {
+                <mat-form-field>
+                  <mat-label>{{ t('reletting.disclosure.wbsValidUntil') }}</mat-label>
+                  <input
+                    matInput
+                    [matDatepicker]="wbsPicker"
+                    [(ngModel)]="disclosure.wbsValidUntil"
+                  />
+                  <mat-datepicker-toggle matIconSuffix [for]="wbsPicker" />
+                  <mat-datepicker #wbsPicker />
+                </mat-form-field>
+              }
+            }
+          </div>
+          <div class="actions">
+            <button
+              matButton="filled"
+              type="button"
+              [disabled]="busy() || !disclosureComplete()"
+              (click)="saveDisclosure(a.listing.subsidized)"
+              data-testid="public-disclosure-save"
+            >
+              {{ t('publicApplication.sendDisclosure') }}
+            </button>
+          </div>
+        </section>
+      }
+
+      @if (a.documentsOpen) {
+        <section class="card" aria-labelledby="documents-title" data-testid="public-documents">
+          <h2 id="documents-title">{{ t('publicApplication.documents') }}</h2>
+          <p class="hint">{{ t('publicApplication.documentsHint') }}</p>
+          <ul>
+            @for (d of a.documents; track d.id) {
+              <li>{{ t('reletting.documents.kinds.' + d.kind) }} – {{ d.fileName }}</li>
+            }
+          </ul>
+          <div class="grid">
+            <mat-form-field>
+              <mat-label>{{ t('publicApplication.kind') }}</mat-label>
+              <mat-select [(ngModel)]="kind" data-testid="public-document-kind">
+                @for (k of documentKinds; track k) {
+                  <mat-option [value]="k">{{ t('reletting.documents.kinds.' + k) }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <div class="actions">
+              <label matButton="tonal" class="upload">
+                <mat-icon>upload_file</mat-icon>{{ t('publicApplication.upload') }}
+                <input
+                  #file
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png"
+                  hidden
+                  (change)="upload(file)"
+                  data-testid="public-document-file"
+                />
+              </label>
+            </div>
+          </div>
+        </section>
+      }
+
+      <ot-public-listing-view [listing]="a.listing" />
+
+      @if (a.status !== 'WITHDRAWN' && a.status !== 'SELECTED') {
+        <section class="card" aria-labelledby="withdraw-title">
+          <h2 id="withdraw-title">{{ t('publicApplication.withdrawTitle') }}</h2>
+          <p class="hint">{{ t('publicApplication.withdrawText') }}</p>
+          <div class="actions">
+            @if (confirmWithdraw()) {
+              <button matButton type="button" (click)="confirmWithdraw.set(false)">
+                {{ t('common.cancel') }}
+              </button>
+              <button
+                matButton="filled"
+                type="button"
+                (click)="withdraw()"
+                data-testid="public-withdraw-confirm"
+              >
+                {{ t('publicApplication.withdrawConfirm') }}
+              </button>
+            } @else {
+              <button
+                matButton
+                type="button"
+                (click)="confirmWithdraw.set(true)"
+                data-testid="public-withdraw"
+              >
+                {{ t('publicApplication.withdraw') }}
+              </button>
+            }
+          </div>
+        </section>
+      }
+    }
+  </main>
+</ng-container>

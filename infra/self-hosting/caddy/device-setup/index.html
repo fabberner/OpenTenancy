@@ -1,0 +1,111 @@
+{{- /* Requirement 119: how phones and tablets trust an installation in TLS mode lan. A template of Caddy (templates
+   directive, Sprig functions); German or English by the browser's language. No login, no data of the application. */ -}}
+{{- $pem := include "/data/caddy/pki/authorities/local/root.crt" -}}
+{{- $body := $pem | replace "-----BEGIN CERTIFICATE-----" "" | replace "-----END CERTIFICATE-----" "" | replace "\r" "" | replace "\n" "" | trim -}}
+{{- $hex := $body | b64dec | sha256sum | upper -}}
+{{- $fingerprint := regexReplaceAll "(..)" $hex "${1}:" | trimSuffix ":" -}}
+{{- $de := .Req.Header.Get "Accept-Language" | lower | hasPrefix "de" -}}
+<!doctype html>
+<html lang="{{ if $de }}de{{ else }}en{{ end }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ if $de }}Geräte einrichten{{ else }}Set up devices{{ end }} – OpenTenancy</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/device-setup/device-setup.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/favicon.svg" alt="" width="40" height="40" />
+        <h1>{{ if $de }}Telefone und Tablets einrichten{{ else }}Set up phones and tablets{{ end }}</h1>
+      </header>
+      {{ if $de }}
+      <p class="lead">
+        Diese Installation von OpenTenancy läuft in Ihrem lokalen Netz mit einem Zertifikat ihrer eigenen
+        Zertifizierungsstelle. Damit Telefone und Tablets ihr vertrauen – ohne Warnung, und damit sich OpenTenancy als App
+        installieren lässt –, richten Sie auf jedem Gerät einmal das Stammzertifikat ein.
+      </p>
+      {{ else }}
+      <p class="lead">
+        This installation of OpenTenancy runs in your local network with a certificate of its own authority. For phones
+        and tablets to trust it – without warning, and so that OpenTenancy can be installed as an app – set up the root
+        certificate once on every device.
+      </p>
+      {{ end }}
+
+      <section class="card" aria-labelledby="fingerprint-title">
+        <h2 id="fingerprint-title">{{ if $de }}Fingerabdruck des Stammzertifikats (SHA-256){{ else }}Fingerprint of the root certificate (SHA-256){{ end }}</h2>
+        <p class="fingerprint" data-testid="fingerprint">{{ $fingerprint }}</p>
+        <p class="hint">
+          {{ if $de }}Vergleichen Sie ihn mit dem Fingerabdruck, den das Setup ausgegeben hat. Stimmt er nicht überein, richten Sie das Zertifikat nicht ein.{{ else }}Compare it with the fingerprint printed by setup. If it does not match, do not set up the certificate.{{ end }}
+        </p>
+      </section>
+
+      <section class="card qr" aria-labelledby="qr-title">
+        <div>
+          <h2 id="qr-title">{{ if $de }}Auf dem Telefon öffnen{{ else }}Open on the phone{{ end }}</h2>
+          <p>{{ if $de }}Scannen Sie den Code mit der Kamera des Telefons, um diese Seite dort zu öffnen.{{ else }}Scan the code with the phone's camera to open this page there.{{ end }}</p>
+          <p class="address">https://{{ .Req.Host }}/device-setup</p>
+        </div>
+        <div id="qr" data-testid="qr" data-address="https://{{ .Req.Host }}/device-setup" role="img" aria-label="{{ if $de }}QR-Code der Adresse dieser Seite{{ else }}QR code of the address of this page{{ end }}"></div>
+      </section>
+
+      <section class="card" aria-labelledby="ios-title">
+        <h2 id="ios-title">iPhone {{ if $de }}und{{ else }}and{{ end }} iPad</h2>
+        <p><a class="button" href="/device-setup/opentenancy.mobileconfig" data-testid="download-mobileconfig">{{ if $de }}Profil laden{{ else }}Download profile{{ end }}</a></p>
+        <ol>
+          {{ if $de }}
+          <li>Öffnen Sie diese Seite in Safari und tippen Sie auf <b>Profil laden</b>, dann auf <b>Erlauben</b>.</li>
+          <li>Öffnen Sie <b>Einstellungen</b> › <b>Profil geladen</b> › <b>Installieren</b> und geben Sie den Code des Geräts ein. iOS nennt das Profil „Nicht überprüft“, weil es nicht signiert ist; der Fingerabdruck oben zeigt, dass es das richtige ist.</li>
+          <li>Öffnen Sie <b>Einstellungen</b> › <b>Allgemein</b> › <b>Info</b> › <b>Zertifikatsvertrauenseinstellungen</b> und schalten Sie <b>OpenTenancy root certificate</b> ein.</li>
+          {{ else }}
+          <li>Open this page in Safari and tap <b>Download profile</b>, then <b>Allow</b>.</li>
+          <li>Open <b>Settings</b> › <b>Profile Downloaded</b> › <b>Install</b> and enter the passcode of the device. iOS calls the profile "Not Verified" because it is not signed; the fingerprint above shows that it is the right one.</li>
+          <li>Open <b>Settings</b> › <b>General</b> › <b>About</b> › <b>Certificate Trust Settings</b> and switch on <b>OpenTenancy root certificate</b>.</li>
+          {{ end }}
+        </ol>
+        <p class="hint" data-testid="ios-airdrop">
+          {{ if $de }}
+          Bleibt diese Seite in Safari auf dem iPhone weiß? Öffnen Sie sie auf einem Mac, klicken Sie auf <b>Profil laden</b> und senden Sie die Datei per <b>AirDrop</b> an das iPhone; weiter mit Schritt 2.
+          {{ else }}
+          Does this page stay blank in Safari on the iPhone? Open it on a Mac, click <b>Download profile</b> and send the file to the iPhone with <b>AirDrop</b>; continue with step 2.
+          {{ end }}
+        </p>
+      </section>
+
+      <section class="card" aria-labelledby="android-title">
+        <h2 id="android-title">Android</h2>
+        <p><a class="button" href="/device-setup/opentenancy-root.crt" data-testid="download-crt">{{ if $de }}Zertifikat laden{{ else }}Download certificate{{ end }}</a></p>
+        <ol>
+          {{ if $de }}
+          <li>Tippen Sie auf <b>Zertifikat laden</b>. Die Datei landet in den Downloads.</li>
+          <li>Öffnen Sie <b>Einstellungen</b> › <b>Sicherheit</b> (je nach Gerät <b>Sicherheit und Datenschutz</b>) › <b>Verschlüsselung und Anmeldedaten</b> › <b>Zertifikat installieren</b> › <b>CA-Zertifikat</b>.</li>
+          <li>Bestätigen Sie den Hinweis mit <b>Trotzdem installieren</b> und wählen Sie die Datei <b>opentenancy-root.crt</b>.</li>
+          {{ else }}
+          <li>Tap <b>Download certificate</b>. The file goes to your downloads.</li>
+          <li>Open <b>Settings</b> › <b>Security</b> (on some devices <b>Security &amp; privacy</b>) › <b>Encryption &amp; credentials</b> › <b>Install a certificate</b> › <b>CA certificate</b>.</li>
+          <li>Confirm the notice with <b>Install anyway</b> and choose the file <b>opentenancy-root.crt</b>.</li>
+          {{ end }}
+        </ol>
+      </section>
+
+      <section class="card note" aria-labelledby="note-title">
+        <h2 id="note-title">{{ if $de }}Gut zu wissen{{ else }}Good to know{{ end }}</h2>
+        <ul>
+          {{ if $de }}
+          <li>Wer einem Stammzertifikat vertraut, vertraut allen Zertifikaten, die damit ausgestellt werden. Diese Zertifizierungsstelle gehört Ihrer Installation, ihr Schlüssel bleibt auf Ihrem Server. Entfernen Sie Profil oder Zertifikat, wenn ein Gerät die Organisation verlässt.</li>
+          <li>Wird die Installation neu eingerichtet, entsteht ein neues Stammzertifikat; dann ändert sich der Fingerabdruck, und die Geräte müssen es neu einrichten.</li>
+          <li>Mieter und Eigentümer erreichen das Portal in diesem Modus nur im lokalen Netz. Soll das Portal von außen erreichbar sein, nutzen Sie eine eigene Domain (Modus „caddy“ oder „external“, siehe README); dann ist diese Seite nicht nötig.</li>
+          {{ else }}
+          <li>Trusting a root certificate means trusting every certificate it issues. This authority belongs to your installation; its key stays on your server. Remove the profile or certificate when a device leaves the organization.</li>
+          <li>If the installation is set up again, it gets a new root certificate; the fingerprint changes and devices must set it up again.</li>
+          <li>Tenants and owners reach the portal only in the local network in this mode. For a portal reachable from outside, use a domain of your own (mode "caddy" or "external", see README); then this page is not needed.</li>
+          {{ end }}
+        </ul>
+      </section>
+    </main>
+    <script src="/device-setup/qrcode.js"></script>
+    <script src="/device-setup/device-setup.js"></script>
+  </body>
+</html>

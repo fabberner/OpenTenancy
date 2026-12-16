@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Rechnung</title>
+  <style>
+    @page { size: A4; margin: 20mm 18mm 20mm 20mm; }
+    body { font-family: 'Liberation Sans'; font-size: 9.5pt; color: #000; line-height: 1.4; }
+    h1 { font-size: 14pt; margin: 0 0 5mm; }
+    h2 { font-size: 10pt; margin: 0 0 1.5mm; }
+    .parties { width: 100%; border-collapse: collapse; margin: 0 0 5mm; }
+    .parties td { width: 50%; vertical-align: top; padding: 0 4mm 0 0; }
+    table.facts, table.lines, table.totals { border-collapse: collapse; margin: 0 0 5mm; }
+    table.facts td { padding: 0.8mm 4mm 0.8mm 0; vertical-align: top; }
+    td.label { color: #444; }
+    table.lines { width: 100%; }
+    table.lines th { text-align: left; border-bottom: 0.6pt solid #000; padding: 1mm 2mm 1mm 0; font-weight: bold; }
+    table.lines td { border-bottom: 0.3pt solid #999; padding: 1mm 2mm 1mm 0; vertical-align: top; }
+    .num { text-align: right; white-space: nowrap; }
+    table.totals { margin-left: auto; }
+    table.totals td { padding: 0.8mm 0 0.8mm 8mm; }
+    tr.grand td { font-weight: bold; border-top: 0.6pt solid #000; }
+    p.note { color: #444; font-size: 8pt; margin-top: 8mm; }
+  </style>
+</head>
+<body>
+  <!-- Readable view of an XML e-invoice (requirement 182, decision 519); the XML stays the original. -->
+  <h1 th:text="${title}">Rechnung</h1>
+  <table class="parties">
+    <tr>
+      <td>
+        <h2 th:text="${label.seller}">Verkäufer</h2>
+        <div th:text="${seller.name}">Lieferant GmbH</div>
+        <div th:text="${seller.street}">Lieferantenstraße 20</div>
+        <div><span th:text="${seller.zip}">80333</span> <span th:text="${seller.city}">München</span></div>
+        <div th:if="${seller.vatId}"><span th:text="${label.vatId}">USt-IdNr.</span>: <span th:text="${seller.vatId}"></span></div>
+        <div th:if="${seller.taxId}"><span th:text="${label.taxId}">Steuernummer</span>: <span th:text="${seller.taxId}"></span></div>
+        <div th:each="iban : ${seller.ibans}"><span th:text="${label.iban}">IBAN</span>: <span th:text="${iban}"></span></div>
+      </td>
+      <td>
+        <h2 th:text="${label.buyer}">Käufer</h2>
+        <div th:text="${buyerName}">Hausverwaltung</div>
+      </td>
+    </tr>
+  </table>
+  <table class="facts">
+    <tr><td class="label" th:text="${label.number}">Rechnungsnummer</td><td th:text="${number}">471102</td></tr>
+    <tr><td class="label" th:text="${label.issueDate}">Rechnungsdatum</td><td th:text="${issueDate}">15.11.2024</td></tr>
+    <tr th:if="${deliveryDate}"><td class="label" th:text="${label.deliveryDate}">Leistungsdatum</td><td th:text="${deliveryDate}"></td></tr>
+    <tr th:if="${period}"><td class="label" th:text="${label.period}">Leistungszeitraum</td><td th:text="${period}"></td></tr>
+    <tr th:if="${dueDate}"><td class="label" th:text="${label.dueDate}">Fällig am</td><td th:text="${dueDate}"></td></tr>
+    <tr th:if="${buyerReference}"><td class="label" th:text="${label.buyerReference}">Käuferreferenz</td><td th:text="${buyerReference}"></td></tr>
+    <tr th:if="${orderReference}"><td class="label" th:text="${label.orderReference}">Bestellnummer</td><td th:text="${orderReference}"></td></tr>
+    <tr th:if="${currency}"><td class="label" th:text="${label.currency}">Währung</td><td th:text="${currency}"></td></tr>
+  </table>
+  <table class="lines">
+    <thead>
+      <tr><th th:text="${label.item}">Position</th><th class="num" th:text="${label.quantity}">Menge</th><th class="num" th:text="${label.vat}">USt</th><th class="num" th:text="${label.net}">Netto</th></tr>
+    </thead>
+    <tbody>
+      <tr th:each="line : ${lines}">
+        <td th:text="${line.name}">Trennblätter A4</td>
+        <td class="num" th:text="${line.quantity}">20</td>
+        <td class="num" th:text="${line.vat}">19 %</td>
+        <td class="num" th:text="${line.net}">198,00 €</td>
+      </tr>
+    </tbody>
+  </table>
+  <table class="totals">
+    <tr th:if="${taxBasis}"><td th:text="${label.taxBasis}">Summe netto</td><td class="num" th:text="${taxBasis}"></td></tr>
+    <tr th:if="${vatTotal}"><td th:text="${label.vatTotal}">Umsatzsteuer</td><td class="num" th:text="${vatTotal}"></td></tr>
+    <tr class="grand" th:if="${grandTotal}"><td th:text="${label.grandTotal}">Summe brutto</td><td class="num" th:text="${grandTotal}"></td></tr>
+    <tr th:if="${duePayable}"><td th:text="${label.duePayable}">Zahlbetrag</td><td class="num" th:text="${duePayable}"></td></tr>
+  </table>
+  <div th:if="${paymentTerms}">
+    <h2 th:text="${label.paymentTerms}">Zahlungsbedingungen</h2>
+    <div th:text="${paymentTerms}">Zahlbar innerhalb 30 Tagen netto</div>
+  </div>
+  <p class="note" th:text="${label.note}">Lesbare Ansicht …</p>
+</body>
+</html>

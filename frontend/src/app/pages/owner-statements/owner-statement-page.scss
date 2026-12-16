@@ -1,0 +1,64 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ot-space-3);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ot-space-2);
+}
+
+.warnings {
+  margin: var(--ot-space-4) 0;
+  border-color: var(--mat-sys-error);
+}
+
+.share {
+  padding: var(--ot-space-4) 0;
+}
+
+table {
+  border-collapse: collapse;
+  margin-bottom: var(--ot-space-4);
+}
+
+.summary td {
+  padding: var(--ot-space-1) var(--ot-space-4) var(--ot-space-1) 0;
+}
+
+.summary .total td {
+  font-weight: 600;
+  border-top: 1px solid var(--mat-sys-outline);
+}
+
+.lines {
+  width: 100%;
+}
+
+.lines td {
+  padding: var(--ot-space-1) var(--ot-space-2);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.amount {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.date,
+.fraction {
+  white-space: nowrap;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.hint {
+  color: var(--mat-sys-on-surface-variant);
+}

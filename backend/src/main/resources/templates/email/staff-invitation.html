@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${text.subject}">Einladung: Hausverwaltung</title>
+</head>
+<body>
+  <p th:text="${text.greeting}">Guten Tag,</p>
+  <p th:text="${text.intro}">Sie wurden eingeladen, in der Hausverwaltung mitzuarbeiten …</p>
+  <p th:text="${link}">https://hausverwaltung.example/invitation?token=…</p>
+  <p th:text="${text.ignore}">Wenn Sie diese Einladung nicht erwartet haben, können Sie diese E-Mail ignorieren.</p>
+  <p th:text="${text.regards}">Mit freundlichen Grüßen</p>
+  <p th:text="${organization}">Hausverwaltung</p>
+</body>
+</html>

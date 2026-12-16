@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0094-owner-portal-charts" author="opentenancy">
+        <comment>
+            Charts in the owner portal (requirement 073, decision 233): the organization decides whether owners of
+            rented units see the page "Development"; on by default.
+        </comment>
+        <addColumn tableName="organization">
+            <column name="owner_portal_charts" type="boolean" defaultValueBoolean="true"
+                    remarks="Owners see the page Development in the owner portal">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

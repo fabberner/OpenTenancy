@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0155-export-schedule" author="opentenancy">
+        <comment>
+            Automatic export into a folder (requirement 206, ADR-063, decisions 583–586): at most one schedule per
+            organization; every run is a data_transfer of the kind AUTOMATIC with the name of its file. The password of
+            the files is stored encrypted (SecretBox, APP_SECRET_KEY) and never returned; therefore no audit log.
+        </comment>
+        <createTable tableName="export_schedule">
+            <column name="id" type="bigint" generationType="ALWAYS" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tenant_id" type="bigint" defaultValueComputed="current_tenant_id()">
+                <constraints nullable="false" unique="true" uniqueConstraintName="export_schedule_tenant_id_key"
+                             foreignKeyName="export_schedule_tenant_id_fkey" references="organization(id)"/>
+            </column>
+            <column name="enabled" type="boolean"><constraints nullable="false"/></column>
+            <column name="frequency" type="varchar(10)"><constraints nullable="false"/></column>
+            <column name="include_documents" type="boolean"><constraints nullable="false"/></column>
+            <column name="keep" type="integer"><constraints nullable="false"/></column>
+            <column name="password_secret" type="text"/>
+            <column name="created_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="created_by" type="bigint"/>
+            <column name="updated_at" type="timestamptz"><constraints nullable="false"/></column>
+            <column name="updated_by" type="bigint"/>
+            <column name="version" type="integer" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </createTable>
+        <addColumn tableName="data_transfer">
+            <column name="file_name" type="varchar(100)"/>
+        </addColumn>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE export_schedule ADD CONSTRAINT export_schedule_frequency_check
+    CHECK (frequency IN ('DAILY', 'WEEKLY', 'MONTHLY'));
+ALTER TABLE export_schedule ADD CONSTRAINT export_schedule_keep_check CHECK (keep BETWEEN 1 AND 100);
+CREATE TRIGGER audit_fields BEFORE INSERT OR UPDATE ON export_schedule
+    FOR EACH ROW EXECUTE FUNCTION set_audit_fields();
+ALTER TABLE export_schedule ENABLE ROW LEVEL SECURITY;
+ALTER TABLE export_schedule FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON export_schedule
+    USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
+
+ALTER TABLE data_transfer DROP CONSTRAINT data_transfer_kind_check;
+ALTER TABLE data_transfer ADD CONSTRAINT data_transfer_kind_check CHECK (kind IN ('EXPORT', 'IMPORT', 'AUTOMATIC'));
+
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT',
+                    'PORTAL_CIRCULAR', 'METERING_FAILED', 'CONTRACTOR_UPDATE', 'EXPORT_FAILED'));
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'METERING_FAILED',
+                    'CONTRACTOR_UPDATE', 'EXPORT_FAILED'));
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+DELETE FROM notification_preference WHERE kind = 'EXPORT_FAILED';
+ALTER TABLE notification_preference DROP CONSTRAINT notification_preference_kind_check;
+ALTER TABLE notification_preference ADD CONSTRAINT notification_preference_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'METERING_FAILED',
+                    'CONTRACTOR_UPDATE'));
+DELETE FROM notification WHERE kind = 'EXPORT_FAILED';
+ALTER TABLE notification DROP CONSTRAINT notification_kind_check;
+ALTER TABLE notification ADD CONSTRAINT notification_kind_check
+    CHECK (kind IN ('TICKET_NEW', 'REQUEST_NEW', 'TICKET_REPLY', 'REQUEST_REPLY', 'TASK_DUE', 'TASK_OVERDUE',
+                    'STATEMENT_DEADLINE', 'RENT_ARREARS', 'DOCUMENT_INBOX_NEW', 'APPOINTMENT', 'PORTAL_DOCUMENT',
+                    'PORTAL_LETTER', 'PORTAL_STATUS', 'PORTAL_REPLY', 'PORTAL_READING', 'PORTAL_APPOINTMENT',
+                    'PORTAL_CIRCULAR', 'METERING_FAILED', 'CONTRACTOR_UPDATE'));
+DELETE FROM data_transfer WHERE kind = 'AUTOMATIC';
+ALTER TABLE data_transfer DROP CONSTRAINT data_transfer_kind_check;
+ALTER TABLE data_transfer ADD CONSTRAINT data_transfer_kind_check CHECK (kind IN ('EXPORT', 'IMPORT'));
+ALTER TABLE data_transfer DROP COLUMN file_name;
+DROP TABLE export_schedule;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,30 @@
+# Local development: demo organizations and users matching the Keycloak dev realm.
+spring:
+  liquibase:
+    contexts: main,dev
+# The API documentation and Swagger UI (http://localhost:8080/swagger-ui.html) in development only.
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:true}
+app:
+  secret-key: ${APP_SECRET_KEY:local-development-only}
+  # Development connects to local servers (Paperless-ngx stand-in, GreenMail); requirement 188.
+  outbound:
+    check: ${APP_OUTBOUND_CHECK:false}
+  # The OCR container of infra/docker-compose.yml (requirement 168).
+  ocr:
+    url: ${APP_OCR_URL:http://localhost:8090}
+  documents:
+    storage:
+      create-bucket: true
+  charges:
+    # Demo charges reach the current month right after the start (requirement 007).
+    generate-on-start: true
+  tasks:
+    # Demo tasks for deadlines and maintenance exist right after the start (requirement 017).
+    generate-on-start: true
+  condominium:
+    # Demo house money reaches the current month right after the start (requirement 029).
+    generate-on-start: true

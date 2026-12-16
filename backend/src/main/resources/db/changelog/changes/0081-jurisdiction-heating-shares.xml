@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0081-jurisdiction-heating-shares" author="opentenancy">
+        <comment>
+            Jurisdiction per property (requirement 064, decision 201): the consumption shares of a heating setup are
+            0–100 % outside Germany. The German limit of 50–70 % (HeizkostenV) is checked by the application per
+            jurisdiction; the database keeps only the range of a percentage.
+        </comment>
+        <sql splitStatements="false">
+ALTER TABLE heating_setup DROP CONSTRAINT heating_setup_heating_consumption_percent_check;
+ALTER TABLE heating_setup DROP CONSTRAINT heating_setup_hot_water_consumption_percent_check;
+ALTER TABLE heating_setup ADD CONSTRAINT heating_setup_heating_consumption_percent_check
+    CHECK (heating_consumption_percent BETWEEN 0 AND 100);
+ALTER TABLE heating_setup ADD CONSTRAINT heating_setup_hot_water_consumption_percent_check
+    CHECK (hot_water_consumption_percent BETWEEN 0 AND 100);
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+ALTER TABLE heating_setup DROP CONSTRAINT heating_setup_heating_consumption_percent_check;
+ALTER TABLE heating_setup DROP CONSTRAINT heating_setup_hot_water_consumption_percent_check;
+ALTER TABLE heating_setup ADD CONSTRAINT heating_setup_heating_consumption_percent_check
+    CHECK (heating_consumption_percent BETWEEN 50 AND 70);
+ALTER TABLE heating_setup ADD CONSTRAINT heating_setup_hot_water_consumption_percent_check
+    CHECK (hot_water_consumption_percent BETWEEN 50 AND 70);
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

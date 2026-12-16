@@ -1,0 +1,409 @@
+<ng-container *transloco="let t">
+  <!-- Requirement 117: a new version of the installed web app is loaded only after a click. -->
+  @if (updates.state(); as state) {
+    <div class="update-bar" role="status" data-testid="update-bar">
+      <mat-icon aria-hidden="true">browser_updated</mat-icon>
+      <span>{{ t('pwa.update.' + state) }}</span>
+      <button matButton type="button" data-testid="update-reload" (click)="updates.reload()">
+        {{ t('pwa.update.reload') }}
+      </button>
+    </div>
+  }
+  @switch (shellKind()) {
+    @case (null) {
+      <mat-progress-bar mode="indeterminate" data-testid="session-loading" />
+    }
+    @case ('signed-out') {
+      <router-outlet />
+    }
+    @case ('portal') {
+      <mat-toolbar class="toolbar">
+        <!-- Requirement 195, decision 569: the menu button and the side menu of the staff app. -->
+        <button
+          matIconButton
+          type="button"
+          data-testid="portal-menu"
+          (click)="portalSidenav.toggle()"
+          [attr.aria-label]="t('shell.toggleNavigation')"
+          [matTooltip]="t('shell.toggleNavigation')"
+        >
+          <mat-icon>menu</mat-icon>
+        </button>
+        <!-- Requirement 135: the header of the staff app – logo and name, then language, user and sign-out. -->
+        <a
+          class="app-name"
+          routerLink="/portal"
+          [attr.aria-label]="t('portal.titles.' + (session.portalRole() ?? 'TENANT'))"
+          ><img class="app-logo" src="logo.svg" alt="" width="28" height="28" /><span
+            class="portal-title"
+            data-testid="portal-title"
+            >{{ t('portal.titles.' + (session.portalRole() ?? 'TENANT')) }}</span
+          ></a
+        >
+        <!-- Requirement 141: the small search over the own documents, requests and damage reports. -->
+        @defer (on idle) {
+          <ot-search-field [portal]="true" />
+        } @placeholder {
+          <span class="search-placeholder"></span>
+        }
+        <span class="spacer"></span>
+        <!-- The same language button as in the staff app: flag and name, the flag alone on phones (requirement 131). -->
+        <button
+          matButton
+          type="button"
+          data-testid="language-menu"
+          [matMenuTriggerFor]="portalLanguageMenu"
+          [attr.aria-label]="t('shell.language') + ': ' + t('language.current')"
+        >
+          <ot-flag class="language-flag" [language]="currentLanguage()" />
+          <span class="language-label">{{ t('language.current') }}</span>
+        </button>
+        <mat-menu #portalLanguageMenu="matMenu">
+          @for (language of languages; track language) {
+            <button
+              mat-menu-item
+              type="button"
+              [attr.data-testid]="'language-' + language"
+              (click)="switchLanguage(language)"
+            >
+              <ot-flag [language]="language" />{{ t('language.' + language) }}
+            </button>
+          }
+        </mat-menu>
+        <!-- Requirement 145: the bell of the portal. -->
+        @defer (on idle) {
+          <ot-notification-bell [portal]="true" />
+        } @placeholder {
+          <span class="bell-placeholder"></span>
+        }
+        <button
+          matButton
+          type="button"
+          class="user-menu"
+          data-testid="user-menu"
+          [matMenuTriggerFor]="userMenu"
+          [attr.aria-label]="
+            auth.displayName()
+              ? t('shell.userMenu') + ': ' + auth.displayName()
+              : t('shell.userMenu')
+          "
+        >
+          <ot-avatar [ownPortal]="true" [name]="auth.displayName()" [size]="28" />
+          @if (auth.displayName(); as name) {
+            <span class="user-name" data-testid="user-name">{{ name }}</span>
+          }
+        </button>
+        <button
+          matIconButton
+          type="button"
+          data-testid="logout"
+          (click)="auth.logout()"
+          [attr.aria-label]="t('shell.logout')"
+          [matTooltip]="t('shell.logout')"
+        >
+          <mat-icon>logout</mat-icon>
+        </button>
+      </mat-toolbar>
+
+      <mat-sidenav-container class="container">
+        <mat-sidenav #portalSidenav [mode]="narrow() ? 'over' : 'side'" [opened]="!narrow()">
+          <mat-nav-list [attr.aria-label]="t('portal.navigation')" data-testid="portal-navigation">
+            @if (narrow()) {
+              <div class="portal-menu-title" aria-hidden="true">
+                {{ t('portal.titles.' + (session.portalRole() ?? 'TENANT')) }}
+              </div>
+            }
+            @for (item of portalNavigation().main; track item.key) {
+              <ng-container
+                [ngTemplateOutlet]="portalItem"
+                [ngTemplateOutletContext]="{ $implicit: item }"
+              />
+            }
+            <mat-divider />
+            @for (item of portalNavigation().secondary; track item.key) {
+              <ng-container
+                [ngTemplateOutlet]="portalItem"
+                [ngTemplateOutletContext]="{ $implicit: item }"
+              />
+            }
+            <ng-template #portalItem let-item>
+              <a
+                mat-list-item
+                [routerLink]="item.link"
+                routerLinkActive
+                #prla="routerLinkActive"
+                [routerLinkActiveOptions]="{ exact: item.key === 'home' }"
+                [activated]="prla.isActive"
+                [attr.aria-current]="prla.isActive ? 'page' : null"
+                [attr.data-testid]="'portal-nav-' + item.key"
+              >
+                <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                <span matListItemTitle>{{ t('portal.nav.' + item.key) }}</span>
+                @if (item.key === 'documents' && badge.unreadDispatches()) {
+                  <span
+                    matListItemMeta
+                    class="badge"
+                    data-testid="portal-dispatch-badge"
+                    [attr.aria-label]="
+                      t('portal.dispatches.badge', { count: badge.unreadDispatches() })
+                    "
+                  >
+                    {{ badge.dispatchLabel() }}
+                  </span>
+                }
+              </a>
+            </ng-template>
+          </mat-nav-list>
+        </mat-sidenav>
+
+        <mat-sidenav-content>
+          <main class="portal-content">
+            <router-outlet />
+          </main>
+        </mat-sidenav-content>
+      </mat-sidenav-container>
+    }
+    @default {
+      <mat-toolbar class="toolbar">
+        <button
+          matIconButton
+          type="button"
+          (click)="sidenav.toggle()"
+          [attr.aria-label]="t('shell.toggleNavigation')"
+          [matTooltip]="t('shell.toggleNavigation')"
+        >
+          <mat-icon>menu</mat-icon>
+        </button>
+        <a class="app-name" routerLink="/" [attr.aria-label]="t('app.name')"
+          ><img class="app-logo" src="logo.svg" alt="" width="28" height="28" /><span
+            class="app-title"
+            >{{ t('app.name') }}</span
+          ></a
+        >
+        <!-- Requirement 141: the global search, "/" opens it from anywhere. -->
+        @defer (on idle) {
+          <ot-search-field data-tour="search" />
+        } @placeholder {
+          <span class="search-placeholder" data-tour="search"></span>
+        }
+        <span class="spacer"></span>
+        <button
+          matButton
+          type="button"
+          data-testid="language-menu"
+          [matMenuTriggerFor]="languageMenu"
+          [attr.aria-label]="t('shell.language') + ': ' + t('language.current')"
+        >
+          <ot-flag class="language-flag" [language]="currentLanguage()" />
+          <span class="language-label">{{ t('language.current') }}</span>
+        </button>
+        <mat-menu #languageMenu="matMenu">
+          @for (language of languages; track language) {
+            <button
+              mat-menu-item
+              type="button"
+              [attr.data-testid]="'language-' + language"
+              (click)="switchLanguage(language)"
+            >
+              <ot-flag [language]="language" />{{ t('language.' + language) }}
+            </button>
+          }
+        </mat-menu>
+        <!-- Requirement 143: the notifications of the user. -->
+        @defer (on idle) {
+          <ot-notification-bell />
+        } @placeholder {
+          <span class="bell-placeholder"></span>
+        }
+        <button
+          matButton
+          type="button"
+          class="user-menu"
+          data-testid="user-menu"
+          [matMenuTriggerFor]="userMenu"
+          [attr.aria-label]="
+            auth.displayName()
+              ? t('shell.userMenu') + ': ' + auth.displayName()
+              : t('shell.userMenu')
+          "
+        >
+          <ot-avatar [userId]="currentUser.userId()" [name]="auth.displayName()" [size]="28" />
+          @if (auth.displayName(); as name) {
+            <span class="user-name" data-testid="user-name">{{ name }}</span>
+          }
+        </button>
+        <button
+          matIconButton
+          type="button"
+          data-testid="logout"
+          (click)="auth.logout()"
+          [attr.aria-label]="t('shell.logout')"
+          [matTooltip]="t('shell.logout')"
+        >
+          <mat-icon>logout</mat-icon>
+        </button>
+      </mat-toolbar>
+
+      <mat-sidenav-container class="container">
+        <mat-sidenav #sidenav [mode]="narrow() ? 'over' : 'side'" [opened]="!narrow()">
+          <mat-nav-list [attr.aria-label]="t('shell.mainNavigation')" data-tour="navigation">
+            <!-- Decision 541: the entries in groups with a heading. -->
+            @for (group of navigationGroups; track group.key) {
+              <div mat-subheader class="nav-group" [attr.data-testid]="'nav-group-' + group.key">
+                {{ t('nav.groups.' + group.key) }}
+              </div>
+              @for (item of group.items; track item.key) {
+                <ng-container
+                  [ngTemplateOutlet]="navItem"
+                  [ngTemplateOutletContext]="{ $implicit: item }"
+                />
+              }
+            }
+            <mat-divider />
+            @for (item of secondaryNavigation; track item.path) {
+              <ng-container
+                [ngTemplateOutlet]="navItem"
+                [ngTemplateOutletContext]="{ $implicit: item }"
+              />
+            }
+            <ng-template #navItem let-item>
+              <a
+                mat-list-item
+                [routerLink]="item.path"
+                [activated]="isActive(item)"
+                [attr.aria-current]="isActive(item) ? 'page' : null"
+                [attr.data-testid]="'nav-' + item.key"
+              >
+                <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+                <span matListItemTitle>{{ t('nav.' + item.key) }}</span>
+                @if (item.key === 'tasks' && badge.dueForMe()) {
+                  <span
+                    matListItemMeta
+                    class="badge"
+                    data-testid="task-badge"
+                    [attr.aria-label]="t('tasks.badge', { count: badge.dueForMe() })"
+                  >
+                    {{ badge.label() }}
+                  </span>
+                }
+                @if (item.key === 'documents' && badge.documentInbox()) {
+                  <span
+                    matListItemMeta
+                    class="badge"
+                    data-testid="document-inbox-badge"
+                    [attr.aria-label]="t('paperless.inbox.badge', { count: badge.documentInbox() })"
+                  >
+                    {{ badge.documentInboxLabel() }}
+                  </span>
+                }
+                @if (item.key === 'concerns' && badge.openRequests()) {
+                  <span
+                    matListItemMeta
+                    class="badge"
+                    data-testid="request-badge"
+                    [attr.aria-label]="t('requests.badge', { count: badge.openRequests() })"
+                  >
+                    {{ badge.requestLabel() }}
+                  </span>
+                }
+              </a>
+            </ng-template>
+          </mat-nav-list>
+        </mat-sidenav>
+
+        <mat-sidenav-content>
+          <main class="content">
+            <router-outlet />
+          </main>
+        </mat-sidenav-content>
+      </mat-sidenav-container>
+      <!-- Requirement 157: files dragged over the staff area. -->
+      @if (fileDrop.active()) {
+        <div class="drop-overlay" data-testid="drop-overlay" aria-hidden="true">
+          <mat-icon>upload_file</mat-icon>
+          <span>{{ t('documents.drop.overlay') }}</span>
+        </div>
+      }
+    }
+  }
+  <!-- User menu of staff and portal (requirement 052): the tour can be started again. -->
+  <mat-menu #userMenu="matMenu">
+    <!-- Requirement 112: the own profile picture. -->
+    <button mat-menu-item type="button" data-testid="profile-picture" (click)="profilePicture()">
+      <mat-icon>add_a_photo</mat-icon>
+      {{ t('profilePicture.action') }}
+    </button>
+    <!-- Requirement 143: how notifications arrive by email. -->
+    @if (shellKind() === 'staff') {
+      <button
+        mat-menu-item
+        type="button"
+        data-testid="notification-preferences-open"
+        (click)="notificationPreferences()"
+      >
+        <mat-icon>notifications</mat-icon>
+        {{ t('notifications.preferences.action') }}
+      </button>
+      <!-- Requirement 177: the personal calendar feed. -->
+      <button mat-menu-item type="button" data-testid="calendar-feed-open" (click)="calendarFeed()">
+        <mat-icon>event</mat-icon>
+        {{ t('appointments.feed.title') }}
+      </button>
+    }
+    <!-- Requirement 195, decision 569: profile and help of the portal also in the user menu. -->
+    @if (shellKind() === 'portal') {
+      <a mat-menu-item routerLink="/portal/profile" data-testid="user-menu-profile">
+        <mat-icon>person</mat-icon>
+        {{ t('portal.nav.profile') }}
+      </a>
+      <a mat-menu-item routerLink="/portal/help" data-testid="user-menu-help">
+        <mat-icon>help</mat-icon>
+        {{ t('portal.nav.help') }}
+      </a>
+    }
+    <!-- Requirement 188, decision 551: two-factor sign-in, set up on the account page of the login. -->
+    @if (twoFactorUrl; as url) {
+      <a mat-menu-item [href]="url" target="_blank" rel="noopener" data-testid="two-factor">
+        <mat-icon>verified_user</mat-icon>
+        {{ t('shell.twoFactor') }}
+      </a>
+    }
+    <!-- Requirement 117, decision 346: iPhone and iPad have no install prompt. -->
+    @if (installHint.visible()) {
+      <button mat-menu-item type="button" data-testid="install-hint" (click)="showInstallHint()">
+        <mat-icon>mobile_arrow_down</mat-icon>
+        {{ t('pwa.install.action') }}
+      </button>
+    }
+    <!-- Requirement 111, decision 331: the appearance in the user menu. -->
+    <mat-divider />
+    <div class="menu-label" role="presentation">{{ t('theme.label') }}</div>
+    @for (choice of theme.choices; track choice) {
+      <button
+        mat-menu-item
+        type="button"
+        role="menuitemradio"
+        [attr.aria-checked]="theme.choice() === choice"
+        [attr.data-testid]="'theme-' + choice"
+        (click)="theme.choose(choice)"
+      >
+        <mat-icon>{{ themeIcons[choice] }}</mat-icon>
+        <span>{{ t('theme.' + choice) }}</span>
+        @if (theme.choice() === choice) {
+          <mat-icon class="menu-check" aria-hidden="true">check</mat-icon>
+        }
+      </button>
+    }
+    <mat-divider />
+    <button mat-menu-item type="button" data-testid="about" (click)="about()">
+      <mat-icon>info</mat-icon>
+      {{ t('about.action') }}
+    </button>
+    @if (desktop && shellKind() === 'staff') {
+      <button mat-menu-item type="button" data-testid="change-password" (click)="changePassword()">
+        <mat-icon>password</mat-icon>
+        {{ t('password.changeAction') }}
+      </button>
+    }
+  </mat-menu>
+</ng-container>

@@ -1,0 +1,329 @@
+<ng-container *transloco="let t; currentLang as lang">
+  <a matButton routerLink="/leases" class="back" data-testid="back-to-leases">
+    <mat-icon>arrow_back</mat-icon>
+    {{ t('leases.title') }}
+  </a>
+  <ot-page-header>
+    <div class="ot-title">
+      <h1>{{ t('rentAdjustments.title') }}</h1>
+      <ot-help-link chapter="rent-adjustments" anchor="overview" />
+    </div>
+    <ng-container ngProjectAs="[pageHeaderActions]">
+      <a matButton routerLink="/bulk-runs" data-testid="to-bulk-runs">
+        <mat-icon>playlist_play</mat-icon>
+        {{ t('bulk.title') }}
+      </a>
+    </ng-container>
+  </ot-page-header>
+
+  <mat-tab-group mat-stretch-tabs="false" class="tabs ot-segment-tabs">
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">dashboard</mat-icon
+        >{{ t('rentAdjustments.tabs.overview') }}</ng-template
+      >
+      <p class="hint">{{ t('rentAdjustments.hint') }}</p>
+      @if (canBulk()) {
+        <div class="bulk-bar" data-testid="bulk-bar">
+          <span class="hint">{{ t('bulk.selected', { count: selected().size }) }}</span>
+          <button
+            matButton
+            type="button"
+            data-testid="bulk-index"
+            (click)="bulk('INDEX_INCREASES')"
+          >
+            {{ t('bulk.kinds.INDEX_INCREASES') }}
+          </button>
+          <button
+            matButton
+            type="button"
+            data-testid="bulk-comparative"
+            (click)="bulk('COMPARATIVE_INCREASES')"
+          >
+            {{ t('bulk.kinds.COMPARATIVE_INCREASES') }}
+          </button>
+          <button
+            matButton
+            type="button"
+            data-testid="bulk-letters"
+            [disabled]="!increases(['DRAFT', 'DECLARED']).length"
+            disabledInteractive
+            [matTooltip]="
+              !increases(['DRAFT', 'DECLARED']).length ? t('rentIncreases.noOpenIncreases') : ''
+            "
+            (click)="bulk('INCREASE_LETTERS')"
+          >
+            {{ t('bulk.kinds.INCREASE_LETTERS') }}
+          </button>
+          <button
+            matButton
+            type="button"
+            data-testid="bulk-receipt"
+            [disabled]="!increases(['DRAFT']).length"
+            disabledInteractive
+            [matTooltip]="!increases(['DRAFT']).length ? t('rentIncreases.noDraftIncreases') : ''"
+            (click)="bulk('RECORD_INCREASE_RECEIPT')"
+          >
+            {{ t('bulk.kinds.RECORD_INCREASE_RECEIPT') }}
+          </button>
+        </div>
+      }
+      <ot-list-toolbar
+        [list]="list"
+        [searchLabel]="t('rentAdjustments.search')"
+        searchTestId="adjustment-search"
+      >
+        <ot-filter-chip
+          [list]="list"
+          name="rentType"
+          [label]="t('leases.fields.rentType')"
+          [options]="rentTypeOptions()"
+          [multiple]="true"
+          testId="adjustment-type-filter"
+        />
+        <ot-filter-chip
+          [list]="list"
+          name="increase"
+          [label]="t('rentAdjustments.openIncrease')"
+          [options]="increaseOptions()"
+          [multiple]="true"
+          testId="adjustment-increase-filter"
+        />
+        <ot-filter-chip
+          [list]="list"
+          name="propertyId"
+          [label]="t('leases.fields.property')"
+          [options]="properties.options()"
+          testId="adjustment-property-filter"
+        />
+      </ot-list-toolbar>
+      <table
+        mat-table
+        matSort
+        [matSortActive]="list.sortActive()"
+        [matSortDirection]="list.sortDirection()"
+        (matSortChange)="list.onSort($event)"
+        class="table"
+        [dataSource]="list.items()"
+        data-testid="adjustments"
+      >
+        <ng-container matColumnDef="select">
+          <th mat-header-cell *matHeaderCellDef>
+            <mat-checkbox
+              data-testid="select-all"
+              [checked]="allSelected()"
+              [indeterminate]="selected().size > 0 && !allSelected()"
+              [aria-label]="t('bulk.selectAll')"
+              (change)="toggleAll()"
+            />
+          </th>
+          <td mat-cell *matCellDef="let o">
+            <mat-checkbox
+              [attr.data-testid]="'select-' + o.leaseId"
+              [checked]="selected().has(o.leaseId)"
+              [aria-label]="t('bulk.select')"
+              (change)="toggle(o.leaseId)"
+            />
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="tenants">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ t('leases.tenants') }}</th>
+          <td mat-cell *matCellDef="let o">
+            <a [routerLink]="['/leases', o.leaseId]">{{ o.tenantNames.join('; ') }}</a>
+            <div class="hint">{{ o.propertyName }} {{ o.unitNames.join(', ') }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="type">
+          <th mat-header-cell *matHeaderCellDef>{{ t('leases.fields.rentType') }}</th>
+          <td mat-cell *matCellDef="let o">
+            {{ t('leases.rentTypes.' + o.rentType) }}
+            @if (o.openIncreaseStatus) {
+              <div class="hint">{{ t('rentIncreases.statuses.' + o.openIncreaseStatus) }}</div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="current">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="number">
+            {{ t('rentAdjustments.fields.current') }}
+          </th>
+          <td mat-cell *matCellDef="let o" class="number">
+            {{ formatMoney(o.currentBaseRent, lang) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="last">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>
+            {{ t('rentAdjustments.fields.lastChange') }}
+          </th>
+          <td mat-cell *matCellDef="let o">{{ formatDate(o.lastChange, lang) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="next">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>
+            {{ t('rentAdjustments.fields.next') }}
+          </th>
+          <td mat-cell *matCellDef="let o" [attr.data-testid]="'adjustment-next-' + o.leaseId">
+            @if (o.subsidized) {
+              <span class="hint">{{ t('rentAdjustments.subsidized') }}</span>
+            } @else if (o.rentType === 'STEPPED') {
+              @if (o.nextStepDate) {
+                {{ t('rentAdjustments.nextStep', { date: formatDate(o.nextStepDate, lang) }) }}
+              } @else {
+                <span class="hint">{{ t('rentAdjustments.noSteps') }}</span>
+              }
+            } @else {
+              @if (o.earliestDeclaration) {
+                <div>
+                  {{
+                    t('rentAdjustments.declarationFrom', {
+                      date: formatDate(o.earliestDeclaration, lang),
+                    })
+                  }}
+                </div>
+              }
+              <div>
+                {{ t('rentAdjustments.effectFrom', { date: formatDate(o.earliestEffect, lang) }) }}
+              </div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="max">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header class="number">
+            {{ t('rentAdjustments.fields.max') }}
+          </th>
+          <td mat-cell *matCellDef="let o" class="number">
+            @if (o.rentType === 'STEPPED') {
+              {{ formatMoney(o.nextStepBaseRent, lang) }}
+            } @else if (!o.subsidized) {
+              {{ formatMoney(o.maxBaseRent, lang) }}
+              @if (o.rentType === 'INDEX' && o.latestIndexMonth) {
+                <div class="hint">
+                  {{
+                    t('rentAdjustments.indexInfo', {
+                      base: o.indexBase,
+                      value: o.latestIndexValue,
+                      month: o.latestIndexMonth.slice(0, 7),
+                    })
+                  }}
+                </div>
+              }
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="visibleColumns()"></tr>
+        <tr
+          mat-row
+          otRowLink
+          *matRowDef="let o; columns: visibleColumns()"
+          [attr.data-testid]="'adjustment-' + o.leaseId"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="visibleColumns().length">
+            {{ t('rentAdjustments.empty') }}
+          </td>
+        </tr>
+      </table>
+    </mat-tab>
+
+    <mat-tab>
+      <ng-template mat-tab-label
+        ><mat-icon class="ot-tab-icon">trending_up</mat-icon
+        >{{ t('rentAdjustments.tabs.index') }}</ng-template
+      >
+      <p class="hint">{{ t('rentAdjustments.indexHint') }}</p>
+      @if (currentUser.canEditMasterData()) {
+        <form class="import-row" [formGroup]="indexForm" (ngSubmit)="saveIndex()">
+          <mat-form-field otMonthField>
+            <mat-label>{{ t('rentAdjustments.fields.month') }}</mat-label>
+            <input
+              [matDatepicker]="pickerMonth"
+              matInput
+              formControlName="month"
+              data-testid="index-month"
+            />
+            <mat-datepicker-toggle matIconSuffix [for]="pickerMonth" />
+            <mat-datepicker #pickerMonth otMonthPicker />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('rentAdjustments.fields.value') }}</mat-label>
+            <input
+              matInput
+              type="number"
+              step="0.1"
+              formControlName="value"
+              data-testid="index-value"
+            />
+            @if (message(indexForm.controls.value); as m) {
+              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+            }
+          </mat-form-field>
+          <button matButton="filled" type="submit" data-testid="index-save" [disabled]="busy()">
+            {{ t('common.save') }}
+          </button>
+        </form>
+      }
+      <table
+        mat-table
+        class="table"
+        [dataSource]="indexValues.hasValue() ? indexValues.value() : []"
+        data-testid="index-values"
+      >
+        <ng-container matColumnDef="month">
+          <th mat-header-cell *matHeaderCellDef>{{ t('rentAdjustments.fields.month') }}</th>
+          <td mat-cell *matCellDef="let v">{{ v.month.slice(0, 7) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="value">
+          <th mat-header-cell *matHeaderCellDef class="number">
+            {{ t('rentAdjustments.fields.value') }}
+          </th>
+          <td mat-cell *matCellDef="let v" class="number">{{ v.value }}</td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let v" class="row-actions">
+            @if (currentUser.canEditMasterData()) {
+              <button
+                matIconButton
+                type="button"
+                [attr.aria-label]="t('common.edit')"
+                [matTooltip]="t('common.edit')"
+                (click)="edit(v)"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                matIconButton
+                type="button"
+                [matMenuTriggerFor]="rowMenu0"
+                [attr.aria-label]="t('common.more')"
+                [matTooltip]="t('common.more')"
+              >
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              <mat-menu #rowMenu0="matMenu">
+                <button
+                  mat-menu-item
+                  type="button"
+                  [attr.data-testid]="'index-delete-' + v.month"
+                  [disabled]="busy()"
+                  (click)="deleteIndex(v)"
+                >
+                  <mat-icon>delete</mat-icon>{{ t('common.delete') }}
+                </button>
+              </mat-menu>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="indexColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let v; columns: indexColumns"
+          [attr.data-testid]="'index-' + v.month"
+        ></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty" [attr.colspan]="indexColumns.length">
+            {{ t('rentAdjustments.noIndex') }}
+          </td>
+        </tr>
+      </table>
+    </mat-tab>
+  </mat-tab-group>
+</ng-container>

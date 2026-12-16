@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0073-correspondence-language" author="opentenancy">
+        <comment>
+            Correspondence language (requirement 057, decisions 161-163, ADR-028): the language of the organization
+            (default German), the correspondence language of a contact (null: the organization's), letter templates
+            per language (the shipped ones get English twins when an organization lists its templates), and the
+            language of each written letter and email; an English letter may carry a German copy.
+        </comment>
+        <addColumn tableName="organization">
+            <column name="language" type="varchar(2)" defaultValue="de">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="contact">
+            <column name="correspondence_language" type="varchar(2)"/>
+        </addColumn>
+        <addColumn tableName="letter_template">
+            <column name="language" type="varchar(2)" defaultValue="de">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <dropUniqueConstraint tableName="letter_template" constraintName="letter_template_tenant_id_code_key"/>
+        <addUniqueConstraint tableName="letter_template" columnNames="tenant_id, code, language"
+                             constraintName="letter_template_tenant_id_code_language_key"/>
+        <addColumn tableName="letter">
+            <column name="language" type="varchar(2)"/>
+            <column name="german_copy_document_id" type="bigint"/>
+        </addColumn>
+        <addColumn tableName="outgoing_email">
+            <column name="language" type="varchar(2)"/>
+        </addColumn>
+        <createIndex indexName="letter_german_copy_document_id_idx" tableName="letter">
+            <column name="german_copy_document_id"/>
+        </createIndex>
+        <sql splitStatements="false"><![CDATA[
+ALTER TABLE organization ADD CONSTRAINT organization_language_check CHECK (language IN ('de', 'en'));
+ALTER TABLE contact ADD CONSTRAINT contact_correspondence_language_check
+    CHECK (correspondence_language IS NULL OR correspondence_language IN ('de', 'en'));
+ALTER TABLE letter_template ADD CONSTRAINT letter_template_language_check CHECK (language IN ('de', 'en'));
+ALTER TABLE letter ADD CONSTRAINT letter_language_check CHECK (language IS NULL OR language IN ('de', 'en'));
+ALTER TABLE outgoing_email ADD CONSTRAINT outgoing_email_language_check
+    CHECK (language IS NULL OR language IN ('de', 'en'));
+ALTER TABLE letter ADD CONSTRAINT letter_german_copy_document_id_tenant_id_fkey
+    FOREIGN KEY (german_copy_document_id, tenant_id) REFERENCES document (id, tenant_id)
+    ON DELETE SET NULL (german_copy_document_id);
+-- Letters and emails written before were German.
+UPDATE letter SET language = 'de';
+UPDATE outgoing_email SET language = 'de';
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+ALTER TABLE letter DROP CONSTRAINT letter_german_copy_document_id_tenant_id_fkey;
+DROP INDEX letter_german_copy_document_id_idx;
+ALTER TABLE outgoing_email DROP COLUMN language;
+ALTER TABLE letter DROP COLUMN german_copy_document_id;
+ALTER TABLE letter DROP COLUMN language;
+DELETE FROM letter_template WHERE language = 'en';
+ALTER TABLE letter_template DROP CONSTRAINT letter_template_tenant_id_code_language_key;
+ALTER TABLE letter_template ADD CONSTRAINT letter_template_tenant_id_code_key UNIQUE (tenant_id, code);
+ALTER TABLE letter_template DROP COLUMN language;
+ALTER TABLE contact DROP COLUMN correspondence_language;
+ALTER TABLE organization DROP COLUMN language;
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

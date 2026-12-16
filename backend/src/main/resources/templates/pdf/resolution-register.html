@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${title}">Beschlusssammlung</title>
+  <style>
+    @page { size: A4 landscape; margin: 15mm; }
+    body { font-family: 'Liberation Sans'; font-size: 9pt; color: #000; line-height: 1.3; }
+    h1 { font-size: 13pt; font-weight: bold; margin: 0 0 2mm; }
+    table { width: 100%; border-collapse: collapse; margin-top: 4mm; }
+    th, td { padding: 1.2mm 1.5mm; text-align: left; border-bottom: 0.5pt solid #999; vertical-align: top; }
+    .muted { color: #555; }
+  </style>
+</head>
+<body>
+  <h1 th:text="${title}">Beschlusssammlung</h1>
+  <p><strong th:text="${community}">WEG</strong>, <span th:text="${propertyAddress}">Adresse</span> · <span th:text="${organization}">Verwaltung</span> · <span th:text="${date}">Datum</span></p>
+  <table>
+    <thead><tr><th th:text="${text.number}">Nr.</th><th th:text="${text.date}">Datum</th><th th:text="${text.kind}">Art</th>
+      <th th:text="${text.title}">Gegenstand / Wortlaut</th><th th:text="${text.result}">Ergebnis</th>
+      <th th:text="${text.annotations}">Vermerke</th></tr></thead>
+    <tbody>
+      <tr th:each="r : ${resolutions}"><td th:text="${r.number}">1</td><td th:text="${r.date}">01.01.</td>
+        <td th:text="${r.kind}">Versammlung</td>
+        <td><strong th:text="${r.title}">Titel</strong><br /><span th:text="${r.wording}">Wortlaut</span></td>
+        <td th:text="${r.result}">angenommen</td>
+        <td><div th:each="a : ${r.annotations}" th:text="${a}">Vermerk</div></td></tr>
+      <tr th:if="not ${resolutions}"><td colspan="6" th:text="${text.none}">Keine Einträge</td></tr>
+    </tbody>
+  </table>
+</body>
+</html>

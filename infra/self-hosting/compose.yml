@@ -1,0 +1,328 @@
+# Property Management – self-hosted installation (requirement 081, ADR-036).
+# Settings and secrets come from .env, written by setup.sh; do not edit the services here, updates replace this
+# file. Only Caddy publishes ports (ports-caddy.yml or ports-external.yml, chosen by COMPOSE_FILE in .env); all
+# other services talk on the internal network.
+name: opentenancy
+
+x-service: &service
+  restart: unless-stopped
+  networks: [internal]
+  logging:
+    driver: local
+    options:
+      max-size: 20m
+      max-file: "5"
+
+# Settings of the backup jobs (requirement 082), for the database (WAL archiving) and the backup service.
+x-backup-env: &backup-env
+  POSTGRES_USER: ot
+  POSTGRES_DB: opentenancy
+  TZ: ${OT_TIMEZONE:-Europe/Berlin}
+  OT_TIMEZONE: ${OT_TIMEZONE:-Europe/Berlin}
+  BACKUP_TARGET: ${BACKUP_TARGET:-none}
+  BACKUP_KEY: ${BACKUP_KEY:-}
+  BACKUP_RETENTION_FULL: ${BACKUP_RETENTION_FULL:-4}
+  BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+  BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+  BACKUP_S3_REGION: ${BACKUP_S3_REGION:-us-east-1}
+  BACKUP_S3_KEY: ${BACKUP_S3_KEY:-}
+  BACKUP_S3_SECRET: ${BACKUP_S3_SECRET:-}
+  BACKUP_S3_URI_STYLE: ${BACKUP_S3_URI_STYLE:-path}
+  BACKUP_S3_PATH: ${BACKUP_S3_PATH:-opentenancy}
+  BACKUP_S3_VERIFY_TLS: ${BACKUP_S3_VERIFY_TLS:-true}
+  BACKUP_SFTP_HOST: ${BACKUP_SFTP_HOST:-}
+  BACKUP_SFTP_PORT: ${BACKUP_SFTP_PORT:-22}
+  BACKUP_SFTP_USER: ${BACKUP_SFTP_USER:-}
+  BACKUP_SFTP_PATH: ${BACKUP_SFTP_PATH:-/opentenancy}
+  BACKUP_SCHEDULE_FULL: ${BACKUP_SCHEDULE_FULL:-0 2 * * 0}
+  BACKUP_SCHEDULE_DIFF: ${BACKUP_SCHEDULE_DIFF:-0 2 * * 1-6}
+  BACKUP_SCHEDULE_DOCUMENTS: ${BACKUP_SCHEDULE_DOCUMENTS:-*/5 * * * *}
+  BACKUP_SCHEDULE_CLEANUP: ${BACKUP_SCHEDULE_CLEANUP:-30 3 * * *}
+  BACKUP_SCHEDULE_CHECK: ${BACKUP_SCHEDULE_CHECK:-15 * * * *}
+  BACKUP_SCHEDULE_RESTORE_TEST: ${BACKUP_SCHEDULE_RESTORE_TEST:-0 4 * * 0#1}
+
+services:
+  caddy:
+    <<: *service
+    image: caddy:2.10.2-alpine
+    environment:
+      OT_HOST: ${OT_HOST:?OT_HOST is missing in .env}
+      OT_TLS_MODE: ${OT_TLS_MODE:-caddy}
+      OT_LAN_ADDRESS: ${OT_LAN_ADDRESS:-}
+      # The server name for clients without SNI (an IP address in mode lan). Compose's ":-" also replaces an empty
+      # OT_LAN_ADDRESS (modes caddy and external), which Caddy's own default would not.
+      OT_DEFAULT_SNI: ${OT_LAN_ADDRESS:-localhost}
+      # No reverse proxy in front: X-Forwarded-For of clients is ignored (ports-external.yml names the proxy).
+      OT_TRUSTED_PROXIES: 127.0.0.1/32
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  frontend:
+    <<: *service
+    image: ${OT_IMAGES:-ghcr.io/fabberner/opentenancy}-frontend:${OT_VERSION:?OT_VERSION is missing in .env}
+    environment:
+      OIDC_AUTHORITY: https://${OT_HOST}/auth/realms/opentenancy
+      BACKEND_URL: http://backend:8080
+    depends_on:
+      backend:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  backend:
+    <<: *service
+    image: ${OT_IMAGES:-ghcr.io/fabberner/opentenancy}-backend:${OT_VERSION}
+    environment:
+      TZ: UTC
+      APP_INSTALLATION_MODE: self-hosted
+      MIGRATION_CONTEXTS: main
+      # No API documentation in an installation (requirement 089); it is generated in development and CI only.
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+      # "About" links the source code of the running version; a modified version names its own (AGPL-3.0, section 13).
+      SOURCE_URL: ${SOURCE_URL:-https://github.com/fabberner/OpenTenancy}
+      DB_URL: jdbc:postgresql://db:5432/opentenancy
+      DB_APP_USERNAME: ot_app
+      DB_APP_PASSWORD: ${OT_APP_PASSWORD:?OT_APP_PASSWORD is missing in .env}
+      # The owner role without superuser rights (requirement 188, ADR-061); the superuser password stays in the
+      # database and backup containers.
+      DB_MIGRATION_USERNAME: ot_owner
+      DB_MIGRATION_PASSWORD: ${OT_OWNER_PASSWORD:?OT_OWNER_PASSWORD is missing in .env}
+      APP_PUBLIC_URL: https://${OT_HOST}
+      # The browser and the token issuer use the public address; the signing keys are fetched internally.
+      OIDC_ISSUER_URI: https://${OT_HOST}/auth/realms/opentenancy
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/opentenancy/protocol/openid-connect/certs
+      DOCUMENT_STORAGE_ENDPOINT: http://storage:8333
+      DOCUMENT_STORAGE_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is missing in .env}
+      DOCUMENT_STORAGE_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is missing in .env}
+      DOCUMENT_STORAGE_CREATE_BUCKET: "true"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_FROM: ${SMTP_FROM:-}
+      # Encrypts mailbox passwords and sign-ins (requirement 158); update.sh adds it to an older .env.
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-}
+      # Mailboxes signed in through Microsoft 365 and Google (requirement 161); empty hides the buttons.
+      MAIL_OAUTH_MICROSOFT_CLIENT_ID: ${MAIL_OAUTH_MICROSOFT_CLIENT_ID:-}
+      MAIL_OAUTH_MICROSOFT_CLIENT_SECRET: ${MAIL_OAUTH_MICROSOFT_CLIENT_SECRET:-}
+      MAIL_OAUTH_MICROSOFT_TENANT: ${MAIL_OAUTH_MICROSOFT_TENANT:-common}
+      MAIL_OAUTH_GOOGLE_CLIENT_ID: ${MAIL_OAUTH_GOOGLE_CLIENT_ID:-}
+      MAIL_OAUTH_GOOGLE_CLIENT_SECRET: ${MAIL_OAUTH_GOOGLE_CLIENT_SECRET:-}
+      # Log format (requirement 128): text, or json (Elastic Common Schema) for a log collector.
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      # Text recognition (requirement 168): the ocr service below; empty when it is switched off in .env.
+      APP_OCR_URL: ${APP_OCR_URL:-}
+      # Servers of Paperless-ngx, mailboxes and metering companies must not point into the installation (requirement
+      # 188); APP_OUTBOUND_ALLOWED_HOSTS names hosts in its network that are allowed anyway.
+      APP_OUTBOUND_CHECK: "true"
+      APP_OUTBOUND_ALLOWED_HOSTS: ${APP_OUTBOUND_ALLOWED_HOSTS:-}
+      # The first organization and administrator (requirement 081); setup.sh removes them after the first login.
+      APP_SETUP_ORGANIZATION_NAME: ${APP_SETUP_ORGANIZATION_NAME:-}
+      APP_SETUP_ADMIN_EMAIL: ${APP_SETUP_ADMIN_EMAIL:-}
+      APP_SETUP_ADMIN_LANGUAGE: ${APP_SETUP_ADMIN_LANGUAGE:-de}
+      # Status of the backup service for Settings › Backup (requirement 083).
+      APP_BACKUP_STATUS_FILE: /backup-status/status.json
+    volumes:
+      - setup-link:/run/ot-setup
+      - backup-status:/backup-status:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 1536m
+
+  keycloak:
+    <<: *service
+    image: quay.io/keycloak/keycloak:26.8.2-4
+    # Production mode; the realm is imported on the first start only (an existing realm is kept).
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD is missing in .env}
+      KC_HOSTNAME: https://${OT_HOST}/auth
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is missing in .env}
+      JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=70
+      # Placeholders of keycloak/realm.json.
+      OT_HOST: ${OT_HOST}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+      # Login theme of the application (requirement 086).
+      - ./keycloak-themes:/opt/keycloak/themes:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl; query the management port with bash.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/localhost/9000 &&
+          printf 'GET /auth/health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  db:
+    <<: *service
+    image: ${OT_IMAGES:-ghcr.io/fabberner/opentenancy}-postgres:${OT_VERSION}
+    # WAL archiving to the backup target (requirement 082); off with BACKUP_TARGET=none.
+    environment:
+      <<: *backup-env
+      OT_ROLE: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      OT_APP_PASSWORD: ${OT_APP_PASSWORD}
+      OT_OWNER_PASSWORD: ${OT_OWNER_PASSWORD}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    shm_size: 256m
+    volumes:
+      - db-data:/var/lib/postgresql
+      - pg-socket:/var/run/postgresql
+      - backup-state:/var/lib/ot-backup
+      - ./backup/ssh:/run/ot-backup-ssh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ot -d opentenancy"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  # Backup jobs (requirement 082): pgBackRest backs up the database locally through the shared data volume and
+  # socket; rclone copies the documents. Writes /backup-status/status.json for the application.
+  backup:
+    <<: *service
+    image: ${OT_IMAGES:-ghcr.io/fabberner/opentenancy}-postgres:${OT_VERSION}
+    environment:
+      <<: *backup-env
+      OT_ROLE: backup
+      DOCUMENT_STORAGE_ENDPOINT: http://storage:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - pg-socket:/var/run/postgresql
+      - backup-state:/var/lib/ot-backup
+      - backup-status:/backup-status
+      - ./backup/ssh:/run/ot-backup-ssh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "test", "-f", "/backup-status/status.json"]
+      interval: 10s
+      timeout: 5s
+      start_period: 600s
+      retries: 6
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+
+  storage:
+    <<: *service
+    image: chrislusf/seaweedfs:4.57
+    command:
+      - server
+      - -s3
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -dir=/data
+      - -volume.max=0
+      - -master.volumeSizeLimitMB=1024
+    volumes:
+      - storage-data:/data
+      - ./storage/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  # Text recognition for scans and photos (requirement 168, ADR-051): profile "ocr" (COMPOSE_PROFILES in .env).
+  # Receives files from the backend only, keeps nothing, needs no network beyond the internal one.
+  ocr:
+    <<: *service
+    profiles: [ocr]
+    image: ${OT_IMAGES:-ghcr.io/fabberner/opentenancy}-ocr:${OT_VERSION}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+networks:
+  internal: {}
+
+volumes:
+  # The database volume has a fixed name in .env: restore.sh switches the installation to a restored volume and
+  # keeps the old one until --cleanup.
+  db-data:
+    name: ${OT_DB_VOLUME:?OT_DB_VOLUME is missing in .env}
+  pg-socket: {}
+  backup-state: {}
+  backup-status: {}
+  storage-data: {}
+  caddy-data: {}
+  caddy-config: {}
+  setup-link: {}
