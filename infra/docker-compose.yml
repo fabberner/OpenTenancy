@@ -27,7 +27,7 @@ services:
       retries: 20
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2-4
+    image: quay.io/keycloak/keycloak:26.8.3-0
     # Dev mode with its own embedded database; the realm is imported on start (ADR-003).
     command: ["start-dev", "--import-realm"]
     environment:
@@ -79,7 +79,7 @@ services:
 
   # Catches all emails (ADR-014): SMTP on :1025, web UI and API on http://localhost:8025.
   mail:
-    image: axllent/mailpit:v1.34.1
+    image: axllent/mailpit:v1.35.1
     ports:
       - "${OT_DEV_BIND:-127.0.0.1}:1025:1025"
       - "${OT_DEV_BIND:-127.0.0.1}:8025:8025"
@@ -93,7 +93,7 @@ services:
   # IMAP 3143 and SMTP 3025 without TLS, accounts are created on their first login (any password). Development stack
   # only; the self-hosting package does not get it.
   greenmail:
-    image: greenmail/standalone:2.1.17
+    image: greenmail/standalone:2.1.18
     ports:
       - "${OT_DEV_BIND:-127.0.0.1}:3025:3025"
       - "${OT_DEV_BIND:-127.0.0.1}:3143:3143"
@@ -130,7 +130,7 @@ services:
     image: valkey/valkey:9-alpine
   paperless:
     profiles: [paperless]
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.1
     ports:
       - "${OT_DEV_BIND:-127.0.0.1}:8011:8000"
     environment:
