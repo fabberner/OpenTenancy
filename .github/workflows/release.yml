@@ -198,14 +198,15 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.os }}
-          # The yml files and block maps are read by the update check of signed builds (electron-updater).
+          # The update files (latest*.yml, not builder-debug.yml) and block maps are read by the update check of signed
+          # builds (electron-updater).
           path: |
             desktop/release/*.dmg
             desktop/release/*.zip
             desktop/release/*.exe
             desktop/release/*.AppImage
             desktop/release/*.deb
-            desktop/release/*.yml
+            desktop/release/latest*.yml
             desktop/release/*.blockmap
           if-no-files-found: error
           retention-days: 3
