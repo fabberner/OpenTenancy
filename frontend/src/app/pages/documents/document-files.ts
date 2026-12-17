@@ -74,7 +74,7 @@ export function formatFileSize(bytes: number, language: string): string {
   }).format(Math.max(1, Math.round(bytes / 1024)));
 }
 
-/** Date and time of an instant in Europe/Berlin (CLAUDE.md: timestamps are shown in Berlin time). */
+/** Date and time of an instant in Europe/Berlin (AGENTS.md: timestamps are shown in Berlin time). */
 export function formatInstant(value: string, language: string): string {
   return formatDateTime(value, language);
 }

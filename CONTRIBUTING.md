@@ -22,7 +22,7 @@ cd frontend && npm run e2e                               # end-to-end tests (Chr
 cd desktop && npm test && npm run e2e                    # desktop app
 ```
 
-Demo logins of the development stack (password `password`) are listed in `CLAUDE.md`.
+Demo logins of the development stack (password `password`) are listed in `AGENTS.md`.
 
 ## What a pull request needs
 
@@ -30,7 +30,7 @@ Demo logins of the development stack (password `password`) are listed in `CLAUDE
 - **Vertical slices:** a feature brings its database migration (Liquibase changeset), API, UI and tests.
 - **Tests:** new logic without tests is not accepted. Statement and billing logic needs a test case with a hand-calculated example.
 - **Help, "What's new" and website:** every change users can see updates the help in German and English with its screenshots and adds a "What's new" entry; such a pull request comes with a pull request in [OpenTenancyWebsite](https://github.com/fabberner/OpenTenancyWebsite) (features and screenshots), linked in its description as `fabberner/OpenTenancyWebsite#N`. Pull requests without a visible change get the label `no-docs`, those without a website change `no-website`.
-- **Conventions:** see `CLAUDE.md` – English in code and docs, the domain terms (Unit, Property, Lease, …), money as `BigDecimal`, row-level security for every tenant-scoped table, no personal data in logs, no external fonts or CDNs.
+- **Conventions:** see `AGENTS.md` – English in code and docs, the domain terms (Unit, Property, Lease, …), money as `BigDecimal`, row-level security for every tenant-scoped table, no personal data in logs, no external fonts or CDNs.
 - **Checks:** lint, format, unit and integration tests, E2E, license and security scans run in CI and must be green. Run the same jobs locally before you push with `scripts/ci-local.sh` (see [CI locally](docs/developer/ci.md)).
 
 ## How changes come in

@@ -102,5 +102,5 @@ infra/      Docker Compose, Keycloak realm, deployment files
 - **What and why:** [vision](../vision.md), [roadmap](../roadmap.md), the requirements in
   [`docs/requirements/`](../requirements/) (one file per feature, with implementation notes at the end).
 - **Domain rules and decisions:** [domain model](../domain-model.md) (numbered decisions), [ADRs](../decisions.md).
-- **Conventions for contributors:** [`CLAUDE.md`](../../CLAUDE.md) and [architecture](architecture.md).
+- **Conventions for contributors:** [`AGENTS.md`](../../AGENTS.md) and [architecture](architecture.md).
 - **User help:** `frontend/public/help-content/{de,en}/` – every visible change updates it in the same pull request.
