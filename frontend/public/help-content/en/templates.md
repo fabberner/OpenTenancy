@@ -73,7 +73,7 @@ Own HTML is HTML with a small part of Thymeleaf. Allowed are:
 - `th:class="${…}"` – CSS classes from a value;
 - `[[${layout.name}]]` inside a text.
 
-Only variables of the list can be used, written as a plain path. Not allowed – and refused when saving – are method calls, calculations, texts in expressions, other `th:` attributes such as `th:utext`, scripts, forms, event attributes such as `onclick`, files from internet addresses and `@import` in CSS. Images are embedded from the image library only.
+Only variables of the list can be used, written as a plain path. Not allowed – and refused when saving – are method calls, calculations, texts in expressions, other `th:` attributes such as `th:utext`, scripts, forms, event attributes such as `onclick`, files from internet addresses, `@import` in CSS and Thymeleaf comments `<!--/* … */-->` (ordinary HTML comments `<!-- … -->` are allowed). Images are embedded from the image library only.
 
 <!-- ADR-027, decisions 153, 159 -->
 

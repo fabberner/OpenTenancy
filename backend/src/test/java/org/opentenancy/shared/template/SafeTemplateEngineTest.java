@@ -13,6 +13,9 @@ import org.opentenancy.shared.pdf.PdfRenderer;
 import org.opentenancy.shared.pdf.RenderLimit;
 import org.opentenancy.shared.template.TemplateFinding.Code;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.thymeleaf.exceptions.TemplateProcessingException;
 
 /** Rendering checked templates with prepared data, and the full check with a test render (requirement 054). */
 class SafeTemplateEngineTest {
@@ -46,6 +49,45 @@ class SafeTemplateEngineTest {
 
         assertThat(html).isEqualTo("<p>${T(java.lang.Runtime).getRuntime()} [[${x}]] __${y}__</p>"
                 + "<p>${T(java.lang.Runtime).getRuntime()} [[${x}]] __${y}__</p>");
+    }
+
+    /**
+     * The second barrier behind the check: a template that got past it (created here without the check) still
+     * evaluates nothing but plain paths.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "<p>[[${title.length()}]]</p>",
+        "<p th:text=\"${title.toString()}\">x</p>",
+        "<p>[[${new java.lang.StringBuilder('x')}]]</p>",
+        "<p>[[${@java.lang.System@getProperty('user.home')}]]</p>",
+        "<p>[[${T(java.lang.System).getProperty('user.home')}]]</p>",
+        "<p>[[${#ctx}]]</p>",
+        "<p>[[${#strings.toUpperCase(title)}]]</p>",
+        "<p>[[*{title}]]</p>",
+        "<p>[[${title == 'x'}]]</p>",
+        "<p>[[${__${title}__}]]</p>",
+        "<p th:if=\"${title.isEmpty()}\">x</p>",
+        "<ul><li th:each=\"row : ${rows.subList(0, 1)}\">x</li></ul>",
+        "<p>[(${title.length()})]</p>",
+    })
+    void evaluatesNothingButPlainPathsEvenWithoutTheCheck(String source) {
+        CheckedTemplate unchecked = new CheckedTemplate(source);
+        // A title that is no path: preprocessing (__…__) turns it into an expression of its own.
+        Map<String, Object> data = Map.of("title", "x()", "rows", List.of(Map.of("item", "Miete")));
+
+        assertThatThrownBy(() -> engine.render(unchecked, data, Locale.GERMANY))
+                .isInstanceOf(TemplateProcessingException.class);
+    }
+
+    @Test
+    void plainPathsReadNestedMapsAndMissingValuesShowNothing() {
+        String html = engine.render(new CheckedTemplate(
+                "<p>[[${lease.reference}]]|[[${lease.missing}]]|[[${missing.reference}]]</p>"
+                        + "<p th:if=\"not ${fee}\">ohne</p>"),
+                Map.of("lease", Map.of("reference", "M-000001"), "fee", false), Locale.GERMANY);
+
+        assertThat(html).isEqualTo("<p>M-000001||</p><p>ohne</p>");
     }
 
     @Test

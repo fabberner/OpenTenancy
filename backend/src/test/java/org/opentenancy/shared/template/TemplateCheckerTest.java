@@ -51,7 +51,6 @@ class TemplateCheckerTest {
                   <p th:unless="not ${fee}">ohne</p>
                   <a href="https://example.com">Link</a> <a href="mailto:info@example.com">Mail</a>
                   <!-- ein Kommentar -->
-                  <!--/* ein Thymeleaf-Kommentar */-->
                 </body>
                 </html>""");
 
@@ -138,6 +137,34 @@ class TemplateCheckerTest {
     @Test
     void refusesPrototypeOnlyCommentBlocksThatHideMarkup() {
         assertThat(errors("<!--/*/ <p th:utext=\"${title}\">x</p> /*/-->")).contains(Code.FORBIDDEN_COMMENT);
+    }
+
+    /**
+     * Thymeleaf removes parser-level comments before it parses, wherever they stand, so text on both sides would join
+     * into an expression the check never saw as one. They are refused everywhere.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "<!--/* ein Thymeleaf-Kommentar */-->",
+        "<p>[[${<!--/* x */-->title.length()}]]</p>",
+        "<p>[<!--/* x */-->[${title.length()}]]</p>",
+        "<p>[<!--/* x */-->(${title})]</p>",
+        "<p th:text=\"${title<!--/* x */-->}\">x</p>",
+        "<p title=\"<!--/* x */-->\">x</p>",
+        "<style>p { color: red; } <!--/* x */--></style>",
+        "<p><![CDATA[ <!--/* x */--> ]]></p>",
+    })
+    void refusesThymeleafCommentsWhichTheRendererRemovesBeforeParsing(String source) {
+        assertThat(errors(source)).contains(Code.FORBIDDEN_COMMENT);
+        assertThat(check(source).ok()).isFalse();
+    }
+
+    @Test
+    void thymeleafCommentsAreReportedOnceWithTheirPosition() {
+        assertThat(check("<p>a</p>\n  <!--/* x */--> <!--/*/ y /*/-->").findings())
+                .extracting(TemplateFinding::line, TemplateFinding::column, TemplateFinding::code)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(2, 3, Code.FORBIDDEN_COMMENT),
+                        org.assertj.core.groups.Tuple.tuple(2, 18, Code.FORBIDDEN_COMMENT));
     }
 
     @ParameterizedTest

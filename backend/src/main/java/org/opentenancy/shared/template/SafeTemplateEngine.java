@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
+import org.thymeleaf.standard.StandardDialect;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.StringTemplateResolver;
 
@@ -24,7 +25,11 @@ public class SafeTemplateEngine {
         StringTemplateResolver resolver = new StringTemplateResolver();
         resolver.setTemplateMode(TemplateMode.HTML);
         resolver.setCacheable(false);
+        // Expressions are plain paths, evaluated without OGNL: a second barrier behind TemplateChecker.
+        StandardDialect dialect = new StandardDialect();
+        dialect.setVariableExpressionEvaluator(PlainPathEvaluator.INSTANCE);
         engine = new TemplateEngine();
+        engine.setDialect(dialect);
         engine.setTemplateResolver(resolver);
     }
 

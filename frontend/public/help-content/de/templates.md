@@ -73,7 +73,7 @@ Eigenes HTML ist HTML mit einem kleinen Teil von Thymeleaf. Erlaubt sind:
 - `th:class="${…}"` – CSS-Klassen aus einem Wert;
 - `[[${layout.name}]]` innerhalb eines Textes.
 
-Verwendet werden können nur Variablen aus der Liste, geschrieben als einfacher Pfad. Nicht erlaubt – und beim Speichern abgelehnt – sind Methodenaufrufe, Berechnungen, Texte in Ausdrücken, andere `th:`-Attribute wie `th:utext`, Skripte, Formulare, Ereignis-Attribute wie `onclick`, Dateien von Internetadressen und `@import` in CSS. Bilder werden nur aus der Bilderbibliothek eingebettet.
+Verwendet werden können nur Variablen aus der Liste, geschrieben als einfacher Pfad. Nicht erlaubt – und beim Speichern abgelehnt – sind Methodenaufrufe, Berechnungen, Texte in Ausdrücken, andere `th:`-Attribute wie `th:utext`, Skripte, Formulare, Ereignis-Attribute wie `onclick`, Dateien von Internetadressen, `@import` in CSS und Thymeleaf-Kommentare `<!--/* … */-->` (normale HTML-Kommentare `<!-- … -->` sind erlaubt). Bilder werden nur aus der Bilderbibliothek eingebettet.
 
 <!-- ADR-027, decisions 153, 159 -->
 
