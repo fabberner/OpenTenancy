@@ -43,7 +43,7 @@ export function appConfig(runtimeConfig: RuntimeConfig): ApplicationConfig {
       provideApiConfiguration(''),
       // Processes the login callback and restores the session before the app starts.
       provideAuth(
-        { config: authConfig(runtimeConfig.oidcAuthority) },
+        { config: authConfig(runtimeConfig.oidcAuthority, runtimeConfig.mode) },
         withAppInitializerAuthCheck(),
       ),
       provideTransloco({
