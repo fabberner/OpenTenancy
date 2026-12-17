@@ -168,7 +168,7 @@ docs/       Vision, roadmap, domain model, ADRs, requirements, developer documen
 | File | Content |
 |---|---|
 | `CONTRIBUTING.md` | How to contribute: issues, pull requests, the contributor license agreement |
-| `CLAUDE.md` | Conventions and commands; also the instructions for AI coding assistants |
+| `AGENTS.md` | Conventions and commands; also the instructions for AI coding assistants (`CLAUDE.md` imports it) |
 | `frontend/public/help-content/` | User documentation (in-app help, German and English) |
 | `docs/vision.md` | Target groups, problems, scope, open questions |
 | `docs/roadmap.md` | Phases and feature order |
@@ -194,7 +194,7 @@ licenses:notices)`.
 Contributions are welcome – read [CONTRIBUTING.md](CONTRIBUTING.md) first. In short:
 - one branch per feature (`feature/<short-name>`), small commits, a pull request against `main`;
 - each feature is a vertical slice: migration, API, UI, tests, and the help in both languages;
-- code language is English; conventions and commands are in [CLAUDE.md](CLAUDE.md);
+- code language is English; conventions and commands are in [AGENTS.md](AGENTS.md);
 - the first pull request asks you to sign the contributor license agreement ([CLA.md](CLA.md)).
 
 Much of OpenTenancy was written with the help of an AI coding assistant (Claude Code); every change is reviewed and
