@@ -55,6 +55,8 @@ public final class TemplateChecker {
     private static final Set<String> RESOURCE_ATTRIBUTES = Set.of("src", "srcset", "background", "poster", "data",
             "action", "formaction", "xlink:href", "lowsrc", "dynsrc", "longdesc", "cite", "manifest", "codebase");
     private static final String TH_BLOCK = "th:block";
+    /** The start of Thymeleaf's parser-level and prototype-only comments, see {@link #refuseThymeleafComments}. */
+    private static final String THYMELEAF_COMMENT = "<!--/*";
 
     private TemplateChecker() {
     }
@@ -73,6 +75,7 @@ public final class TemplateChecker {
                     Map.of("max", String.valueOf(MAX_LENGTH)))), Optional.empty());
         }
         Handler handler = new Handler(variables);
+        refuseThymeleafComments(source, handler.findings);
         ParseConfiguration config = ParseConfiguration.htmlConfiguration();
         config.setElementBalancing(ParseConfiguration.ElementBalancing.NO_BALANCING);
         config.setNoUnmatchedCloseElementsRequired(false);
@@ -86,6 +89,20 @@ public final class TemplateChecker {
         List<TemplateFinding> findings = List.copyOf(handler.findings);
         boolean errors = findings.stream().anyMatch(TemplateFinding::isError);
         return new Result(findings, errors ? Optional.empty() : Optional.of(new CheckedTemplate(source)));
+    }
+
+    /**
+     * Thymeleaf removes parser-level comments {@code <!--/* … *}{@code /-->} and unwraps prototype-only comments
+     * {@code <!--/*}{@code / … /*}{@code /-->} character by character before it parses a template, wherever they
+     * stand (text, attribute values, style). The check would then see a different document than the renderer – text
+     * on both sides of such a comment joins into one expression – so both are refused wherever they occur.
+     */
+    private static void refuseThymeleafComments(String source, List<TemplateFinding> findings) {
+        for (int at = source.indexOf(THYMELEAF_COMMENT); at >= 0;
+                at = source.indexOf(THYMELEAF_COMMENT, at + THYMELEAF_COMMENT.length())) {
+            int[] position = position(source, at, 1, 1);
+            findings.add(TemplateFinding.error(position[0], position[1], Code.FORBIDDEN_COMMENT, Map.of()));
+        }
     }
 
     /**
@@ -243,8 +260,12 @@ public final class TemplateChecker {
         public void handleComment(char[] buffer, int contentOffset, int contentLen, int outerOffset, int outerLen,
                 int line, int col) {
             String content = new String(buffer, contentOffset, contentLen);
+            if (content.startsWith("/*")) {
+                // A Thymeleaf comment, refused before parsing (refuseThymeleafComments).
+                return;
+            }
             // <!--/*/ … /*/--> is markup to Thymeleaf (prototype-only comment block), so it would escape the check.
-            if (content.startsWith("/*/") || content.contains("/*/")) {
+            if (content.contains("/*/")) {
                 findings.add(TemplateFinding.error(line, col, Code.FORBIDDEN_COMMENT, Map.of()));
                 return;
             }
