@@ -4,14 +4,14 @@
 # Liquibase 4.33 is the last version under Apache 2.0; 5.x is under the FSL (decision 285, requirement 097).
 liquibase = "4.33.0"
 spring-boot = "4.2.0"
-springdoc = "3.2.1"
-aws-sdk = "2.60.4"
+springdoc = "3.3.0"
+aws-sdk = "2.61.3"
 shedlock = "7.12.0"
-openhtmltopdf = "1.2.4"
-openpdf-fonts = "4.0.0"
-greenmail = "2.1.17"
+openhtmltopdf = "1.2.8"
+openpdf-fonts = "4.0.1"
+greenmail = "2.1.18"
 archunit = "1.5.1"
-libphonenumber = "9.0.45"
+libphonenumber = "9.0.46"
 commons-csv = "1.14.1"
 fastexcel = "0.20.4"
 twelvemonkeys = "3.15.3"
@@ -21,7 +21,7 @@ mustang = "2.27.0"
 zip4j = "2.12.0"
 # Jackson 2 comes with Mustang (Spring Boot 4 itself uses Jackson 3); 2.22.3 fixes CVE-2026-89407,
 # -89425, -91776 and -91777 (requirement 188). Remove when the libraries bring it themselves.
-jackson2 = "2.23.0"
+jackson2 = "2.23.1"
 
 [libraries]
 liquibase-core = { module = "org.liquibase:liquibase-core", version.ref = "liquibase" }
