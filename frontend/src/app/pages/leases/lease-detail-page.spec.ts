@@ -282,7 +282,8 @@ describe('LeaseDetailPage', () => {
 
     byTestId('lease-plan-appointment')!.click();
 
-    await vi.waitFor(() => expect(dialog.open).toHaveBeenCalled());
+    // The appointment dialog is loaded on demand; with coverage in the whole suite that can take more than a second.
+    await vi.waitFor(() => expect(dialog.open).toHaveBeenCalled(), { timeout: 5000 });
     const [component, config] = dialog.open.mock.calls[0];
     expect((component as { name: string }).name).toContain('AppointmentDialog');
     expect(config.data).toEqual({
