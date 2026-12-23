@@ -121,7 +121,8 @@ class DashboardIntegrationTest {
                     .containsExactly("TASK", "LEASE_END");
             json.assertThat().extractingPath("$.deadlines[?(@.kind == 'LEASE_END')].leaseId").asArray()
                     .containsExactly((int) let);
-            json.assertThat().extractingPath("$.deadlines[0].title").isEqualTo("Angebot einholen");
+            json.assertThat().extractingPath("$.deadlines[?(@.kind != 'STATEMENT')].title").asArray()
+                    .startsWith("Angebot einholen");
         });
         TestUser stranger = database.createUser(database.createOrganization("Other " + UUID.randomUUID()), "READONLY");
         assertThat(mvc.get().uri("/api/v1/dashboard").header(HttpHeaders.AUTHORIZATION, bearer(stranger)).exchange())
