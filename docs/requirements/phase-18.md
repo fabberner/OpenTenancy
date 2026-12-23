@@ -33,7 +33,7 @@
 Beyond the usual ones (CI red and not fixable, an open domain question, a substantial deviation):
 - **Domains and GitHub organization (item 2):** you register `opentenancy.org` and `opentenancy.de` and create the GitHub organization `opentenancy`. Until then item 2 renames everything in the code and leaves the transfer of the repository and the image location as a step on the switch checklist.
 - **Icon (item 3):** I show three drafts as a page; you choose one (or ask for changes). Without a choice the item waits; items 4–6 continue.
-- **CLA text (item 5):** I write it from a known template; I recommend a lawyer reads it before the publication (it is not legal advice).
+- **CLA text (item 5):** I write it from a known template; I recommend a lawyer reads it before the publication (it is not legal advice). *Closed 2026-12-23: the maintainer goes without the review (decision 322).*
 - **SonarQube Cloud (item 6):** needs a login with your GitHub account at the switch; before, only the local scan.
 
 ## Cross-cutting

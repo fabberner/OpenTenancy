@@ -670,7 +670,7 @@ Questions of the conversation of 2026-11-28 (V, A, F, N, R, D), all recommendati
 319. **Demo photos:** a few CC0 photos without people or readable house numbers, listed in `NOTICE`.
 320. **Demo data** are extended in the profile `dev`, no separate showcase data set.
 321. **Website address** `opentenancy.org`; `opentenancy.de` forwards to the German pages.
-322. **CLA** based on the Apache Individual CLA with the right to license contributions under other terms, signed by a comment on the first pull request (CLA Assistant Lite, signatures in the repository); a corporate CLA on request.
+322. **CLA** based on the Apache Individual CLA with the right to license contributions under other terms, signed by a comment on the first pull request (CLA Assistant Lite, signatures in the repository); a corporate CLA on request. *Added 2026-12-23: the text is used without a review by a lawyer; the maintainer read it and decided so.*
 323. **Commercial licenses** are granted by the maintainer as a natural person.
 324. **CI scope:** pull requests run only the jobs of changed areas; `main` after a merge and weekly runs everything; outside contributors' workflows need approval; issues for bugs and wishes, discussions for questions, labels by area and type. *Changed by decision 361: the weekly run became a nightly run.*
 325. **SonarQube:** quality gate "Sonar way" on new code as required check from the publication; bugs, vulnerabilities and security hotspots of the first scan are fixed, code smells when the code is touched.
