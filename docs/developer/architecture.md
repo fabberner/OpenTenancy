@@ -148,5 +148,5 @@ Validation errors are problem details with field errors; domain conflicts throw
 ### Help and "What's new"
 
 Every user-visible change updates `frontend/public/help-content/{de,en}/<chapter>.md`, its screenshots
-(`npm run help:screenshots`) and "What's new" in the same pull request (ADR-022); main pages link their chapter with
+(`npm run help:screenshots`) in the same pull request (ADR-022), "What's new" only with a release (decision 579); main pages link their chapter with
 `<ot-help-link chapter="…" anchor="…" />`.
