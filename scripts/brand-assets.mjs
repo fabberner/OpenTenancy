@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Generates every icon file of OpenTenancy from the one icon docs/brand/icon.svg (requirement 104, decision 326):
-//   node scripts/brand-assets.mjs        (needs `npm ci` in frontend/ for Playwright and its Chromium)
+//   node scripts/brand-assets.mjs        (needs `npm ci` in frontend/ for Playwright and its Chromium, and in the
+//                                        website for the font of its link preview)
+// `--mobile` writes only the icons of the apps, `--website` only the files of the website
+// and the social preview.
 // The output is checked in; run it again after changing the icon. PNGs are rendered by Chromium (Playwright, already a
 // dev dependency of the frontend), the .ico is assembled here; electron-builder makes .icns and the Windows icon from
-// desktop/build/icon.png. The word mark is rendered with the bundled Roboto into the PNGs (no font request).
+// desktop/build/icon.png. The previews are rendered with the font files of the website (no font request).
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -15,7 +18,7 @@ import { webManifests } from './web-manifests.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const path = (file) => join(root, file);
 
-const COLORS = { primary: '#2f4db3', primaryDark: '#afc0ff', favicon: '#5877e0', surface: '#f9f9ff', onSurface: '#191c20', variant: '#44474e' };
+const COLORS = { primary: '#2f4db3', primaryDark: '#afc0ff', favicon: '#5877e0', surface: '#f9f9ff' };
 
 const icon = readFileSync(path('docs/brand/icon.svg'), 'utf8').trim();
 // The tile with square corners: for icons the platform rounds or masks itself (Apple touch icon, maskable PWA icon,
@@ -119,26 +122,77 @@ function ico(images) {
   return Buffer.concat([header, ...images.map((image) => image.data)]);
 }
 
-/** A banner with icon, word mark and address (Open Graph image, GitHub social preview). */
-async function banner(page, width, height) {
-  const font = pathToFileURL(path('backend/src/main/resources/desktop-login/roboto-latin-500-normal.woff2'));
+// The website looks like a statement, and so do its link preview and the one of the GitHub repository: the top of a sheet of paper with the headline of the
+// start page, its amount marked with the highlighter of the website, and the payment slip.
+const PREVIEWS = {
+  'og-image.png': { size: 94, headline: ['Ihre Hausverwaltung', 'kostet'], amount: '0,00\u00a0€', end: '.', note: 'Kostenlos und Open Source' },
+  'og-image-en.png': { size: 76, headline: ['Your property management', 'costs'], amount: '€0.00', end: '.', note: 'Free and open source' },
+};
+const SOCIAL_PREVIEW = { ...PREVIEWS['og-image-en.png'], width: 1280, height: 640, size: 82 };
+
+async function preview(page, website, { width = 1200, height = 630, size, headline, amount, end, note }) {
+  const { markerStroke } = await import(pathToFileURL(join(website, 'src/lib/marker.mjs')).href);
+  const font = (weight) => pathToFileURL(join(website, `node_modules/@fontsource/public-sans/files/public-sans-latin-${weight}-normal.woff2`));
   const dir = mkdtempSync(join(tmpdir(), 'brand-'));
-  const html = join(dir, 'banner.html');
-  writeFileSync(html, `<!doctype html><html><head><style>
-    @font-face { font-family: Roboto; font-weight: 500; src: url('${font}') format('woff2'); }
-    body { margin: 0; width: ${width}px; height: ${height}px; display: flex; align-items: center; justify-content: center;
-      gap: ${Math.round(width * 0.04)}px; background: ${COLORS.surface}; font-family: Roboto; font-weight: 500; }
-    img { width: ${Math.round(height * 0.34)}px; height: ${Math.round(height * 0.34)}px; }
-    b { display: block; font-weight: 500; font-size: ${Math.round(height * 0.17)}px; letter-spacing: -0.01em; color: ${COLORS.onSurface}; line-height: 1.1; }
-    b span { color: ${COLORS.primary}; }
-    small { display: block; font-size: ${Math.round(height * 0.055)}px; color: ${COLORS.variant}; margin-top: ${Math.round(height * 0.02)}px; }
-  </style></head><body><img src="${dataUrl(icon)}" alt=""><div><b>Open<span>Tenancy</span></b><small>opentenancy.org</small></div></body></html>`);
+  const html = join(dir, 'preview.html');
+  writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><style>
+    @font-face { font-family: 'Public Sans'; font-weight: 600; src: url('${font(600)}') format('woff2'); }
+    @font-face { font-family: 'Public Sans'; font-weight: 800; src: url('${font(800)}') format('woff2'); }
+    body { margin: 0; width: ${width}px; height: ${height}px; overflow: hidden; background: #dde0e8; color: #14161c; font: 600 34px/1.2 'Public Sans'; }
+    main { position: absolute; inset: 44px 56px 0; background: #fff; box-shadow: 0 0 0 1px rgb(20 22 28 / 0.07), 0 2px 3px rgb(20 22 28 / 0.12), 0 18px 40px -18px rgb(20 22 28 / 0.35); }
+    i { position: absolute; }
+    .hole { left: 38px; top: 262px; width: 34px; height: 34px; border-radius: 50%; background: #dde0e8; box-shadow: inset 0 1px 3px rgb(20 22 28 / 0.4), inset 0 0 0 1px rgb(20 22 28 / 0.12); }
+    .fold { left: 14px; top: 242px; width: 24px; height: 2px; background: #4a4f5c; }
+    header { position: absolute; left: 116px; top: 48px; display: flex; align-items: center; gap: 18px; font-size: 38px; font-weight: 800; }
+    header img { width: 60px; height: 60px; }
+    h1 { position: absolute; left: 112px; top: 108px; height: ${height - 276}px; display: flex; align-items: center; margin: 0; font-size: ${size}px; font-weight: 800; line-height: 1.12; letter-spacing: -0.035em; white-space: nowrap; }
+    svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; mix-blend-mode: multiply; }
+    footer { position: absolute; inset: auto 0 0; height: 124px; padding: 0 64px 0 116px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; background: #fbe3d8; border-top: 3px dashed #4a4f5c; }
+    footer b { color: #8a3414; font-weight: 600; }
+  </style></head><body><main><i class="fold"></i><i class="hole"></i>
+    <header><img src="${dataUrl(icon)}" alt="">OpenTenancy</header>
+    <h1><div>${headline.join('<br>')} <span>${amount}</span>${end}</div></h1><svg></svg>
+    <footer><span>${note}</span><b>opentenancy.org</b></footer></main></body></html>`);
   await page.setViewportSize({ width, height });
   await page.goto(pathToFileURL(html).href);
   await page.evaluate(() => document.fonts.ready);
+  const [x, y, w, h] = await page.evaluate(() => {
+    const sheet = document.querySelector('main').getBoundingClientRect();
+    const text = document.querySelector('h1 span').getBoundingClientRect();
+    return [text.x - sheet.x, text.y - sheet.y, text.width, text.height];
+  });
+  const { ink, pass, streaks } = markerStroke([x - 12, y + h * 0.14, w + 14, h * 0.74]);
+  await page.evaluate(
+    (paths) => (document.querySelector('svg').innerHTML = paths),
+    `<path fill="#ffe75c" d="${ink}"/><path fill="#ffd21f" opacity="0.45" d="${pass}"/>` +
+      streaks.map((d) => `<path fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity="0.55" d="${d}"/>`).join(''),
+  );
   const image = await page.screenshot({ clip: { x: 0, y: 0, width, height } });
   rmSync(dir, { recursive: true, force: true });
   return image;
+}
+
+/**
+ * The files of the website and the social preview, which has its look and font. The website is its own repository
+ * (ADR-065), checked out at OT_WEBSITE_DIR or next to this one.
+ */
+async function websiteAssets(page) {
+  const website = process.env.OT_WEBSITE_DIR ?? '../OpenTenancyWebsite';
+  if (!existsSync(join(path(website), 'package.json'))) {
+    console.log(`website skipped: no checkout at ${website} (set OT_WEBSITE_DIR)`);
+    return;
+  }
+  if (!existsSync(join(path(website), 'node_modules/@fontsource/public-sans'))) {
+    throw new Error(`The link preview needs the font of the website – run npm ci in ${website}`);
+  }
+  write(`${website}/public/favicon.svg`, favicon + '\n');
+  write(`${website}/public/logo.svg`, icon + '\n');
+  write(`${website}/public/apple-touch-icon.png`, await png(page, fullBleed, 180));
+  for (const [file, texts] of Object.entries(PREVIEWS)) {
+    write(`${website}/public/${file}`, await preview(page, path(website), texts));
+  }
+  // Uploaded by hand to the repository settings (docs/publication.md).
+  write('docs/brand/social-preview.png', await preview(page, path(website), SOCIAL_PREVIEW));
 }
 
 const browser = await chromium.launch();
@@ -146,6 +200,11 @@ try {
   const page = await browser.newPage({ deviceScaleFactor: 1 });
   if (process.argv.includes('--mobile')) {
     await mobileAssets(page);
+    await browser.close();
+    process.exit(0);
+  }
+  if (process.argv.includes('--website')) {
+    await websiteAssets(page);
     await browser.close();
     process.exit(0);
   }
@@ -187,20 +246,10 @@ try {
   write('desktop/build/icon.png', await png(page, appIcon, 1024));
   await mobileAssets(page);
 
-  // Website: its own repository (ADR-065), checked out at OT_WEBSITE_DIR or next to this one.
-  const website = process.env.OT_WEBSITE_DIR ?? '../OpenTenancyWebsite';
-  if (existsSync(join(path(website), 'package.json'))) {
-    write(`${website}/public/favicon.svg`, favicon + '\n');
-    write(`${website}/public/logo.svg`, icon + '\n');
-    write(`${website}/public/apple-touch-icon.png`, touch);
-    write(`${website}/public/og-image.png`, await banner(page, 1200, 630));
-  } else {
-    console.log(`website skipped: no checkout at ${website} (set OT_WEBSITE_DIR)`);
-  }
+  await websiteAssets(page);
 
   // GitHub organization (uploaded by hand, docs/publication.md).
   write('docs/brand/github-avatar.png', await png(page, fullBleed, 500));
-  write('docs/brand/social-preview.png', await banner(page, 1280, 640));
 } finally {
   await browser.close();
 }
