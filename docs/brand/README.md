@@ -5,8 +5,8 @@ OpenTenancy opens the door to the work of landlords and is open source.
 
 ## Icon
 - **Source:** [`icon.svg`](icon.svg) – a 64 × 64 grid, white key on a tile in the primary color with corners of radius 14.
-- **Every other file is generated** from it: `node scripts/brand-assets.mjs` (needs `npm ci` in `frontend/`). Change only
-  `icon.svg` and run the script again; check the output in.
+- **Every other file is generated** from it: `node scripts/brand-assets.mjs` (needs `npm ci` in `frontend/` and in the
+  website; `--website` writes only the files of the website and the social preview). Change only `icon.svg` and run the script again; check the output in.
 
 | File | Size | Used for |
 |---|---|---|
@@ -15,13 +15,13 @@ OpenTenancy opens the door to the work of landlords and is open source.
 | `frontend/public/apple-touch-icon.png` | 180 | home screen on iPhone and iPad (square, the system rounds it) |
 | `frontend/public/icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | 192, 512 | web manifest |
 | `public/favicon.svg`, `logo.svg`, `apple-touch-icon.png` of the website repository (`OT_WEBSITE_DIR`, default `../OpenTenancyWebsite`, ADR-065) | | website tab and header |
-| `public/og-image.png` of the website repository | 1200 × 630 | link preview (Open Graph) |
+| `public/og-image.png`, `og-image-en.png` of the website repository | 1200 × 630 | link preview (Open Graph), German and English, in the statement look of the website |
 | `desktop/build/icon.svg`, `icon.png` | 1024 | desktop app; electron-builder makes `.icns` and `.ico` from it |
 | `infra/self-hosting/keycloak-themes/opentenancy/login/resources/img/logo.svg` | vector | Keycloak login page |
 | `backend/src/main/resources/desktop-login/logo.svg` | vector | login page of the local desktop app |
 | `desktop/static/street/`, `backend/src/main/resources/desktop-login/*.svg` | vector | street on the loading screen and the login page of the desktop app; drawn by `node scripts/loading-street.mjs` (requirement 212) |
 | `docs/brand/github-avatar.png` | 500 | GitHub organization (uploaded by hand) |
-| `docs/brand/social-preview.png` | 1280 × 640 | GitHub repository (uploaded by hand) |
+| `docs/brand/social-preview.png` | 1280 × 640 | GitHub repository (uploaded by hand), in the look of the website |
 
 - **Small sizes:** the key has no fine details, so the same drawing works from 16 px on.
 - **Word mark:** "Open" in the text color and "Tenancy" in the primary color, Roboto Medium (the bundled font of the
