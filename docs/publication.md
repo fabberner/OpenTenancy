@@ -45,7 +45,7 @@ step that makes it public. It is done **only on the maintainer's "Veröffentlich
    - `scripts/github-settings.sh` (as administrator): features (issues, discussions; no wiki, no projects), merge commits only, branches deleted after merge, private vulnerability reporting, Dependabot security updates, approval of workflows of all outside contributors, the labels, Pages with `opentenancy.org` and HTTPS and `WEBSITE_PAGES=true` in the website repository, branch protection of `main` (checks "CI · result", "CLA · signed", "Security · secrets", "Security · dependencies" and the two docs checks);
    - Settings › Discussions: categories "Q&A", "Ideas" and "Announcements" (not possible through the API);
    - picture (not possible through the API): the repository's social preview `docs/brand/social-preview.png` (Settings › General › Social preview);
-   - the CLA text read by a lawyer before the switch (requirement 106, stop point).
+   - no legal review of the CLA text: the maintainer read it and decided to go without one (2026-12-23, decision 322).
 4. **Packages:** for each of `opentenancy-backend`, `-frontend`, `-postgres`, `-installer` and `-ocr` under `ghcr.io/fabberner` (made by the first release): Package settings › "Change visibility" › public.
 5. **Website:**
    - DNS at the registrar: `opentenancy.org` with the `A` records 185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153 and the `AAAA` records 2606:50c0:8000::153 … 8003::153, `www` as `CNAME` to `fabberner.github.io`; `opentenancy.de` forwards to `https://opentenancy.org/` (redirect at the registrar);
