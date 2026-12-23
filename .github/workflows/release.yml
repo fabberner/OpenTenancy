@@ -213,6 +213,8 @@ jobs:
 
   android:
     name: Release · Android app
+    # Off until the app is offered: on with the repository variable ANDROID_APP, once the signing secrets are stored.
+    if: ${{ vars.ANDROID_APP == 'true' }}
     needs: [check]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -364,6 +366,10 @@ jobs:
   publish:
     name: Release · publish
     needs: [check, smoke, desktop, android]
+    # Without the Android app too, but never after a failed one.
+    if: >-
+      ${{ !cancelled() && needs.check.result == 'success' && needs.smoke.result == 'success'
+      && needs.desktop.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.android.result) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -395,7 +401,8 @@ jobs:
           pattern: desktop-*
           path: desktop-parts
       # The Android app (requirement 120) goes with the desktop packages and into the same checksums.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: ${{ needs.android.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: android
           path: desktop-parts/android
@@ -432,7 +439,8 @@ jobs:
   homebrew:
     name: Release · Homebrew cask
     # Requirement 101: on, when the tap exists and its token is stored (repository variable HOMEBREW_TAP).
-    if: ${{ vars.HOMEBREW_TAP == 'true' }}
+    # The result of publish is named, because a skipped Android job would skip this one as well.
+    if: ${{ !cancelled() && needs.publish.result == 'success' && vars.HOMEBREW_TAP == 'true' }}
     needs: [check, publish]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
