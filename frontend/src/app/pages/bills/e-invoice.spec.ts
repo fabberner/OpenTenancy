@@ -235,8 +235,10 @@ describe('BillDialog with an e-invoice', () => {
     expect(byTestId('bill-e-invoice-unknown-vendor')?.textContent).toContain('Glanz');
 
     byTestId('bill-e-invoice-create-vendor')!.click();
-    // The contact dialog is loaded on demand.
-    await vi.waitFor(() => expect(form.value.vendor).toEqual(expect.objectContaining({ id: 40 })));
+    // The contact dialog is loaded on demand; with coverage in the whole suite that can take more than a second.
+    await vi.waitFor(() => expect(form.value.vendor).toEqual(expect.objectContaining({ id: 40 })), {
+      timeout: 5000,
+    });
 
     expect(contactDialog.open).toHaveBeenCalledWith(expect.anything(), {
       data: {
