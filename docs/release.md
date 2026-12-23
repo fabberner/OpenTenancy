@@ -20,8 +20,9 @@ Builds without a tag report `0.0.0-dev+<commit>`.
 ## Checklist
 
 1. `main` is green in CI (all jobs, including E2E).
-2. "What's new" has a heading that names the version in German and English, e.g.
-   `## Version 2026.12.0-alpha.1 – Dezember 2026 {#2026-12-0-alpha-1}`; the workflow refuses a tag without it and uses
+2. Write the "What's new" section of the release, in German and English and only now (decision 579): the new features
+   and noticeable changes since the last tag (`git log <last tag>..main --merges`), no bug fixes. Its heading names the
+   version, e.g. `## Januar 2027 – Version 2027.01.0 {#2027-01-15-version-2027-01-0}`; the workflow refuses a tag without it and uses
    the section as release notes.
 3. Tag the commit on `main` and push the tag:
 
@@ -94,8 +95,8 @@ The workflow has not run on GitHub yet (Actions blocked until December 2026). It
 ## First release – checklist
 
 1. GitHub Actions works again, and a full CI run on `main` is green, including "E2E · browsers" and "Security · …".
-2. "What's new" gets a heading with the version in both languages, e.g.
-   `## Version 2026.12.0-alpha.1 – Dezember 2026 {#2026-12-0-alpha-1}`, merged to `main`.
+2. "What's new" has the heading with the version of the tag in both languages (now
+   `## December 2026 – Initial release (2026.12.0-alpha.14)`), merged to `main`.
 3. Tag and push (see "Checklist" above). Watch the run; if a step fails, see "When it fails".
 4. After the run:
    - GHCR lists the four packages with `2026.12.0-alpha.1`, `2026.12-alpha` and the `-rc` tag;

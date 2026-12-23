@@ -32,7 +32,7 @@ jobs:
           help=$(printf '%s\n' "$changed" | grep -E '^frontend/public/help-content/' || true)
           if [ -n "$ui" ] && [ -z "$help" ]; then
             echo "::error::This pull request changes pages or UI texts but not the help (frontend/public/help-content)."
-            echo "Update the affected chapters in both languages and add a \"What's new\" entry,"
+            echo "Update the affected chapters in both languages (\"What's new\" only with a release),"
             echo "or add the label \"no-docs\" if nothing visible changes. Changed UI files:"
             printf '%s\n' "$ui"
             exit 1

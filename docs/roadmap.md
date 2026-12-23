@@ -379,7 +379,7 @@ Applies from Phase 2 on. Phase 1 is finished feature by feature (see below).
 
 1. **Prepare the phase:** Claude creates one requirements document per open item in `docs/requirements/` (template: `docs/requirements/_template.md`), each with an implementation plan, plus one list of all open domain questions of the phase.
 2. **Approve once:** review the documents, answer the domain questions, approve the phase.
-3. **Implement without interruption:** Claude implements the items in roadmap order, each as a vertical slice including tests and user documentation (help in both languages, screenshots, "What's new"), on its own branch with its own PR. When CI is green, Claude merges, ticks the roadmap item and continues with the next item.
+3. **Implement without interruption:** Claude implements the items in roadmap order, each as a vertical slice including tests and user documentation (help in both languages, screenshots), on its own branch with its own PR. When CI is green, Claude merges, ticks the roadmap item and continues with the next item.
 4. **Stop conditions:** Claude stops and asks if CI stays red and cannot be fixed, a domain question arises that the approved documents do not answer, or an item has to deviate substantially from its approved plan.
 5. **Phase report:** at the end, Claude reports what was built, deviations from the plans and links to all PRs.
 
@@ -388,5 +388,5 @@ For single features outside a phase run:
 
 1. Create a requirements document in `docs/requirements/` (template: `docs/requirements/_template.md`)
 2. Have Claude create a plan, review it, approve it
-3. Implement as a vertical slice including tests and user documentation (help, screenshots, "What's new")
+3. Implement as a vertical slice including tests and user documentation (help, screenshots)
 4. Review, merge, tick the roadmap item

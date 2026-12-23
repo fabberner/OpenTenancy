@@ -6,6 +6,6 @@ contact_links:
   - name: Questions and ideas
     url: https://github.com/fabberner/OpenTenancy/discussions
     about: Ask a question or discuss an idea in GitHub Discussions; issues are for bugs and feature requests.
-  - name: Support on time and material
+  - name: Help by email
     url: mailto:opentenancy@outlook.de
-    about: Paid support for an installation, by email.
+    about: Help with an installation or custom changes, as time allows.

@@ -35,6 +35,7 @@ base64 -i opentenancy.jks | pbcopy    # GitHub secret ANDROID_KEYSTORE_BASE64
 ```
 
 GitHub secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+The release builds the APK only with the repository variable `ANDROID_APP=true`; set it once the secrets are stored.
 Locally, `android/keystore.properties` (not checked in) can name `storeFile`, `storePassword`, `keyAlias` and
 `keyPassword`; `npm run android:release` then builds a signed APK. A lost key means a new app for every device, so
 keep the key safe. The Play Store (with Play App Signing) comes with the publication.
