@@ -80,3 +80,6 @@ ci-local-artifacts/
 
 # Local audit report of the open-source preparation (not published).
 OSS-READINESS.md
+
+# Python bytecode
+__pycache__/
