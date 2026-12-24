@@ -62,7 +62,7 @@ public class OperationsQuery {
     @Transactional(readOnly = true)
     public Tasks tasks(Long propertyId, long userId) {
         LocalDate today = LocalDate.now(clock);
-        Condition open = TASK.STATUS.in(TaskStatus.ACTIVE)
+        Condition open = TASK.STATUS.in(TaskStatus.ACTIVE_NAMES)
                 .and(propertyId == null ? DSL.noCondition() : TASK.PROPERTY_ID.eq(propertyId));
         return new Tasks(
                 dsl.fetchCount(TASK, open, TASK.ASSIGNEE_ID.eq(userId), TASK.DUE_DATE.le(today)),
@@ -79,7 +79,7 @@ public class OperationsQuery {
                 .from(TASK)
                 .leftJoin(PROPERTY).on(PROPERTY.ID.eq(TASK.PROPERTY_ID))
                 .leftJoin(LEASE).on(LEASE.ID.eq(TASK.LEASE_ID))
-                .where(TASK.STATUS.in(TaskStatus.ACTIVE), TASK.DUE_DATE.between(today, until),
+                .where(TASK.STATUS.in(TaskStatus.ACTIVE_NAMES), TASK.DUE_DATE.between(today, until),
                         TASK.KIND.isNull().or(TASK.KIND.notIn(LISTED_ELSEWHERE)),
                         propertyId == null ? DSL.noCondition() : TASK.PROPERTY_ID.eq(propertyId))
                 .orderBy(TASK.DUE_DATE, TASK.ID)

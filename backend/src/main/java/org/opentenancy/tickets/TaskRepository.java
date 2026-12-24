@@ -104,7 +104,9 @@ class TaskRepository {
         if (filter.status() != null) {
             conditions.add(TASK.STATUS.eq(filter.status().name()));
         } else {
-            conditions.add(filter.open() ? TASK.STATUS.in(TaskStatus.ACTIVE) : TASK.STATUS.notIn(TaskStatus.ACTIVE));
+            conditions.add(filter.open()
+                    ? TASK.STATUS.in(TaskStatus.ACTIVE_NAMES)
+                    : TASK.STATUS.notIn(TaskStatus.ACTIVE_NAMES));
         }
         if (filter.doneSince() != null) {
             conditions.add(TASK.DONE_AT.ge(filter.doneSince().atOffset(ZoneOffset.UTC)));
@@ -250,7 +252,7 @@ class TaskRepository {
         dsl.update(TASK)
                 .set(TASK.STATUS, TaskStatus.DONE.name())
                 .set(TASK.DONE_AT, at.atOffset(java.time.ZoneOffset.UTC))
-                .where(TASK.SOURCE_KEY.startsWith(sourceKeyPrefix), TASK.STATUS.in(TaskStatus.ACTIVE))
+                .where(TASK.SOURCE_KEY.startsWith(sourceKeyPrefix), TASK.STATUS.in(TaskStatus.ACTIVE_NAMES))
                 .execute();
     }
 
@@ -281,13 +283,13 @@ class TaskRepository {
     /** Moves the due date of the open task of a step. */
     void moveStepTask(long stepId, LocalDate dueDate) {
         dsl.update(TASK).set(TASK.DUE_DATE, dueDate)
-                .where(TASK.PROCESS_STEP_ID.eq(stepId), TASK.STATUS.in(TaskStatus.ACTIVE)).execute();
+                .where(TASK.PROCESS_STEP_ID.eq(stepId), TASK.STATUS.in(TaskStatus.ACTIVE_NAMES)).execute();
     }
 
     /** Gives the open task of a step to another user or nobody. */
     void reassignStepTask(long stepId, Long assigneeId) {
         dsl.update(TASK).set(TASK.ASSIGNEE_ID, assigneeId)
-                .where(TASK.PROCESS_STEP_ID.eq(stepId), TASK.STATUS.in(TaskStatus.ACTIVE)).execute();
+                .where(TASK.PROCESS_STEP_ID.eq(stepId), TASK.STATUS.in(TaskStatus.ACTIVE_NAMES)).execute();
     }
 
     /** Closes the open task of a step: done when the step is done, cancelled when skipped or cancelled. */
@@ -297,7 +299,7 @@ class TaskRepository {
                 .set(TASK.DONE_AT, at.atOffset(ZoneOffset.UTC))
                 .set(TASK.DONE_BY, userId)
                 .set(TASK.AUTO_CLOSED, userId == null)
-                .where(TASK.PROCESS_STEP_ID.eq(stepId), TASK.STATUS.in(TaskStatus.ACTIVE))
+                .where(TASK.PROCESS_STEP_ID.eq(stepId), TASK.STATUS.in(TaskStatus.ACTIVE_NAMES))
                 .execute();
     }
 
@@ -327,7 +329,7 @@ class TaskRepository {
                 .set(TASK.DONE_BY, userId)
                 .set(TASK.AUTO_CLOSED, userId == null)
                 .where(TASK.PORTAL_REQUEST_ID.eq(requestId), TASK.KIND.eq(TaskKind.PORTAL_REQUEST.name()),
-                        TASK.STATUS.in(TaskStatus.ACTIVE))
+                        TASK.STATUS.in(TaskStatus.ACTIVE_NAMES))
                 .execute();
     }
 
@@ -353,7 +355,7 @@ class TaskRepository {
                 .where(TASK.PORTAL_REQUEST_ID.eq(requestId), TASK.KIND.isNull())
                 .orderBy(TASK.ID)
                 .fetch(r -> new RequestTasks.FollowUpTask(r.value1(), r.value2(), r.value3(),
-                        !TaskStatus.ACTIVE.contains(r.value4()), r.value5(), r.value6()));
+                        !TaskStatus.ACTIVE_NAMES.contains(r.value4()), r.value5(), r.value6()));
     }
 
     /** The number of open follow-up tasks per request, for the list (requests without any are missing). */
@@ -362,7 +364,8 @@ class TaskRepository {
             return Map.of();
         }
         return dsl.select(TASK.PORTAL_REQUEST_ID, DSL.count()).from(TASK)
-                .where(TASK.PORTAL_REQUEST_ID.in(requestIds), TASK.KIND.isNull(), TASK.STATUS.in(TaskStatus.ACTIVE))
+                .where(TASK.PORTAL_REQUEST_ID.in(requestIds), TASK.KIND.isNull(),
+                        TASK.STATUS.in(TaskStatus.ACTIVE_NAMES))
                 .groupBy(TASK.PORTAL_REQUEST_ID)
                 .fetchMap(Record2::value1, Record2::value2);
     }
@@ -412,12 +415,12 @@ class TaskRepository {
 
     /** Open tasks: overdue or due today for the user, and unassigned ones (navigation badge). */
     int countDueFor(long userId, LocalDate today) {
-        return dsl.fetchCount(TASK, TASK.STATUS.in(TaskStatus.ACTIVE), TASK.ASSIGNEE_ID.eq(userId),
+        return dsl.fetchCount(TASK, TASK.STATUS.in(TaskStatus.ACTIVE_NAMES), TASK.ASSIGNEE_ID.eq(userId),
                 TASK.DUE_DATE.le(today));
     }
 
     int countUnassigned() {
-        return dsl.fetchCount(TASK, TASK.STATUS.in(TaskStatus.ACTIVE), TASK.ASSIGNEE_ID.isNull());
+        return dsl.fetchCount(TASK, TASK.STATUS.in(TaskStatus.ACTIVE_NAMES), TASK.ASSIGNEE_ID.isNull());
     }
 
     // Checks

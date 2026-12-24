@@ -50,7 +50,7 @@ public interface NightlyJob {
      */
     record Outcome(int done, int failed, Long failedRecord, boolean aborted) {
 
-        static final Outcome ABORTED = new Outcome(0, 0, null, true);
+        static final Outcome JOB_ABORTED = new Outcome(0, 0, null, true);
 
         public static Outcome of(int done) {
             return new Outcome(done, 0, null, false);

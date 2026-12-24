@@ -28,7 +28,7 @@ public class FileResponseHeaders implements ResponseBodyAdvice<Object> {
     public static final String CONTENT_SECURITY_POLICY = "default-src 'none'; sandbox";
 
     /** Types a browser may show inline (decision 546). */
-    static final List<MediaType> INLINE = List.of(MediaType.IMAGE_JPEG, MediaType.IMAGE_PNG,
+    static final List<MediaType> INLINE_TYPES = List.of(MediaType.IMAGE_JPEG, MediaType.IMAGE_PNG,
             MediaType.parseMediaType("image/webp"), MediaType.APPLICATION_PDF);
 
     @Override
@@ -67,6 +67,6 @@ public class FileResponseHeaders implements ResponseBodyAdvice<Object> {
     }
 
     static boolean inline(MediaType type) {
-        return type != null && INLINE.stream().anyMatch(allowed -> allowed.equalsTypeAndSubtype(type));
+        return type != null && INLINE_TYPES.stream().anyMatch(allowed -> allowed.equalsTypeAndSubtype(type));
     }
 }

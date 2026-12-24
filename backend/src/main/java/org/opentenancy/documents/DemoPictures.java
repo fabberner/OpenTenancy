@@ -50,7 +50,7 @@ class DemoPictures {
     private static final Logger LOG = LoggerFactory.getLogger(DemoPictures.class);
     static final String ORGANIZATION_NAME = "Demo Property Management A";
     /** Property name → picture in {@code demo/pictures/}. */
-    static final Map<String, String> PICTURES = Map.of(
+    static final Map<String, String> PICTURE_BY_PROPERTY = Map.of(
             "Wohnanlage Lindenhof", "lindenhof.jpg",
             "Altbau Gartenstraße", "gartenstrasse.jpg",
             "Wohnhaus Mariahilf", "mariahilf.jpg",
@@ -92,7 +92,7 @@ class DemoPictures {
     /** Uploads the picture of every demo property without cover and makes it the cover; returns how many. */
     int addToPropertiesWithoutCover() {
         int added = 0;
-        for (var entry : PICTURES.entrySet()) {
+        for (var entry : PICTURE_BY_PROPERTY.entrySet()) {
             Long propertyId = dsl.select(PROPERTY.ID).from(PROPERTY)
                     .where(PROPERTY.NAME.eq(entry.getKey()), PROPERTY.COVER_DOCUMENT_ID.isNull())
                     .fetchOne(PROPERTY.ID);

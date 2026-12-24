@@ -51,15 +51,15 @@ class TransferExporter {
     private final TransferTables tables;
     private final DocumentFiles files;
     private final OperatingProblems problems;
-    private final ObjectMapper json;
+    private final ObjectMapper mapper;
 
     TransferExporter(DSLContext dsl, TransferTables tables, DocumentFiles files, OperatingProblems problems,
-            ObjectMapper json) {
+            ObjectMapper mapper) {
         this.dsl = dsl;
         this.tables = tables;
         this.files = files;
         this.problems = problems;
-        this.json = json;
+        this.mapper = mapper;
     }
 
     /** Key in the counts of an export: documents whose file is missing in the storage (requirement 210). */
@@ -95,15 +95,15 @@ class TransferExporter {
                     problems.solve(OperatingProblem.DOCUMENT_FILES);
                 }
             }
-            ObjectNode manifest = json.createObjectNode();
+            ObjectNode manifest = mapper.createObjectNode();
             manifest.put("format", FORMAT);
             manifest.put("application", "OpenTenancy");
             manifest.put("organization", organization);
             manifest.put("exportedAt", at.toString());
             manifest.put("documentsIncluded", includeDocuments);
-            manifest.set("tables", json.valueToTree(rowsOf(counts)));
-            manifest.set("documents", json.valueToTree(documents));
-            entry(zip, "manifest.json", out -> out.write(json.writerWithDefaultPrettyPrinter()
+            manifest.set("tables", mapper.valueToTree(rowsOf(counts)));
+            manifest.set("documents", mapper.valueToTree(documents));
+            entry(zip, "manifest.json", out -> out.write(mapper.writerWithDefaultPrettyPrinter()
                     .writeValueAsBytes(manifest)));
             entry(zip, "README.txt", out -> out.write(README.getBytes(StandardCharsets.UTF_8)));
         } catch (IOException e) {

@@ -14,7 +14,7 @@ enum TaskStatus {
     CANCELLED;
 
     /** The names of the statuses that are not done, for queries. */
-    static final List<String> ACTIVE = List.of(OPEN.name(), IN_PROGRESS.name(), WAITING.name());
+    static final List<String> ACTIVE_NAMES = List.of(OPEN.name(), IN_PROGRESS.name(), WAITING.name());
 
     boolean active() {
         return this == OPEN || this == IN_PROGRESS || this == WAITING;
