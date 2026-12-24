@@ -50,7 +50,7 @@ class DemoPicturesIntegrationTest {
         assertThat(cover(otherLindenhof)).isNull();
         assertThat(cover(unknown)).isNull();
         // Every picture of the list exists on the classpath.
-        DemoPictures.PICTURES.values().forEach(name ->
+        DemoPictures.PICTURE_BY_PROPERTY.values().forEach(name ->
                 assertThat(getClass().getResource("/demo/pictures/" + name)).as(name).isNotNull());
     }
 

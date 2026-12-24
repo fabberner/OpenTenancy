@@ -23,7 +23,7 @@ public final class LogContext {
     /** The operation id of the API endpoint. */
     public static final String OPERATION = "operation";
     /** The name of the background job. */
-    public static final String JOB = "job";
+    public static final String JOB_KEY = "job";
 
     private LogContext() {
     }
@@ -42,7 +42,7 @@ public final class LogContext {
 
     /** Runs a background job with its name in every log line. */
     public static void job(String name, Runnable job) {
-        with(Map.of(JOB, name), () -> {
+        with(Map.of(JOB_KEY, name), () -> {
             job.run();
             return null;
         });

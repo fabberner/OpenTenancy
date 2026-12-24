@@ -158,7 +158,7 @@ public class NightlyJobs {
             });
         } catch (RuntimeException e) {
             LOG.error("Job {} failed for organization {}", job.name(), organizationId, e);
-            return Outcome.ABORTED;
+            return Outcome.JOB_ABORTED;
         }
     }
 }

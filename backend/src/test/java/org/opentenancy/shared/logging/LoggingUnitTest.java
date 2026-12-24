@@ -34,8 +34,8 @@ class LoggingUnitTest {
             assertThat(MDC.get(LogContext.ORGANIZATION_ID)).isEqualTo("1");
 
             LogContext.job("charge-generation",
-                    () -> assertThat(MDC.get(LogContext.JOB)).isEqualTo("charge-generation"));
-            assertThat(MDC.get(LogContext.JOB)).isNull();
+                    () -> assertThat(MDC.get(LogContext.JOB_KEY)).isEqualTo("charge-generation"));
+            assertThat(MDC.get(LogContext.JOB_KEY)).isNull();
         } finally {
             MDC.clear();
         }

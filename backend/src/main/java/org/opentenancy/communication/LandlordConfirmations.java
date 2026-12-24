@@ -64,13 +64,13 @@ public class LandlordConfirmations {
     private final CorrespondenceLanguages languages;
     private final LetterDataRepository letterData;
     private final MessageSource messages;
-    private final ApplicationEventPublisher events;
+    private final ApplicationEventPublisher publisher;
     private final Jurisdictions jurisdictions;
     private final Clock clock;
 
     LandlordConfirmations(DSLContext dsl, DocumentTemplates templates, LetterFrames frames,
             DocumentArchive documents, CorrespondenceLanguages languages, LetterDataRepository letterData,
-            MessageSource messages, ApplicationEventPublisher events, Jurisdictions jurisdictions, Clock clock) {
+            MessageSource messages, ApplicationEventPublisher publisher, Jurisdictions jurisdictions, Clock clock) {
         this.dsl = dsl;
         this.templates = templates;
         this.frames = frames;
@@ -78,7 +78,7 @@ public class LandlordConfirmations {
         this.languages = languages;
         this.letterData = letterData;
         this.messages = messages;
-        this.events = events;
+        this.publisher = publisher;
         this.jurisdictions = jurisdictions;
         this.clock = clock;
     }
@@ -123,7 +123,7 @@ public class LandlordConfirmations {
         if (language != Language.DE) {
             archive(leaseId, event, date, persons, Language.DE);
         }
-        events.publishEvent(ProcessSignal.lease("LANDLORD_CONFIRMATION", event, leaseId, "DOCUMENT", document));
+        publisher.publishEvent(ProcessSignal.lease("LANDLORD_CONFIRMATION", event, leaseId, "DOCUMENT", document));
         return document;
     }
 

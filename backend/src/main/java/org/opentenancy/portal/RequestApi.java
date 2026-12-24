@@ -212,7 +212,7 @@ final class RequestApi {
             @Schema(requiredMode = RequiredMode.REQUIRED, description = "Open follow-up tasks of an approved request")
             int openTasks) {
 
-        private static final int PREVIEW = 160;
+        private static final int PREVIEW_LENGTH = 160;
 
         static RequestSummaryResponse of(StoredRequest r, int openTasks) {
             return new RequestSummaryResponse(r.id(), r.type(), r.status(), r.contactId(), r.contactName(),
@@ -226,7 +226,7 @@ final class RequestApi {
                 return null;
             }
             String value = text.asString().strip().replaceAll("\\s+", " ");
-            return value.length() <= PREVIEW ? value : value.substring(0, PREVIEW - 1).strip() + "…";
+            return value.length() <= PREVIEW_LENGTH ? value : value.substring(0, PREVIEW_LENGTH - 1).strip() + "…";
         }
 
         @Override
