@@ -282,7 +282,9 @@ class TransferService {
 
     private static Path temporary() {
         try {
-            return Files.createTempFile("opentenancy-transfer-", ".zip");
+            // Random name, readable by the own user only (rw------- on POSIX; the Windows temp folder is in the user
+            // profile); deleted after the transfer.
+            return Files.createTempFile("opentenancy-transfer-", ".zip"); // NOSONAR java:S5443
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

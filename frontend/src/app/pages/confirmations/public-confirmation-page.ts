@@ -280,7 +280,8 @@ export class PublicConfirmationPage implements OnDestroy {
   });
   protected readonly pdfUrl = computed<SafeResourceUrl | null>(() => {
     const url = this.pdf.hasValue() ? this.pdf.value() : null;
-    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
+    // Own blob URL of the PDF the API returned (type fixed to application/pdf), no foreign URL.
+    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null; // NOSONAR typescript:S6268
   });
   private objectUrl: string | null = null;
 

@@ -126,4 +126,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8090"))
     print(f"ocr: listening on {port} ({LANGUAGES})", file=sys.stderr, flush=True)
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    # Plain HTTP on the internal Docker network only (no published port when self-hosted, 127.0.0.1 in development);
+    # it takes files from the backend only.
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()  # NOSONAR python:S5332

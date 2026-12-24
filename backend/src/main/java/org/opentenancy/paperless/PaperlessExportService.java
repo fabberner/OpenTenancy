@@ -379,8 +379,9 @@ class PaperlessExportService {
 
     static String md5(byte[] content) {
         try {
-            // Paperless identifies the original file by its MD5 checksum; not used for security here.
-            return HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(content)).toLowerCase(Locale.ROOT);
+            // Paperless identifies the original file only by its MD5 checksum; not used for security here.
+            MessageDigest digest = MessageDigest.getInstance("MD5"); // NOSONAR java:S4790
+            return HexFormat.of().formatHex(digest.digest(content)).toLowerCase(Locale.ROOT);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

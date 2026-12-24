@@ -613,7 +613,8 @@ export class DocumentInboxPage {
         return;
       }
       this.previewUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-      this.preview.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.previewUrl));
+      // Own blob URL of the PDF the API returned (type fixed to application/pdf), no foreign URL.
+      this.preview.set(this.sanitizer.bypassSecurityTrustResourceUrl(this.previewUrl)); // NOSONAR typescript:S6268
     } catch {
       this.preview.set(null);
     }
