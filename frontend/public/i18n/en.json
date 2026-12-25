@@ -2027,6 +2027,12 @@
       "createVendor": "New service provider",
       "vendorIncomplete": "The service provider was created; please add the address or bank account on its page.",
       "lines": "{{count}} invoice lines",
+      "lineColumns": {
+        "item": "Item",
+        "quantity": "Quantity",
+        "vatRate": "VAT rate",
+        "net": "Net amount"
+      },
       "labour": "labour",
       "warnings": {
         "MISSING_FIELDS": "Mandatory content missing (§ 14 UStG): {{fields}}.",

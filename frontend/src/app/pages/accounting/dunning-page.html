@@ -172,9 +172,9 @@
             </tbody>
             <tfoot>
               <tr data-testid="open-items-total">
-                <th>{{ t('dunning.totals.total') }}</th>
-                <th class="number">{{ openTotals.value().leases }}</th>
-                <th class="number">{{ formatMoney(openTotals.value().totalOverdue, lang) }}</th>
+                <th scope="row">{{ t('dunning.totals.total') }}</th>
+                <td class="number">{{ openTotals.value().leases }}</td>
+                <td class="number">{{ formatMoney(openTotals.value().totalOverdue, lang) }}</td>
               </tr>
             </tfoot>
           </table>

@@ -10,17 +10,24 @@ export function telLink(number: string): string {
   return 'tel:' + number.replace(/[^\d+]/g, '');
 }
 
+/** What tells the device of a browser. */
+interface Browser {
+  readonly userAgent: string;
+  readonly maxTouchPoints: number;
+}
+
+function thisBrowser(): Browser {
+  return {
+    userAgent: globalThis.navigator?.userAgent ?? '',
+    maxTouchPoints: globalThis.navigator?.maxTouchPoints ?? 0,
+  };
+}
+
 /**
  * The map app of the device for an address: Apple Maps on iPhone and iPad, the map app of Android (`geo:`). Other
  * devices get no link, so no address is sent to a map service from the desk.
  */
-export function mapLink(
-  address: string,
-  browser: { userAgent: string; maxTouchPoints: number } = {
-    userAgent: globalThis.navigator?.userAgent ?? '',
-    maxTouchPoints: globalThis.navigator?.maxTouchPoints ?? 0,
-  },
-): string | null {
+export function mapLink(address: string, browser: Browser = thisBrowser()): string | null {
   const lines = address.split('\n').map((line) => line.trim());
   const query = encodeURIComponent(lines.filter(Boolean).join(', '));
   if (!query) {

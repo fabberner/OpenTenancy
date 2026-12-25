@@ -243,6 +243,9 @@ describe('DunningPage', () => {
     expect(byTestId('open-items-total-2')?.textContent).toContain('€95.00');
     expect(byTestId('open-items-total')?.textContent).toContain('€1,755.50');
     expect(byTestId('open-items-total')?.textContent).toContain('3');
+    // Only the name of the row is a header; the numbers are data.
+    expect(byTestId('open-items-total')?.querySelectorAll('th[scope="row"]')).toHaveLength(1);
+    expect(byTestId('open-items-total')?.querySelectorAll('td')).toHaveLength(2);
   });
 
   it('creates proposals and approves the selected drafts', async () => {

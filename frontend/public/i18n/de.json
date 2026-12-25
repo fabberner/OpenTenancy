@@ -2027,6 +2027,12 @@
       "createVendor": "Neuer Dienstleister",
       "vendorIncomplete": "Der Dienstleister wurde angelegt; bitte ergänzen Sie Anschrift oder Bankverbindung auf seiner Seite.",
       "lines": "{{count}} Rechnungspositionen",
+      "lineColumns": {
+        "item": "Position",
+        "quantity": "Menge",
+        "vatRate": "USt-Satz",
+        "net": "Nettobetrag"
+      },
       "labour": "Arbeitslohn",
       "warnings": {
         "MISSING_FIELDS": "Pflichtangaben fehlen (§ 14 UStG): {{fields}}.",

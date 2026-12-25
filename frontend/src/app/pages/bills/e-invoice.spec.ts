@@ -211,6 +211,18 @@ describe('BillDialog with an e-invoice', () => {
     });
   });
 
+  it('names the columns of the invoice lines for screen readers', async () => {
+    const { element } = await render(proposal);
+
+    const headers = [...element.querySelectorAll('.e-invoice-lines th[scope="col"]')];
+    expect(headers.map((th) => th.textContent?.trim())).toEqual([
+      'Item',
+      'Quantity',
+      'VAT rate',
+      'Net amount',
+    ]);
+  });
+
   it('shows warnings and a duplicate', async () => {
     const { byTestId } = await render({
       ...proposal,
