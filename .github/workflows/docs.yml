@@ -45,7 +45,10 @@ jobs:
     timeout-minutes: 5
     # Decision 259, ADR-065: a new "What's new" entry comes with a pull request in the website repository
     # (fabberner/OpenTenancyWebsite), linked in the description, or has the label "no-website".
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-website') }}
+    # That repository is private, so pull requests from forks skip the check: the maintainer updates the website.
+    if: >-
+      ${{ github.event.pull_request.head.repo.full_name == github.repository
+      && !contains(github.event.pull_request.labels.*.name, 'no-website') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

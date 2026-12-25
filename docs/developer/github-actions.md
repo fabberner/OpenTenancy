@@ -40,7 +40,7 @@ flowchart LR
 | `ci.yml` | Build, tests, checks, images, E2E | Pull requests run only the jobs of the changed areas (requirement 106); push to `main`, the nightly run and a manual run run everything |
 | `security.yml` | gitleaks over the history, Trivy on the dependencies | `dependencies` only when a dependency file changed |
 | `backup.yml` | Self-hosting backup, restore and update | Only for changes in `infra/` or the database changelog |
-| `docs.yml` | Help and "What's new" updated with the UI; a new "What's new" entry links a pull request of `fabberner/OpenTenancyWebsite` | Skipped with the labels `no-docs` / `no-website` |
+| `docs.yml` | Help and "What's new" updated with the UI; a new "What's new" entry links a pull request of `fabberner/OpenTenancyWebsite` | Skipped with the labels `no-docs` / `no-website`; the website check also for forks (the website repository is private) |
 | `cloc.yml` | Lines of code of the pull request | Not for Dependabot |
 | `cla.yml` | Contributor licence agreement signed | `pull_request_target`; re-run with the comment `recheck` |
 | `release.yml` | Jar, desktop packages, Android app, images, smoke test, GitHub release | Tags `v*` |
