@@ -99,6 +99,13 @@ class PublicListingService {
     }
 
     record PublicFile(String fileName, String mimeType, byte[] content) {
+
+        /** Name, type and size, not the content. */
+        @Override
+        public String toString() {
+            return "PublicFile[fileName=" + fileName + ", mimeType=" + mimeType + ", bytes="
+                    + (content == null ? 0 : content.length) + "]";
+        }
     }
 
     Optional<PublicFile> picture(String token, long documentId, String address) {
