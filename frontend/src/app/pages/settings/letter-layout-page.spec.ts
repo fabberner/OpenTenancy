@@ -13,11 +13,14 @@ import {
   previewLetterLayout,
 } from '../../api';
 import { CurrentUserService } from '../../core/auth/current-user.service';
+import { preloadTemplateEditor } from '../../../testing/template-editor';
 import { translocoTesting } from '../../../testing/transloco-testing';
 import { LetterLayoutPage, columnsToText, textToColumns } from './letter-layout-page';
 import { IMAGE_NAME, imageNameFrom } from './template-image-library';
 
 describe('letter layout page', () => {
+  preloadTemplateEditor();
+
   it('turns footer columns into four text areas and back, without empty lines and columns', () => {
     expect(columnsToText([['Demo GmbH', 'Lindenstraße 12'], ['IBAN DE02']])).toEqual([
       'Demo GmbH\nLindenstraße 12',

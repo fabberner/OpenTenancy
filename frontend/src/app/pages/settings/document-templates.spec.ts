@@ -15,6 +15,7 @@ import {
   previewDocumentTemplate,
 } from '../../api';
 import { CurrentUserService } from '../../core/auth/current-user.service';
+import { preloadTemplateEditor } from '../../../testing/template-editor';
 import { translocoTesting } from '../../../testing/transloco-testing';
 import { DocumentTemplatePage, referenceRows } from './document-template-page';
 import { byGroup } from './document-templates-page';
@@ -30,6 +31,8 @@ const summary = (
 });
 
 describe('document templates', () => {
+  preloadTemplateEditor();
+
   it('groups the templates in the order letters, WEG, protocols', () => {
     const groups = byGroup([
       summary('HANDOVER_PROTOCOL', 'PROTOCOLS'),

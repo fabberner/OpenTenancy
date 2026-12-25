@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { describe, expect, it } from 'vitest';
 
+import { preloadTemplateEditor } from '../../../testing/template-editor';
 import { translocoTesting } from '../../../testing/transloco-testing';
 import { TemplateEditor } from './template-editor';
 import { EditorFinding } from './template-model';
@@ -35,6 +36,8 @@ async function editorReady(element: HTMLElement): Promise<HTMLElement> {
 }
 
 describe('TemplateEditor', () => {
+  preloadTemplateEditor();
+
   it('shows the form value, follows changes, marks findings and becomes read-only', async () => {
     TestBed.configureTestingModule({ imports: [Host, translocoTesting()] });
     const fixture = TestBed.createComponent(Host);
