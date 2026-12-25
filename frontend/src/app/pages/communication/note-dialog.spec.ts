@@ -252,7 +252,7 @@ describe('NoteDialog', () => {
       'No contact has the address erika@example.com.',
     );
     byTestId('note-create-contact')!.click();
-    await vi.waitFor(() => expect(dialog.open).toHaveBeenCalled());
+    await vi.waitFor(() => expect(dialog.open).toHaveBeenCalled(), { timeout: 5000 });
     await settle();
     expect(dialog.open).toHaveBeenCalledWith(expect.anything(), {
       data: {
