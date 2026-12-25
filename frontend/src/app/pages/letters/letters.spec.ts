@@ -28,6 +28,7 @@ import {
 import { CurrentUserService } from '../../core/auth/current-user.service';
 import { SaveFeedback } from '../../core/forms/save-feedback.service';
 import { Notify } from '../../core/notify';
+import { preloadTemplateEditor } from '../../../testing/template-editor';
 import { translocoTesting } from '../../../testing/transloco-testing';
 import { LetterActions } from './letter-actions.service';
 import { LetterDialog } from './letter-dialog';
@@ -211,6 +212,8 @@ describe('LetterDialog', () => {
 });
 
 describe('TemplateDialog', () => {
+  preloadTemplateEditor();
+
   it('inserts placeholders of the category and creates the template', async () => {
     const api = {
       invoke: vi.fn((fn: unknown) =>
