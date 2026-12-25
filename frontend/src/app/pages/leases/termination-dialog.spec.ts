@@ -27,11 +27,14 @@ const PROPOSAL: TerminationProposalResponse = {
 };
 
 describe('TerminationDialog', () => {
-  async function render(data: TerminationDialogData, proposal = PROPOSAL) {
+  async function render(data: TerminationDialogData, proposal = PROPOSAL, leasesFail = false) {
     const api = {
       invoke: vi.fn((fn: unknown) => {
         if (fn === getTerminationProposal) {
           return Promise.resolve(proposal);
+        }
+        if (fn === listContactLeases && leasesFail) {
+          return Promise.reject(new Error('offline'));
         }
         if (fn === listContactLeases) {
           return Promise.resolve([
@@ -99,6 +102,18 @@ describe('TerminationDialog', () => {
 
     expect(byTestId('termination-all-tenants')?.textContent).toContain('all tenants');
     expect(byTestId('termination-replace')).not.toBeNull();
+    expect((byTestId('termination-save') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('leaves the lease to the user when the leases of the contact cannot be loaded', async () => {
+    const { api, byTestId } = await render(
+      { fileName: 'K.pdf', receivedOn: '2026-12-02', contactId: 30 },
+      PROPOSAL,
+      true,
+    );
+
+    expect(api.invoke).toHaveBeenCalledWith(listContactLeases, { contactId: 30 });
+    expect(api.invoke).not.toHaveBeenCalledWith(getTerminationProposal, expect.anything());
     expect((byTestId('termination-save') as HTMLButtonElement).disabled).toBe(true);
   });
 

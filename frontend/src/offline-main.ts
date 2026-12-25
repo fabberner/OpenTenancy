@@ -31,7 +31,7 @@ export class InlineTranslationLoader implements TranslocoLoader {
 
 applyTheme(initialTheme());
 
-startOffline(new OfflineStore(), InlineTranslationLoader)
+void startOffline(new OfflineStore(), InlineTranslationLoader)
   .catch(() => false)
   .then((started) => {
     if (!started) {

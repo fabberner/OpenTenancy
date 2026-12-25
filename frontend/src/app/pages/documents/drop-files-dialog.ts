@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  OnInit,
   resource,
   signal,
 } from '@angular/core';
@@ -212,7 +213,7 @@ export function isTable(file: File): boolean {
     }
   `,
 })
-export class DropFilesDialog {
+export class DropFilesDialog implements OnInit {
   private readonly api = inject(Api);
   private readonly ref = inject<MatDialogRef<DropFilesDialog, DropAction>>(MatDialogRef);
   protected readonly data = inject<DropFilesData>(MAT_DIALOG_DATA);
@@ -255,7 +256,7 @@ export class DropFilesDialog {
     loader: ({ params }) => this.api.invoke(getContact, params),
   });
 
-  constructor() {
+  ngOnInit(): void {
     // On a unit page the unit's property is chosen.
     if (this.data.context.unitId && !this.data.context.propertyId) {
       void this.api

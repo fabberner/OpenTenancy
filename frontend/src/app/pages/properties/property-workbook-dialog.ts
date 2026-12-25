@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -147,7 +154,7 @@ const SHEETS = ['OWNERS', 'TENANTS', 'LEASES', 'METERS', 'ACCOUNTS'] as const;
     }
   `,
 })
-export class PropertyWorkbookDialog {
+export class PropertyWorkbookDialog implements OnInit {
   private readonly api = inject(Api);
   private readonly ref = inject<MatDialogRef<PropertyWorkbookDialog, boolean>>(MatDialogRef);
   private readonly transloco = inject(TranslocoService);
@@ -164,7 +171,7 @@ export class PropertyWorkbookDialog {
   });
   private file: File | null = null;
 
-  constructor() {
+  ngOnInit(): void {
     if (this.data?.file) {
       void this.checkFile(this.data.file);
     }

@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  OnInit,
   resource,
   signal,
   viewChild,
@@ -228,7 +229,7 @@ interface Subject {
     }
   `,
 })
-export class PortalRequestNewPage {
+export class PortalRequestNewPage implements OnInit {
   private readonly api = inject(Api);
   private readonly session = inject(SessionService);
   /** Owners without lease read the owner chapter of the portal help. */
@@ -311,6 +312,9 @@ export class PortalRequestNewPage {
         this.form.controls.subject.setValue(subjects[0].key);
       }
     });
+  }
+
+  ngOnInit(): void {
     void this.prefillAbout();
   }
 

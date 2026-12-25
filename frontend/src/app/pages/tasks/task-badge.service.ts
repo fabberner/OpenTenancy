@@ -77,10 +77,6 @@ export class TaskBadgeService {
   /** Text of the badge: the number, above 99 "99+" so that the badge keeps its size. */
   readonly label = () => badgeLabel(this.dueForMe());
 
-  constructor() {
-    void this.session.load();
-  }
-
   refresh(): void {
     this.tick.update((n) => n + 1);
   }

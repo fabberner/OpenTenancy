@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -304,7 +311,7 @@ export interface MailboxDialogData {
     }
   `,
 })
-export class MailboxDialog {
+export class MailboxDialog implements OnInit {
   private readonly api = inject(Api);
   private readonly dialog = inject(MatDialog);
   private readonly ref = inject<MatDialogRef<MailboxDialog, MailboxDialogResult>>(MatDialogRef);
@@ -358,16 +365,19 @@ export class MailboxDialog {
     if (this.oauthMailbox()) {
       this.form.controls.username.disable();
     }
-    void this.api.invoke(listMailboxOAuthProviders).then(
-      (list) => this.providers.set(list ?? []),
-      () => this.providers.set([]),
-    );
     // The address is mostly also the user name.
     this.form.controls.address.valueChanges.subscribe((address) => {
       if (!this.existing && !this.form.controls.username.dirty) {
         this.form.controls.username.setValue(address);
       }
     });
+  }
+
+  ngOnInit(): void {
+    void this.api.invoke(listMailboxOAuthProviders).then(
+      (list) => this.providers.set(list ?? []),
+      () => this.providers.set([]),
+    );
   }
 
   protected preset(key: string): void {

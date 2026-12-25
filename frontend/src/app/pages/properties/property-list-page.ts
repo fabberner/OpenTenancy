@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, signal, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
@@ -80,11 +80,12 @@ export function storedView(): 'list' | 'grid' {
   templateUrl: './property-list-page.html',
   styleUrl: './property-list-page.scss',
 })
-export class PropertyListPage {
+export class PropertyListPage implements OnInit {
   private readonly api = inject(Api);
   protected readonly pinnedNoteText = pinnedNoteText;
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly currentUser = inject(CurrentUserService);
 
   protected readonly columns = ['name', 'city', 'buildingCount', 'unitCount'];
@@ -123,9 +124,9 @@ export class PropertyListPage {
   );
   protected readonly kindOptions = translatedOptions(this.transloco, KINDS, 'properties.kinds.');
 
-  constructor() {
+  ngOnInit(): void {
     // From the setup assistant (requirement 154): "?action=create" or "?action=import" opens the dialog once.
-    const action = inject(ActivatedRoute).snapshot.queryParamMap.get('action');
+    const action = this.route.snapshot.queryParamMap.get('action');
     if (action === 'create' || action === 'import' || action === 'workbook') {
       void this.router.navigate([], {
         queryParams: { action: null },

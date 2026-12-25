@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -357,8 +364,11 @@ const KNOWN_CODES = new Set([
     }
   `,
 })
-export class PropertyImportDialog {
+export class PropertyImportDialog implements OnInit {
   private readonly api = inject(Api);
+  private readonly data = inject<{ readonly file?: File } | null>(MAT_DIALOG_DATA, {
+    optional: true,
+  });
   private readonly ref = inject<MatDialogRef<PropertyImportDialog, boolean>>(MatDialogRef);
   private readonly transloco = inject(TranslocoService);
 
@@ -394,13 +404,10 @@ export class PropertyImportDialog {
     }
   }
 
-  constructor() {
+  ngOnInit(): void {
     // A table dropped onto the application (requirement 157) starts with its file.
-    const dropped = inject<{ readonly file?: File } | null>(MAT_DIALOG_DATA, {
-      optional: true,
-    })?.file;
-    if (dropped) {
-      void this.read(dropped);
+    if (this.data?.file) {
+      void this.read(this.data.file);
     }
   }
 

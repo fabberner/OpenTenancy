@@ -19,7 +19,7 @@ describe('SignedOutPage', () => {
   it('after an automatic logout leads straight back to the page the user was on and keeps the reason', () => {
     sessionStorage.setItem(SIGNED_OUT_KEY, '30');
     sessionStorage.setItem(RETURN_KEY, '/leases/7');
-    TestBed.createComponent(SignedOutPage);
+    TestBed.createComponent(SignedOutPage).detectChanges();
     expect(navigate).toHaveBeenCalledWith('/leases/7', { replaceUrl: true });
     // The reason is shown as a message after the next login, once.
     expect(sessionStorage.getItem(IDLE_NOTICE_KEY)).toBe('30');
@@ -27,14 +27,14 @@ describe('SignedOutPage', () => {
   });
 
   it('after a logout of the user leads to the start page without a reason', () => {
-    TestBed.createComponent(SignedOutPage);
+    TestBed.createComponent(SignedOutPage).detectChanges();
     expect(navigate).toHaveBeenCalledWith('/', { replaceUrl: true });
     expect(sessionStorage.getItem(IDLE_NOTICE_KEY)).toBeNull();
   });
 
   it('never leads to another site', () => {
     sessionStorage.setItem(RETURN_KEY, '//evil.example/path');
-    TestBed.createComponent(SignedOutPage);
+    TestBed.createComponent(SignedOutPage).detectChanges();
     expect(navigate).toHaveBeenCalledWith('/', { replaceUrl: true });
   });
 });

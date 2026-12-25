@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  OnInit,
   resource,
   signal,
 } from '@angular/core';
@@ -485,7 +486,7 @@ function localParts(instant: Date): { date: string; time: string } {
     }
   `,
 })
-export class NoteDialog {
+export class NoteDialog implements OnInit {
   private readonly api = inject(Api);
   private readonly dialogRef = inject(MatDialogRef<NoteDialog, NoteDialogResult | 'skip'>);
   private readonly dialog = inject(MatDialog);
@@ -538,7 +539,6 @@ export class NoteDialog {
   constructor() {
     if (this.data.eml) {
       this.autoFill = true;
-      void this.chooseEml([this.data.eml]);
     }
     effect(() => {
       if (!this.autoFill || !this.contactLeases.hasValue() || this.contactLeases.isLoading()) {
@@ -552,6 +552,12 @@ export class NoteDialog {
         }
       }
     });
+  }
+
+  ngOnInit(): void {
+    if (this.data.eml) {
+      void this.chooseEml([this.data.eml]);
+    }
   }
   protected readonly emlName = signal<string | null>(null);
   private eml: File | null = null;

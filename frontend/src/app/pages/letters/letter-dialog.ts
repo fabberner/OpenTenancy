@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  OnInit,
   resource,
   signal,
   untracked,
@@ -249,7 +250,7 @@ export interface LetterDialogData {
     </ng-container>
   `,
 })
-export class LetterDialog {
+export class LetterDialog implements OnInit {
   private readonly api = inject(Api);
   private readonly feedback = inject(SaveFeedback);
   private readonly dialogRef =
@@ -319,7 +320,6 @@ export class LetterDialog {
 
   constructor() {
     this.form.valueChanges.subscribe(() => this.shown.set(null));
-    void this.detectLanguage();
     // The preselected (or only) template once the templates are loaded; then the recipient's language.
     effect(() => {
       const templates = this.templates();
@@ -334,6 +334,10 @@ export class LetterDialog {
         }
       });
     });
+  }
+
+  ngOnInit(): void {
+    void this.detectLanguage();
   }
 
   protected choose(id: number): void {
