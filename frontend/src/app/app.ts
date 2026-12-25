@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   Injector,
+  OnInit,
   signal,
   viewChild,
 } from '@angular/core';
@@ -99,7 +100,7 @@ const NARROW = PHONE_QUERY;
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
-export class App {
+export class App implements OnInit {
   private readonly transloco = inject(TranslocoService);
   protected readonly auth = inject(AuthService);
   /** Staff see the full navigation, tenants and owners the portal (ADR-019). */
@@ -186,6 +187,29 @@ export class App {
     // Requirement 138: no form loses input without asking.
     inject(UnsavedChanges).start();
     document.documentElement.lang = this.transloco.getActiveLang();
+    // The colour scheme of the organization (requirement 126), also after an administrator changed it.
+    effect(() => applyScheme(this.session.colourScheme()));
+    this.updates.start();
+    // Staff and portal users install the app with their own shortcuts, in their language (requirement 117).
+    effect(() => {
+      const language = this.activeLanguage();
+      const kind = this.session.kind() === 'portal' ? 'portal' : 'staff';
+      useManifest(manifestFile(kind, isLanguage(language) ? language : 'en'));
+    });
+    const drawer = inject(NavigationDrawer);
+    effect(() => drawer.register(this.sidenav() ?? null));
+    this.router.events
+      .pipe(filter((event) => event instanceof NavigationEnd))
+      .subscribe((event) => {
+        this.path.set(event.urlAfterRedirects.split('?')[0]);
+        this.badge.refresh();
+        if (this.narrow()) {
+          void this.sidenav()?.close();
+        }
+      });
+  }
+
+  ngOnInit(): void {
     // The tour is offered after the first login (requirement 052).
     void this.session.load().then((kind) => {
       // The language stored for the login wins over the one of this browser (requirement 087).
@@ -215,26 +239,6 @@ export class App {
         }
       }
     });
-    // The colour scheme of the organization (requirement 126), also after an administrator changed it.
-    effect(() => applyScheme(this.session.colourScheme()));
-    this.updates.start();
-    // Staff and portal users install the app with their own shortcuts, in their language (requirement 117).
-    effect(() => {
-      const language = this.activeLanguage();
-      const kind = this.session.kind() === 'portal' ? 'portal' : 'staff';
-      useManifest(manifestFile(kind, isLanguage(language) ? language : 'en'));
-    });
-    const drawer = inject(NavigationDrawer);
-    effect(() => drawer.register(this.sidenav() ?? null));
-    this.router.events
-      .pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe((event) => {
-        this.path.set(event.urlAfterRedirects.split('?')[0]);
-        this.badge.refresh();
-        if (this.narrow()) {
-          void this.sidenav()?.close();
-        }
-      });
   }
 
   /** The desktop app has local passwords (requirement 100). */

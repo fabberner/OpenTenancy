@@ -4,6 +4,7 @@ import {
   DestroyRef,
   computed,
   inject,
+  OnInit,
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -98,8 +99,9 @@ export interface MeterPhotoData {
     }
   `,
 })
-export class MeterPhotoDialog {
+export class MeterPhotoDialog implements OnInit {
   private readonly api = inject(Api);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly data = inject<MeterPhotoData>(MAT_DIALOG_DATA);
 
   protected readonly url = signal<string | null>(null);
@@ -109,10 +111,9 @@ export class MeterPhotoDialog {
   readonly rotation = signal(0);
   protected readonly quarterTurned = computed(() => this.rotation() % 180 !== 0);
 
-  constructor() {
-    const destroyRef = inject(DestroyRef);
+  ngOnInit(): void {
     let created: string | null = null;
-    destroyRef.onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       if (created) {
         URL.revokeObjectURL(created);
       }

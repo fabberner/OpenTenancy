@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  OnInit,
   resource,
   signal,
 } from '@angular/core';
@@ -177,7 +178,7 @@ export interface TerminationDialogData {
     }
   `,
 })
-export class TerminationDialog {
+export class TerminationDialog implements OnInit {
   private readonly api = inject(Api);
   private readonly transloco = inject(TranslocoService);
   private readonly dialogRef =
@@ -274,7 +275,6 @@ export class TerminationDialog {
   });
 
   constructor() {
-    void this.preselect();
     // The suggested end fills the field; the user may change it.
     effect(() => {
       if (!this.proposal.hasValue()) {
@@ -293,6 +293,10 @@ export class TerminationDialog {
     });
   }
 
+  ngOnInit(): void {
+    void this.preselect();
+  }
+
   protected date(value: string): string {
     return formatDate(value, this.transloco.getActiveLang());
   }
@@ -306,9 +310,11 @@ export class TerminationDialog {
     if (!this.data.contactId) {
       return;
     }
-    const leases = (
-      await this.api.invoke(listContactLeases, { contactId: this.data.contactId })
-    ).filter((l) => l.status === 'ACTIVE' || l.status === 'TERMINATED');
+    // Without the leases of the contact the user chooses the lease.
+    const found = await this.api
+      .invoke(listContactLeases, { contactId: this.data.contactId })
+      .catch(() => []);
+    const leases = found.filter((l) => l.status === 'ACTIVE' || l.status === 'TERMINATED');
     if (leases.length === 1) {
       const l = leases[0];
       this.form.controls.lease.setValue({

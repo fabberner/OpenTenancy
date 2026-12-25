@@ -170,7 +170,12 @@ export class SiteInspectionPage implements OnInit {
     });
   }
 
-  async ngOnInit(): Promise<void> {
+  ngOnInit(): void {
+    void this.openWalk();
+  }
+
+  /** The walk-through of this device, else the state on the server. */
+  private async openWalk(): Promise<void> {
     const local = this.store.available
       ? await this.store.get(this.id()).catch(() => undefined)
       : undefined;

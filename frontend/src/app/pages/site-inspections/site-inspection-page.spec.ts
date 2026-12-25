@@ -92,9 +92,7 @@ describe('site inspection page (requirement 179)', () => {
     fixture.componentInstance.sync = sync;
     fixture.componentRef.setInput('id', 7);
     fixture.detectChanges();
-    await fixture.componentInstance.ngOnInit();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle(fixture);
     return { fixture, element: fixture.nativeElement as HTMLElement };
   }
 

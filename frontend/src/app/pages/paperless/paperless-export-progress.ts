@@ -4,6 +4,7 @@ import {
   DestroyRef,
   Injectable,
   inject,
+  OnInit,
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -141,7 +142,7 @@ export class PaperlessExportTracker {
     }
   `,
 })
-export class PaperlessExportProgress {
+export class PaperlessExportProgress implements OnInit {
   protected readonly tracker = inject(PaperlessExportTracker);
   protected readonly max = Math.max;
 
@@ -156,7 +157,10 @@ export class PaperlessExportProgress {
   }
 
   constructor() {
-    void this.tracker.refresh();
     inject(DestroyRef).onDestroy(() => this.tracker.stop());
+  }
+
+  ngOnInit(): void {
+    void this.tracker.refresh();
   }
 }

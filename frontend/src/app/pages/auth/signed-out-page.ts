@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router } from '@angular/router';
 
@@ -20,8 +20,10 @@ import {
   imports: [MatProgressBarModule],
   template: `<mat-progress-bar mode="indeterminate" />`,
 })
-export class SignedOutPage {
-  constructor() {
+export class SignedOutPage implements OnInit {
+  private readonly router = inject(Router);
+
+  ngOnInit(): void {
     const minutes = takeSession(SIGNED_OUT_KEY);
     if (minutes) {
       write(IDLE_NOTICE_KEY, minutes);
@@ -29,7 +31,7 @@ export class SignedOutPage {
     const returnPath = takeSession(RETURN_KEY);
     const path = returnPath?.startsWith('/') && !returnPath.startsWith('//') ? returnPath : '/';
     // The login guard leads to the login first and back to this path afterwards.
-    void inject(Router).navigateByUrl(path.startsWith('/signed-out') ? '/' : path, {
+    void this.router.navigateByUrl(path.startsWith('/signed-out') ? '/' : path, {
       replaceUrl: true,
     });
   }

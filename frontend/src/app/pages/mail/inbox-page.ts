@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  OnInit,
   resource,
   signal,
 } from '@angular/core';
@@ -551,7 +552,7 @@ export function forwardSubject(subject: string, prefix: string): string {
     }
   `,
 })
-export class InboxPage {
+export class InboxPage implements OnInit {
   private readonly api = inject(Api);
   private readonly dialog = inject(MatDialog);
   private readonly transloco = inject(TranslocoService);
@@ -631,7 +632,6 @@ export class InboxPage {
           oauth === 'connected' ? 'mail.inbox.oauthConnected' : 'mail.inbox.oauthFailed',
         ),
       );
-      void this.router.navigate([], { queryParams: {}, replaceUrl: true });
     }
     // The first mailbox is opened; after connecting one, the new one.
     effect(() => {
@@ -643,6 +643,12 @@ export class InboxPage {
         this.mailboxId.set(list[0].id);
       }
     });
+  }
+
+  ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.has('oauth')) {
+      void this.router.navigate([], { queryParams: {}, replaceUrl: true });
+    }
   }
 
   protected chooseMailbox(id: number): void {
