@@ -89,7 +89,9 @@ export function parseMacMounts(output: string): Mount[] {
 /** `/proc/self/mounts`: device, mount point, type … separated by spaces; `\040` is a space in a path. */
 export function parseLinuxMounts(content: string): Mount[] {
   const unescape = (field: string) =>
-    field.replace(/\\([0-7]{3})/g, (_, octal: string) => String.fromCharCode(parseInt(octal, 8)));
+    field.replace(/\\([0-7]{3})/g, (_, octal: string) =>
+      String.fromCharCode(Number.parseInt(octal, 8)),
+    );
   return content.split('\n').flatMap((line) => {
     const fields = line.trim().split(/\s+/);
     return fields.length >= 3 ? [{ point: unescape(fields[1]), type: fields[2] }] : [];

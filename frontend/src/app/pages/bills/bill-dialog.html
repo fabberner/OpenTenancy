@@ -72,6 +72,21 @@
           <details class="e-invoice-lines">
             <summary>{{ t('bills.eInvoice.lines', { count: e.lines.length }) }}</summary>
             <table>
+              <!-- The columns explain themselves on the screen; a screen reader needs their names. -->
+              <tr>
+                <th scope="col">
+                  <span class="sr-only">{{ t('bills.eInvoice.lineColumns.item') }}</span>
+                </th>
+                <th scope="col">
+                  <span class="sr-only">{{ t('bills.eInvoice.lineColumns.quantity') }}</span>
+                </th>
+                <th scope="col">
+                  <span class="sr-only">{{ t('bills.eInvoice.lineColumns.vatRate') }}</span>
+                </th>
+                <th scope="col">
+                  <span class="sr-only">{{ t('bills.eInvoice.lineColumns.net') }}</span>
+                </th>
+              </tr>
               @for (line of e.lines; track $index) {
                 <tr>
                   <td>

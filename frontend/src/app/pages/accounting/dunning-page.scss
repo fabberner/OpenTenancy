@@ -49,8 +49,10 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.totals-table tfoot th {
+.totals-table tfoot th,
+.totals-table tfoot td {
   border-bottom: none;
+  font-weight: bold;
 }
 
 .totals-table .number {
