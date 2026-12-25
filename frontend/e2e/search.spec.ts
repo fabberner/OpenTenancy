@@ -64,11 +64,21 @@ test.describe('global search', () => {
     await expect(page.getByTestId('search-page-group-LEASE')).toBeVisible();
   });
 
+  // Documents may contain the address (their text is searched, too); only contacts are personal data here.
   test('the reader finds no contacts by email address', async ({ page }) => {
     await login(page, USERS.readerA, '/');
     await page.getByTestId('search-open').click();
     await page.getByTestId('search-input').fill('@example');
+    await page.getByTestId('search-filter-CONTACT').click();
     await expect(page.getByTestId('search-nothing')).toBeVisible();
+  });
+
+  test('a manager finds contacts by email address', async ({ page }) => {
+    await login(page, USERS.managerA, '/');
+    await page.getByTestId('search-open').click();
+    await page.getByTestId('search-input').fill('@example');
+    await page.getByTestId('search-filter-CONTACT').click();
+    await expect(page.locator('[role="option"]').first()).toBeVisible();
   });
 
   test('a tenant searches the own requests and damage reports in the portal', async ({ page }) => {

@@ -101,6 +101,38 @@ describe('RentAdjustmentsPage', () => {
     expect(byTestId('adjustment-next-2')?.textContent).toContain('Effective from 01/09/2022');
   });
 
+  it('shows the next step of a stepped rent, none without steps and no adjustment for a subsidized flat', async () => {
+    const stepped = {
+      reference: 'M-000006',
+      propertyName: 'Altbau Gartenstraße',
+      unitNames: ['Wohnung 1'],
+      tenantNames: ['Hoffmann, Tim'],
+      rentType: 'STEPPED',
+      currentBaseRent: 1150,
+      lastChange: '2024-08-01',
+      subsidized: false,
+      propertyId: 2,
+    };
+    const step = { nextStepDate: '2027-08-01', nextStepBaseRent: 1180 };
+    api.invoke.mockImplementation((fn: unknown) =>
+      Promise.resolve(
+        fn === listRentAdjustments
+          ? [
+              { ...stepped, ...step, leaseId: 6 },
+              { ...stepped, leaseId: 7 },
+              { ...stepped, ...step, leaseId: 8, subsidized: true },
+            ]
+          : [],
+      ),
+    );
+    const { byTestId } = await render();
+
+    expect(byTestId('adjustment-next-6')?.textContent).toContain('Next step 01/08/2027');
+    expect(byTestId('adjustment-6')?.textContent).toContain('€1,180.00');
+    expect(byTestId('adjustment-next-7')?.textContent).not.toContain('Next step');
+    expect(byTestId('adjustment-next-8')?.textContent).toContain('Subsidized housing');
+  });
+
   it('starts bulk runs for the selected leases and their open increases', async () => {
     const { fixture, byTestId } = await render();
 
