@@ -14,7 +14,10 @@ test.describe('rent adjustments', () => {
 
     const overview = byTestId(page, 'adjustments');
     await expect(overview.getByRole('row', { name: /Neumann, Lena/ })).toContainText('Index rent');
-    await expect(overview.getByRole('row', { name: /Hoffmann, Tim/ })).toContainText('Next step');
+    // Stepped rent of a subsidized flat (decision 651); the next step itself is in rent-adjustments-page.spec.ts.
+    await expect(overview.getByRole('row', { name: /Hoffmann, Tim/ })).toContainText(
+      'Subsidized housing – not supported',
+    );
     await expect(overview.getByRole('row', { name: /Schulz, Jonas/ })).toContainText(
       'Declaration from',
     );

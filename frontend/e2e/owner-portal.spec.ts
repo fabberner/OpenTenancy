@@ -10,9 +10,10 @@ test.describe('owner portal', { tag: '@mobile' }, () => {
     page,
   }) => {
     await login(page, USERS.ownerA, '/portal');
-    // From the overview: on a phone the tab bar pages its tabs with a CSS transform, which a test click cannot reach
-    // (portal-layout.spec.ts covers the tabs).
-    await page.getByRole('main').getByRole('link', { name: 'My properties' }).click();
+    // By address: on a phone the tab bar pages its tabs with a CSS transform, which a test click cannot reach
+    // (portal-layout.spec.ts covers the tabs), and the overview of an owner with a community has no link to it
+    // (requirement 215).
+    await page.goto('/portal/ownership');
     await expect(page.getByTestId('portal-properties')).toContainText('Ahornweg 5 · W1');
     await page.getByRole('link', { name: 'Open' }).click();
 
