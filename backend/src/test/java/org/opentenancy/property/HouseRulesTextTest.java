@@ -72,4 +72,13 @@ class HouseRulesTextTest {
                 .containsExactly(HouseRulesText.block("a", null),
                         HouseRulesText.block(null, List.of("b")), HouseRulesText.block("c", null));
     }
+
+    @Test
+    void aSingleWindowsLineBreakDoesNotSeparateParagraphs() {
+        String text = "Bitte nicht im Treppenhaus,\r\nauch nicht kurz.\r\n \r\nDanke.\r\n- a\r\n- b";
+
+        assertThat(HouseRulesText.blocks(text))
+                .containsExactly(HouseRulesText.block("Bitte nicht im Treppenhaus, auch nicht kurz.", null),
+                        HouseRulesText.block("Danke.", null), HouseRulesText.block(null, List.of("a", "b")));
+    }
 }
