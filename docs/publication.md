@@ -19,7 +19,7 @@ step that makes it public. It is done **only on the maintainer's "Veröffentlich
   - the Homebrew cask job (off until `HOMEBREW_TAP`);
   - checksums `SHA256SUMS`.
 - **Website:**
-  - own repository `fabberner/OpenTenancyWebsite` (ADR-065) with the Pages workflow `pages.yml` (off until `WEBSITE_PAGES`; daily, so new "What's new" entries and releases appear without a push);
+  - own repository `fabberner/OpenTenancyWebsite` (ADR-065), which stays private, with the Pages workflow `pages.yml` (off until `WEBSITE_PAGES`; daily, so new "What's new" entries and releases appear without a push);
   - the download page lists the packages of the newest release when built with `WEBSITE_RELEASES=1`;
   - address `https://opentenancy.org` from the Pages settings (no base path).
 - **Repository check (2026-11-30):** gitleaks over the whole history (no leaks), no file over 2 MB, demo data fictitious (the imprint names the maintainer on purpose).
@@ -49,8 +49,8 @@ step that makes it public. It is done **only on the maintainer's "Veröffentlich
 4. **Packages:** for each of `opentenancy-backend`, `-frontend`, `-postgres`, `-installer` and `-ocr` under `ghcr.io/fabberner` (made by the first release): Package settings › "Change visibility" › public.
 5. **Website:**
    - DNS at the registrar: `opentenancy.org` with the `A` records 185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153 and the `AAAA` records 2606:50c0:8000::153 … 8003::153, `www` as `CNAME` to `fabberner.github.io`; `opentenancy.de` forwards to `https://opentenancy.org/` (redirect at the registrar);
-   - repository `fabberner/OpenTenancyWebsite` public (Settings › General › Danger zone);
-   - while `fabberner/OpenTenancy` is private: secret `OT_APP_TOKEN` in the website repository, a fine-grained token with read access to the contents and releases of `fabberner/OpenTenancy` (the build fetches "What's new" and the newest release); not needed once both are public;
+   - the repository `fabberner/OpenTenancyWebsite` **stays private** (decided 2026-12-25); GitHub Pages from a private repository needs GitHub Pro (Settings › Billing & plans), the website itself is public all the same. Get it before the settings script (step 3), or run the script again afterwards;
+   - while `fabberner/OpenTenancy` is private: secret `OT_APP_TOKEN` in the website repository, a fine-grained token with read access to the contents and releases of `fabberner/OpenTenancy` (the build fetches "What's new" and the newest release); not needed once `fabberner/OpenTenancy` is public;
    - Pages settings and `WEBSITE_PAGES` come from the settings script; run the workflow "Website" (`workflow_dispatch`) in the website repository.
 6. **Signing:**
    - **SignPath Foundation:** apply with the public repository; until it is granted, Windows builds stay unsigned (the help explains SmartScreen).

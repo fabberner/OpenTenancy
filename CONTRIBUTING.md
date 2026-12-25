@@ -29,7 +29,7 @@ Demo logins of the development stack (password `password`) are listed in `AGENTS
 - **One feature or fix per pull request**, on a branch `feature/<short-name>` or `fix/<short-name>`.
 - **Vertical slices:** a feature brings its database migration (Liquibase changeset), API, UI and tests.
 - **Tests:** new logic without tests is not accepted. Statement and billing logic needs a test case with a hand-calculated example.
-- **Help and website:** every change users can see updates the help in German and English with its screenshots; "What's new" is written only with a release. A new feature comes with a pull request in [OpenTenancyWebsite](https://github.com/fabberner/OpenTenancyWebsite) (features and screenshots), linked in its description as `fabberner/OpenTenancyWebsite#N`. Pull requests without a visible change get the label `no-docs`, those without a website change `no-website`.
+- **Help and website:** every change users can see updates the help in German and English with its screenshots; "What's new" is written only with a release. Pull requests without a visible change get the label `no-docs`. The product website lives in a private repository: the maintainer updates it, you do not have to do anything for it.
 - **Conventions:** see `AGENTS.md` – English in code and docs, the domain terms (Unit, Property, Lease, …), money as `BigDecimal`, row-level security for every tenant-scoped table, no personal data in logs, no external fonts or CDNs.
 - **Checks:** lint, format, unit and integration tests, E2E, license and security scans run in CI and must be green. Run the same jobs locally before you push with `scripts/ci-local.sh` (see [CI locally](docs/developer/ci.md)).
 

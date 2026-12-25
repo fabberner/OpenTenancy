@@ -3,7 +3,7 @@
 # and again whenever they should be restored. Needs the GitHub CLI logged in as an administrator of the repository.
 #   scripts/github-settings.sh [--dry-run] [OWNER/REPO]      default: fabberner/OpenTenancy
 # GitHub Pages of the product website are set in its own repository (ADR-065), WEBSITE_REPO, default
-# fabberner/OpenTenancyWebsite.
+# fabberner/OpenTenancyWebsite. That repository stays private, so its Pages need GitHub Pro.
 # Discussion categories cannot be set through the API; docs/publication.md lists them.
 set -eu
 
@@ -57,9 +57,14 @@ done
 
 echo "Pages on $domain ($website_repo)"
 api POST "repos/$website_repo/pages" '{"build_type":"workflow"}' || true
-api PUT "repos/$website_repo/pages" "{\"cname\":\"$domain\",\"https_enforced\":true}"
-api PATCH "repos/$website_repo/actions/variables/WEBSITE_PAGES" '{"name":"WEBSITE_PAGES","value":"true"}' \
-    || api POST "repos/$website_repo/actions/variables" '{"name":"WEBSITE_PAGES","value":"true"}'
+# Without Pages the rest (branch protection) is still set.
+if api PUT "repos/$website_repo/pages" "{\"cname\":\"$domain\",\"https_enforced\":true}"; then
+    api PATCH "repos/$website_repo/actions/variables/WEBSITE_PAGES" '{"name":"WEBSITE_PAGES","value":"true"}' \
+        || api POST "repos/$website_repo/actions/variables" '{"name":"WEBSITE_PAGES","value":"true"}'
+else
+    echo "Pages not set: a private repository needs GitHub Pro, and HTTPS the DNS records (docs/publication.md)." >&2
+    echo "Run this script again afterwards." >&2
+fi
 
 echo "Branch protection of main"
 # One check per workflow that always runs (requirement 106): "CI · result" sums up ci.yml, whose jobs run only for
