@@ -22,7 +22,8 @@ final class HouseRulesText {
     static final int MAX_TITLE = 200;
     static final int MAX_TEXT = 10_000;
 
-    private static final Pattern BLANK_LINES = Pattern.compile("\\R\\s*\\R");
+    /** The first line break is atomic: otherwise a single "\r\n" would count as two. */
+    private static final Pattern BLANK_LINES = Pattern.compile("(?>\\R)\\s*\\R");
     /** Matched against a stripped line; further spaces after the dash are stripped from the item. */
     private static final Pattern ITEM = Pattern.compile("[-*•]\\s(.*)");
 
