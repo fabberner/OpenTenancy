@@ -7,6 +7,7 @@ import {
   halfSteps,
   houseNumber,
   idCardNumber,
+  isEmailAddress,
   maxDecimals,
   maxIntegerDigits,
   notBlank,
@@ -141,6 +142,13 @@ describe('validation messages', () => {
       'a@@b.de',
     ]) {
       expect(new FormControl(invalid, [emailAddress]).errors).toEqual({ email: true });
+    }
+  });
+
+  it('isEmailAddress checks the same pattern on a plain value; empty is no address', () => {
+    expect(isEmailAddress(' erika@mail.example.com ')).toBe(true);
+    for (const invalid of ['', 'erika@example', 'erika@example.c', 'erika@example..com']) {
+      expect(isEmailAddress(invalid)).toBe(false);
     }
   });
 

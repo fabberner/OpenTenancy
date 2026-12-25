@@ -23,4 +23,11 @@ describe('noticeParagraphs', () => {
   it('ignores empty input', () => {
     expect(noticeParagraphs('  \n\n ')).toEqual([]);
   });
+
+  it('takes several blank lines with spaces as one separator', () => {
+    expect(noticeParagraphs('a\n \t\n\r\n  b\nc')).toEqual([
+      [{ text: 'a', bold: false }],
+      [{ text: '  b\nc', bold: false }],
+    ]);
+  });
 });

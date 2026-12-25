@@ -60,6 +60,9 @@ describe('accountSecurityUrl (requirement 188, decision 551)', () => {
     expect(accountSecurityUrl('https://ot.example/auth/realms/opentenancy/', false)).toBe(
       'https://ot.example/auth/realms/opentenancy/account/account-security/signing-in',
     );
+    expect(accountSecurityUrl('https://ot.example//auth///', false)).toBe(
+      'https://ot.example//auth/account/account-security/signing-in',
+    );
     expect(accountSecurityUrl('http://127.0.0.1:4567', true)).toBeNull();
     expect(accountSecurityUrl('', false)).toBeNull();
   });

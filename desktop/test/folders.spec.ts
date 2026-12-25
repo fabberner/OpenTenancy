@@ -113,6 +113,9 @@ describe('data folder on a network drive (requirement 223, L13)', () => {
     expect(mountOf('/media/anna/My Disk/ot', mounts)?.type).toBe('ext4');
     expect(mountOf('/srv/ot', mounts)?.point).toBe('/');
     expect(mountOf('/mnt/share', mounts)?.type).toBe('cifs');
+    const slashes = [{ point: '/mnt//nas//', type: 'nfs' }];
+    expect(mountOf('/mnt//nas/ot', slashes)?.type).toBe('nfs');
+    expect(mountOf('/mnt//nasty', slashes)).toBeUndefined();
   });
 
   it('names the network file systems', () => {

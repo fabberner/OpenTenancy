@@ -14,6 +14,8 @@ final class HtmlText {
     private static final Pattern BREAKS = Pattern.compile("(?i)<\\s*(br|/p|/div|/li|/tr|/h[1-6])\\s*/?>");
     private static final Pattern TAGS = Pattern.compile("(?s)<[^>]*>");
     private static final Pattern NUMERIC = Pattern.compile("&#(x?[0-9a-fA-F]+);");
+    /** Spaces at the end of a line; the look-behind lets a long run of spaces be tried only once. */
+    private static final Pattern TRAILING_SPACES = Pattern.compile("(?<![ \\t])[ \\t]+\\n");
     private static final Map<String, String> ENTITIES = Map.of("&nbsp;", " ", "&amp;", "&", "&lt;", "<", "&gt;", ">",
             "&quot;", "\"", "&#39;", "'", "&apos;", "'");
 
@@ -36,6 +38,6 @@ final class HtmlText {
             numeric.appendReplacement(decoded, Matcher.quoteReplacement(new String(Character.toChars(code))));
         }
         numeric.appendTail(decoded);
-        return decoded.toString().replaceAll("[ \\t]+\\n", "\n").replaceAll("\\n{3,}", "\n\n").strip();
+        return TRAILING_SPACES.matcher(decoded).replaceAll("\n").replaceAll("\\n{3,}", "\n\n").strip();
     }
 }

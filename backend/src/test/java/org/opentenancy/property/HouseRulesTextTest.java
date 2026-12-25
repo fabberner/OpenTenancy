@@ -1,7 +1,9 @@
 package org.opentenancy.property;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -53,5 +55,21 @@ class HouseRulesTextTest {
     void theSampleJoinsItsParagraphsWithBlankLines() {
         assertThat(HouseRulesText.of("Ruhezeiten", List.of("Nachtruhe 22–6 Uhr.", "Sonntags Ruhe.")).text())
                 .isEqualTo("Nachtruhe 22–6 Uhr.\n\nSonntags Ruhe.");
+    }
+
+    @Test
+    void severalBlankLinesWithSpacesAreOneSeparator() {
+        assertThat(HouseRulesText.blocks("a\n \t\n\f\n\r\n  b\nc")).containsExactly(
+                HouseRulesText.block("a", null),
+                HouseRulesText.block("b c", null));
+    }
+
+    @Test
+    void manyBlankLinesAndSpacesAreReadQuickly() {
+        String text = "a\n-" + " ".repeat(100_000) + "b" + "\n ".repeat(50_000) + "c";
+
+        assertThat(assertTimeoutPreemptively(Duration.ofSeconds(2), () -> HouseRulesText.blocks(text)))
+                .containsExactly(HouseRulesText.block("a", null),
+                        HouseRulesText.block(null, List.of("b")), HouseRulesText.block("c", null));
     }
 }

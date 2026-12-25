@@ -313,11 +313,19 @@ function matching(pattern: RegExp, key: string): ValidatorFn {
   };
 }
 
+/** The pattern of an email address, the same as the backend's EmailAddress. */
+const EMAIL_ADDRESS = /^[^@\s]+@([^@\s.]+\.)+[^@\s.]{2,}$/;
+
+/** Whether the trimmed value is an email address, for forms without validators; an empty value is none. */
+export function isEmailAddress(value: string): boolean {
+  return EMAIL_ADDRESS.test(value.trim());
+}
+
 /**
  * An email address with a domain and a top-level domain (stricter than `Validators.email`, which accepts "a@b"); same
  * pattern as the backend's EmailAddress.
  */
-export const emailAddress = matching(/^[^@\s]+@([^@\s.]+\.)+[^@\s.]{2,}$/, 'email');
+export const emailAddress = matching(EMAIL_ADDRESS, 'email');
 
 /**
  * First or last name: letters, separated by spaces, hyphens, apostrophes or dots ("Jean-Luc", "O'Brien",

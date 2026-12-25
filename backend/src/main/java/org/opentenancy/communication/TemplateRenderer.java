@@ -27,7 +27,7 @@ final class TemplateRenderer {
     private static final String BOLD = "**";
     /** "Label: {{a.b}}" or "Label: {{a.b}} {{c.d}}" – a label up to a colon, then placeholders only. */
     private static final Pattern FIELD_LINE =
-            Pattern.compile("\\s*[^{}:\\n]+:\\s*(\\{\\{\\s*[A-Za-z]+\\.[A-Za-z]+\\s*}}[\\s,]*)+");
+            Pattern.compile("[^{}:\\n]+:\\s*(\\{\\{\\s*[A-Za-z]+\\.[A-Za-z]+\\s*}}[\\s,]*)+");
 
     private TemplateRenderer() {
     }
