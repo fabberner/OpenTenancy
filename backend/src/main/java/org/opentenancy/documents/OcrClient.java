@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -61,12 +62,17 @@ class OcrClient {
     private final RestClient http;
 
     OcrClient(@Value("${app.ocr.url:}") String url) {
-        this.url = url == null ? "" : url.strip().replaceAll("/+$", "");
+        this.url = url == null ? "" : StringUtils.trimTrailingCharacter(url.strip(), '/');
         HttpClient client = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT)
                 .followRedirects(HttpClient.Redirect.NEVER).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
         factory.setReadTimeout(READ_TIMEOUT);
         this.http = RestClient.builder().requestFactory(factory).build();
+    }
+
+    /** The address without slashes at its end; empty if none is set. */
+    String url() {
+        return url;
     }
 
     /** Whether this installation has text recognition (decision 446). */

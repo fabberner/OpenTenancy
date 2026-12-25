@@ -67,7 +67,7 @@ export function isUnc(path: string): boolean {
 /** The mount that holds `path`: the one with the longest mount point that contains it. */
 export function mountOf(path: string, mounts: readonly Mount[]): Mount | undefined {
   const contains = (point: string) => {
-    const base = point.length > 1 ? point.replace(/\/+$/, '') : point;
+    const base = point.length > 1 ? point.replace(/(?<!\/)\/+$/, '') : point;
     return base === '/' || path === base || path.startsWith(`${base}/`);
   };
   return mounts

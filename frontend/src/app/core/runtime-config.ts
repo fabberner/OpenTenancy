@@ -30,7 +30,7 @@ export const OIDC_AUTHORITY = new InjectionToken<string>('ot.oidcAuthority', {
 export function accountSecurityUrl(authority: string, desktop: boolean): string | null {
   return desktop || !authority
     ? null
-    : `${authority.replace(/\/+$/, '')}/account/account-security/signing-in`;
+    : `${authority.replace(/(?<!\/)\/+$/, '')}/account/account-security/signing-in`;
 }
 
 export const RUNTIME_CONFIG_URL = 'config.json';

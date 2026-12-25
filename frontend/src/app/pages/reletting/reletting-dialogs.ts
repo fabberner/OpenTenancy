@@ -20,6 +20,7 @@ import {
 } from '../../api';
 import { DATE_PICKER } from '../../core/forms/datepicker-intl';
 import { SaveFeedback } from '../../core/forms/save-feedback.service';
+import { isEmailAddress } from '../../core/forms/validation-messages';
 import { saveFile } from '../../core/files/save-file';
 import { formatDate, formatMoney } from '../../core/format';
 import { instantOf } from '../calendar/calendar';
@@ -154,9 +155,7 @@ function emptyPerson(): Person {
 }
 
 function complete(p: Person): boolean {
-  return (
-    !!p.firstName.trim() && !!p.lastName.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email.trim())
-  );
+  return !!p.firstName.trim() && !!p.lastName.trim() && isEmailAddress(p.email);
 }
 
 /** An applicant entered by staff (requirement 180); gets the personal link by email. */

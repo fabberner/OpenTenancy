@@ -21,7 +21,8 @@ export function mapLink(
     maxTouchPoints: globalThis.navigator?.maxTouchPoints ?? 0,
   },
 ): string | null {
-  const query = encodeURIComponent(address.replace(/\s*\n\s*/g, ', ').trim());
+  const lines = address.split('\n').map((line) => line.trim());
+  const query = encodeURIComponent(lines.filter(Boolean).join(', '));
   if (!query) {
     return null;
   }

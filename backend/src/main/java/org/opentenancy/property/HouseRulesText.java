@@ -23,7 +23,8 @@ final class HouseRulesText {
     static final int MAX_TEXT = 10_000;
 
     private static final Pattern BLANK_LINES = Pattern.compile("\\R\\s*\\R");
-    private static final Pattern ITEM = Pattern.compile("^\\s*[-*•]\\s+(.*)$");
+    /** Matched against a stripped line; further spaces after the dash are stripped from the item. */
+    private static final Pattern ITEM = Pattern.compile("[-*•]\\s(.*)");
 
     private HouseRulesText() {
     }

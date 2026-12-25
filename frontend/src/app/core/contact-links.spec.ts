@@ -21,4 +21,12 @@ describe('contact links (requirement 118)', () => {
     expect(mapLink(address, { userAgent: DESK, maxTouchPoints: 0 })).toBeNull();
     expect(mapLink(' ', { userAgent: ANDROID, maxTouchPoints: 5 })).toBeNull();
   });
+
+  it('joins the lines of an address with commas and leaves out blank lines', () => {
+    const phone = { userAgent: ANDROID, maxTouchPoints: 5 };
+    expect(mapLink('\nAhornweg 5 \r\n \n  10115 Berlin\n', phone)).toBe(
+      'geo:0,0?q=Ahornweg%205%2C%2010115%20Berlin',
+    );
+    expect(mapLink(' \n ', phone)).toBeNull();
+  });
 });

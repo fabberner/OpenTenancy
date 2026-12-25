@@ -137,4 +137,12 @@ class TemplateRendererTest {
         assertThat(TemplateRenderer.findings("Ihr Mietverhältnis {{lease.reference}}", TemplateCategory.TENANT))
                 .isEmpty();
     }
+
+    @Test
+    void anIndentedEmptyFieldLineIsLeftOutToo() {
+        Rendered letter = TemplateRenderer.render("x", "Auftrag\n \t Ort: {{ticket.place}}\n  Ende", Map.of());
+
+        assertThat(letter.plainText()).isEqualTo("Auftrag\n  Ende");
+        assertThat(letter.missing()).isEmpty();
+    }
 }

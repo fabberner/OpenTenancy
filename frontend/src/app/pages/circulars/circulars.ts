@@ -30,7 +30,7 @@ export interface NoticeSpan {
 export function noticeParagraphs(body: string): NoticeSpan[][] {
   return body
     .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.replace(/^\n+|\n+$/g, ''))
+    .map((paragraph) => paragraph.replace(/^\n|\n$/g, ''))
     .filter((paragraph) => paragraph.trim().length > 0)
     .map((paragraph) => {
       const spans: NoticeSpan[] = [];
