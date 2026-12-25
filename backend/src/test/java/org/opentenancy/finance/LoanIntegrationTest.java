@@ -12,6 +12,8 @@ import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -79,6 +81,22 @@ class LoanIntegrationTest {
                 .isEqualTo("AboveDebt");
         assertThat(get(accountant, "/api/v1/loans?propertyId=" + propertyId)).bodyJson()
                 .extractingPath("$[0].loanNumber").isEqualTo("4711");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "'\"type\": \"SPECIAL_REPAYMENT\"', amount, NotNull",
+            "'\"type\": \"SPECIAL_REPAYMENT\", \"amount\": 0.00', amount, Positive",
+            "'\"type\": \"DEBT_CORRECTION\"', amount, NotNull",
+            "'\"type\": \"RATE_CHANGE\", \"instalment\": 1200.00', interestRate, NotNull"})
+    void eventWithoutItsValueIsRefused(String values, String field, String code) {
+        long loan = id(post(accountant, "/api/v1/loans", LOAN.formatted(propertyId)));
+
+        assertThat(post(accountant, "/api/v1/loans/" + loan + "/events", "{\"date\": \"2026-07-01\", " + values + "}"))
+                .hasStatus(HttpStatus.BAD_REQUEST).bodyJson().satisfies(json -> {
+                    json.assertThat().extractingPath("$.errors[0].field").isEqualTo(field);
+                    json.assertThat().extractingPath("$.errors[0].code").isEqualTo(code);
+                });
     }
 
     @Test

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import {
@@ -8,10 +9,14 @@ import {
   HouseRulesDraftResponse,
   HouseRulesForm,
   createHouseRules,
+  deleteHouseRules,
   previewHouseRules,
   proposeHouseRules,
 } from '../../api';
 import { translocoTesting } from '../../../testing/transloco-testing';
+import { CurrentUserService } from '../../core/auth/current-user.service';
+import { SaveFeedback } from '../../core/forms/save-feedback.service';
+import { HouseRulesSection } from './house-rules-section';
 import { HouseRulesDialog, HouseRulesDialogData, houseRulesForm } from './house-rules-dialog';
 
 const FORM = {
@@ -185,5 +190,54 @@ describe('house rules (requirements 079, 173)', () => {
       }),
     });
     expect(api.invoke).not.toHaveBeenCalledWith(proposeHouseRules, expect.anything());
+  });
+});
+
+describe('versions of the house rules', () => {
+  it('cannot be deleted a second time before the list is loaded again', async () => {
+    const versions = [
+      { id: 2, validFrom: '2026-12-01', current: true },
+      { id: 1, validFrom: '2025-01-01', current: false },
+    ];
+    let reloaded: (value: unknown) => void = () => undefined;
+    let loads = 0;
+    const invoke = vi.fn((fn: unknown) => {
+      if (fn === deleteHouseRules) {
+        return Promise.resolve();
+      }
+      loads++;
+      return loads === 1
+        ? Promise.resolve({ form: FORM, versions })
+        : new Promise((resolve) => (reloaded = resolve));
+    });
+    await TestBed.configureTestingModule({
+      imports: [HouseRulesSection, translocoTesting()],
+      providers: [
+        provideRouter([]),
+        { provide: Api, useValue: { invoke } },
+        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
+        { provide: CurrentUserService, useValue: { canWriteLetters: () => true } },
+        { provide: SaveFeedback, useValue: { saved: vi.fn(), failed: vi.fn() } },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(HouseRulesSection);
+    fixture.componentRef.setInput('propertyId', 7);
+    fixture.componentRef.setInput('canEdit', true);
+    await fixture.whenStable();
+    const button = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-testid="house-rules-delete"]',
+      )!;
+    expect(button().disabled).toBe(false);
+
+    button().click();
+    // The version is deleted, the list with it is still shown.
+    await vi.waitFor(() => expect(loads).toBe(2));
+    fixture.detectChanges();
+    expect(button().disabled).toBe(true);
+
+    reloaded({ form: FORM, versions: versions.slice(1) });
+    await vi.waitFor(() => expect(button().disabled).toBe(false));
   });
 });

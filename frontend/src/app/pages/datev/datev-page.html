@@ -133,7 +133,7 @@
 
         <h2>{{ t('datev.export.history') }}</h2>
         @if (exports.hasValue() && exports.value().length) {
-          <table class="history" data-testid="datev-history">
+          <table class="ot-table" data-testid="datev-history">
             <thead class="ot-visually-hidden">
               <tr>
                 <th scope="col">{{ t('datev.export.columns.period') }}</th>
@@ -143,15 +143,17 @@
                 <th scope="col">{{ t('datev.export.columns.exportedBy') }}</th>
               </tr>
             </thead>
-            @for (e of exports.value(); track e.id) {
-              <tr>
-                <td>{{ formatDate(e.periodFrom, lang) }} – {{ formatDate(e.periodTo, lang) }}</td>
-                <td>{{ t('datev.export.postings', { count: e.postingCount }) }}</td>
-                <td class="amount">{{ formatMoney(e.totalAmount, lang) }}</td>
-                <td>{{ formatDateTime(e.exportedAt, lang) }}</td>
-                <td>{{ e.exportedBy ?? '' }}</td>
-              </tr>
-            }
+            <tbody>
+              @for (e of exports.value(); track e.id) {
+                <tr>
+                  <td>{{ formatDate(e.periodFrom, lang) }} – {{ formatDate(e.periodTo, lang) }}</td>
+                  <td>{{ t('datev.export.postings', { count: e.postingCount }) }}</td>
+                  <td class="amount">{{ formatMoney(e.totalAmount, lang) }}</td>
+                  <td>{{ formatDateTime(e.exportedAt, lang) }}</td>
+                  <td>{{ e.exportedBy ?? '' }}</td>
+                </tr>
+              }
+            </tbody>
           </table>
         } @else {
           <ot-empty-state [text]="t('datev.export.noExports')" />

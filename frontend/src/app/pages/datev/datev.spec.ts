@@ -64,7 +64,7 @@ describe('DATEV export', () => {
     expect(slotLabel({ kind: 'CASH', key: '' }, t)).toBe('Cash');
   });
 
-  async function renderPage(current: PreviewResponse) {
+  async function renderPage(current: PreviewResponse, exports: readonly unknown[] = []) {
     const api = {
       invoke: vi.fn((fn: unknown) =>
         Promise.resolve(
@@ -73,7 +73,7 @@ describe('DATEV export', () => {
             : fn === listProperties
               ? { items: [] }
               : fn === listDatevExports
-                ? []
+                ? exports
                 : fn === listDatevAccounts
                   ? [{ kind: 'RENT_COMPONENT', key: 'BASE_RENT', accountNumber: 4105 }]
                   : fn === previewDatevExport
@@ -127,6 +127,24 @@ describe('DATEV export', () => {
     expect(
       (element.querySelector('[data-testid="datev-export"]') as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it('shows the exports so far as a table on the card surface', async () => {
+    const { element } = await renderPage(preview, [
+      {
+        id: 9,
+        periodFrom: '2027-03-01',
+        periodTo: '2027-03-31',
+        postingCount: 3,
+        totalAmount: 2000,
+        exportedAt: '2027-04-02T08:00:00Z',
+        exportedBy: 'Anna Accountant',
+      },
+    ]);
+    const table = element.querySelector('[data-testid="datev-history"]')!;
+    expect(table.classList).toContain('ot-table');
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(table.textContent).toContain('Anna Accountant');
   });
 
   it('exports the ZIP and saves the account mapping', async () => {
