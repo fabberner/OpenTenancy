@@ -3,7 +3,6 @@ package org.opentenancy.communication;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -15,6 +14,7 @@ import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
 import org.opentenancy.shared.language.Language;
 import org.opentenancy.shared.tenant.TenantContext;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,7 +79,7 @@ class CorrespondenceLanguageIntegrationTest {
                  "rentType": "STANDARD", "parties": [{"contactId": %d, "role": "TENANT"},
                  {"contactId": %d, "role": "TENANT"}],
                  "rentComponents": [{"type": "BASE_RENT", "amount": 750}], "activate": true}
-                """.formatted(property, unit, LocalDate.now().minusYears(1).withDayOfMonth(1), clarke, schulz)));
+                """.formatted(property, unit, BusinessDays.today().minusYears(1).withDayOfMonth(1), clarke, schulz)));
     }
 
     @Test

@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
 import { changeOwnPassword } from '../../api/fn/user-administration/change-own-password';
@@ -44,6 +44,7 @@ function newPassword(): FormControl<string> {
     MatFormFieldModule,
     MatInputModule,
     TranslocoDirective,
+    TranslocoPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -79,7 +80,7 @@ function newPassword(): FormControl<string> {
           />
           <mat-hint>{{ t('hint') }}</mat-hint>
           @if (validationMessage(form.controls.next.errors); as message) {
-            <mat-error>{{ t(message.key, message.params) }}</mat-error>
+            <mat-error>{{ message.key | transloco: message.params }}</mat-error>
           }
         </mat-form-field>
         <mat-form-field>

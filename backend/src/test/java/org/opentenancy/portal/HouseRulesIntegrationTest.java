@@ -16,6 +16,7 @@ import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.opentenancy.templates.DocumentType;
 import org.opentenancy.templates.GoldenText;
 import org.apache.pdfbox.Loader;
@@ -80,14 +81,14 @@ class HouseRulesIntegrationTest {
             json.assertThat().extractingPath("$.versions").asArray().isEmpty();
             json.assertThat().extractingPath("$.form.quietNightFrom").isEqualTo("22:00");
         });
-        String today = LocalDate.now().toString();
+        String today = BusinessDays.today().toString();
         // The preview: the sample text with the property's details; "Sample" only in the editor (decision 463).
         MvcTestResult preview = a.post(a.manager, uri + "/preview", FORM.formatted("true", today));
         String pdf = text(preview);
         // Requirement 217, L38: the text of the house rules stays as they are.
         GoldenText.assertMatches(DocumentType.HOUSE_RULES, "de", preview.getResponse().getContentAsByteArray(),
                 GoldenText.values(Map.of("organization", a.organization),
-                        GoldenText.dates("today", LocalDate.now()),
+                        GoldenText.dates("today", BusinessDays.today()),
                         GoldenText.dates("todayBerlin", LocalDate.now(java.time.ZoneId.of("Europe/Berlin")))));
         assertThat(pdf).doesNotContain("Muster – keine Rechtsberatung")
                 .contains("Hausordnung", "Nachtruhe ist von 22:00 bis 06:00 Uhr",
@@ -131,13 +132,13 @@ class HouseRulesIntegrationTest {
         assertThat(documentIds(a.get(jonas, "/api/v1/portal/documents"))).contains(firstDocument)
                 .doesNotContain(secondDocument);
         // Not before the current version.
-        assertThat(a.post(a.manager, uri, FORM.formatted("false", LocalDate.now().minusDays(1))))
+        assertThat(a.post(a.manager, uri, FORM.formatted("false", BusinessDays.today().minusDays(1))))
                 .hasStatus(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void theSampleIsEditedAndAVersionIsRevisedAsANewOne() throws IOException {
-        String today = LocalDate.now().toString();
+        String today = BusinessDays.today().toString();
         String form = FORM_DATA.formatted("false");
         String proposal = body(a.post(a.manager, uri + "/proposal", "{\"form\": " + form + "}"));
         // The sample by section; the note "Sample" for the editor only (decision 463).
@@ -188,7 +189,7 @@ class HouseRulesIntegrationTest {
     void helpPictures() throws IOException {
         String folder = System.getProperty("houseRulesImages");
         org.junit.jupiter.api.Assumptions.assumeTrue(folder != null);
-        String form = FORM.formatted("true", LocalDate.now());
+        String form = FORM.formatted("true", BusinessDays.today());
         for (String language : List.of("de", "en")) {
             database.asOwner().update(org.opentenancy.jooq.Tables.ORGANIZATION)
                     .set(org.opentenancy.jooq.Tables.ORGANIZATION.LANGUAGE, language)

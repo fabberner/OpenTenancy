@@ -28,6 +28,7 @@ import org.opentenancy.templates.GoldenText;
 import org.opentenancy.documents.DocumentFiles;
 import org.opentenancy.shared.tenant.TenantContext;
 import org.opentenancy.shared.jobs.NightlyJobs;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -242,7 +243,7 @@ class ListingIntegrationTest {
         // Requirement 217, L38: the text of the exposé stays as it is.
         GoldenText.assertMatches(DocumentType.EXPOSE, "de", expose.getResponse().getContentAsByteArray(),
                 GoldenText.values(Map.of("organization", organization, "token", token),
-                        GoldenText.dates("available", LocalDate.now().plusDays(14)),
+                        GoldenText.dates("available", BusinessDays.today().plusDays(14)),
                         GoldenText.dates("today", LocalDate.now(ListingService.BERLIN))));
 
         Instant start = Instant.now().plus(3, ChronoUnit.DAYS).truncatedTo(ChronoUnit.HOURS);
@@ -273,7 +274,7 @@ class ListingIntegrationTest {
         assertThat((List<?>) JsonPath.read(selection, "$.contactIds")).hasSize(2);
         assertThat(get(manager, "/api/v1/leases/" + lease)).bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$.status").isEqualTo("DRAFT");
-            json.assertThat().extractingPath("$.startDate").isEqualTo(LocalDate.now().plusDays(14).toString());
+            json.assertThat().extractingPath("$.startDate").isEqualTo(BusinessDays.today().plusDays(14).toString());
             json.assertThat().extractingPath("$.rentTerms[0].components[?(@.type == 'BASE_RENT')].amount")
                     .asArray().containsExactly(780.0);
             json.assertThat().extractingPath("$.deposit.amount").isEqualTo(2340.0);
@@ -357,7 +358,7 @@ class ListingIntegrationTest {
                 {"unitId": %d, "listing": {"title": "Helle 2-Zimmer-Wohnung", "availableFrom": "%s",
                  "baseRent": 780.00, "utilityPrepayment": 160.00, "heatingPrepayment": 90.00, "deposit": 2340.00,
                  "description": "Ruhige Lage", "features": ["Balkon", "Einbauküche"]%s}}
-                """.formatted(unitId, LocalDate.now().plusDays(14), energyJson)));
+                """.formatted(unitId, BusinessDays.today().plusDays(14), energyJson)));
     }
 
     private String publishAndApply(long listing, String name, String email) {

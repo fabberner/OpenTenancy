@@ -70,7 +70,13 @@ import { Notice } from '../../core/layout/notice';
           <ot-help-link chapter="cost-types" anchor="rules" />
         </div>
         @if (canEdit()) {
-          <button matButton type="button" data-testid="rule-add" (click)="editRule()">
+          <button
+            matButton
+            type="button"
+            data-testid="rule-add"
+            [disabled]="loading()"
+            (click)="editRule()"
+          >
             <mat-icon>add</mat-icon>
             {{ t('allocation.rules.add') }}
           </button>
@@ -134,6 +140,7 @@ import { Notice } from '../../core/layout/notice';
                   [attr.data-testid]="'rule-edit-' + r.id"
                   [attr.aria-label]="t('common.edit')"
                   [matTooltip]="t('common.edit')"
+                  [disabled]="loading()"
                   (click)="editRule(r)"
                 >
                   <mat-icon>edit</mat-icon>
@@ -266,6 +273,8 @@ export class AllocationSection {
   readonly canEdit = input.required<boolean>();
 
   protected readonly costTypes = resource({ loader: () => this.api.invoke(listCostTypes) });
+  /** The dialog of a rule takes the cost types once: opened earlier, its list would stay empty. */
+  protected readonly loading = computed(() => this.costTypes.isLoading());
   protected readonly rules = resource({
     params: () => ({ propertyId: this.propertyId() }),
     loader: ({ params }) => this.api.invoke(listAllocationRules, params),

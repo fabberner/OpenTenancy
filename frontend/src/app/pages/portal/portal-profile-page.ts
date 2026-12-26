@@ -15,7 +15,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 
 import {
   Api,
@@ -51,6 +51,7 @@ import { SessionService } from '../../core/auth/session.service';
     MatSelectModule,
     MatSlideToggleModule,
     TranslocoDirective,
+    TranslocoPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -88,7 +89,7 @@ import { SessionService } from '../../core/auth/session.service';
                   />
                   <mat-hint>{{ t('profile.emailHint') }}</mat-hint>
                   @if (message('email'); as m) {
-                    <mat-error>{{ t(m.key, m.params) }}</mat-error>
+                    <mat-error>{{ m.key | transloco: m.params }}</mat-error>
                   }
                 </mat-form-field>
                 <mat-form-field>
@@ -103,7 +104,7 @@ import { SessionService } from '../../core/auth/session.service';
                   />
                   @if (message('phoneMobile'); as m) {
                     <mat-error data-testid="portal-profile-mobile-error">{{
-                      t(m.key, m.params)
+                      m.key | transloco: m.params
                     }}</mat-error>
                   }
                 </mat-form-field>
@@ -118,7 +119,7 @@ import { SessionService } from '../../core/auth/session.service';
                     (blur)="formatPhone('phoneLandline')"
                   />
                   @if (message('phoneLandline'); as m) {
-                    <mat-error>{{ t(m.key, m.params) }}</mat-error>
+                    <mat-error>{{ m.key | transloco: m.params }}</mat-error>
                   }
                 </mat-form-field>
                 <mat-form-field>

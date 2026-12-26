@@ -12,7 +12,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 import javax.imageio.ImageIO;
@@ -21,6 +20,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -180,7 +180,7 @@ class ContractorLinkIntegrationTest {
         long ticket = id(a.post(a.manager, "/api/v1/tickets", """
                 {"propertyId": %d, "unitId": %d, "title": "Heizung kalt", "priority": "NORMAL",
                  "reportedByContactId": %d, "reportedAt": "%s"}
-                """.formatted(a.propertyId, a.flat2, a.mia, LocalDate.now())));
+                """.formatted(a.propertyId, a.flat2, a.mia, BusinessDays.today())));
         String token = order(ticket);
         String page = "/api/v1/public/orders/" + token;
         assertThat(open(page)).bodyJson().extractingPath("$.tenantName").isNull();

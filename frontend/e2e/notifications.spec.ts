@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { Browser, expect, test } from '@playwright/test';
 
+import { callApiJson } from './support/api';
 import { USERS, login } from './support/login';
 import { portalNav } from './support/portal-nav';
 
@@ -91,8 +92,26 @@ test.describe('notifications', () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  test('tenants have a bell in the portal with the replies of the management', async ({ page }) => {
-    // Requirement 145: demo data (changeset 0121) give Jonas Schulz a reply to his damage report.
+  test('tenants have a bell in the portal with the replies of the management', async ({
+    page,
+    browser,
+  }) => {
+    // Requirement 145. The bell shows only the newest notifications: other tests write to Jonas Schulz as well, so the
+    // reply of the demo data (changeset 0121) may be further down and the management replies anew.
+    const manager = await (await browser.newContext()).newPage();
+    await login(manager, USERS.managerA, '/');
+    const { items } = await callApiJson<{ items: { id: number; title: string }[] }>(
+      manager,
+      'GET',
+      '/api/v1/tickets?size=100',
+    );
+    const ticket = items.find((t) => t.title === 'Wasserhahn in der Küche tropft')!;
+    await callApiJson(manager, 'POST', `/api/v1/tickets/${ticket.id}/events`, {
+      text: 'Der Handwerker kommt am Montag.',
+      visibleToReporter: true,
+    });
+    await manager.context().close();
+
     await login(page, USERS.tenantA, '/portal');
     await page.getByTestId('notification-bell').click();
     const reply = page

@@ -3,10 +3,10 @@ package org.opentenancy.documents;
 import static org.opentenancy.jooq.Tables.DOCUMENT;
 
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.opentenancy.shared.time.BusinessDays;
 
 import org.jooq.Condition;
 import org.jooq.impl.DSL;
@@ -55,7 +55,7 @@ public record PortalDocumentScope(Set<Long> leaseIds, long contactId, Set<Long> 
                 c = c.and(DOCUMENT.UNIT_ID.isNull().or(DOCUMENT.UNIT_ID.eq(o.unitId())));
             }
             if (o.until() != null) {
-                c = c.and(DOCUMENT.SHARED_AT.lt(o.until().plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC)));
+                c = c.and(DOCUMENT.SHARED_AT.lt(BusinessDays.startOf(o.until().plusDays(1))));
             }
             ownerConditions.add(c);
         }
@@ -86,7 +86,7 @@ public record PortalDocumentScope(Set<Long> leaseIds, long contactId, Set<Long> 
         if (audience.owners() && owned.stream().anyMatch(o -> o.propertyId() == t.propertyId()
                 && (o.unitId() == null || t.unitId() == null || o.unitId().equals(t.unitId()))
                 && (o.until() == null || (document.sharedAt() != null
-                        && !document.sharedAt().atOffset(ZoneOffset.UTC).toLocalDate().isAfter(o.until()))))) {
+                        && !BusinessDays.dayOf(document.sharedAt()).isAfter(o.until()))))) {
             return true;
         }
         return document.category() == DocumentCategory.BILL && boardPropertyIds.contains(t.propertyId());

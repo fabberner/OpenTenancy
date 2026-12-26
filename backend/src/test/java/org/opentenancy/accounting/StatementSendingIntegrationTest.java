@@ -22,6 +22,7 @@ import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
 import org.opentenancy.shared.jobs.NightlyJob;
 import org.opentenancy.shared.jobs.NightlyJobs;
+import org.opentenancy.shared.time.BusinessDays;
 import org.opentenancy.templates.LayoutPreviews;
 import org.opentenancy.templates.LayoutSampleSource;
 import org.apache.pdfbox.Loader;
@@ -294,7 +295,7 @@ class StatementSendingIntegrationTest {
         for (long lease : List.of(leaseA, leaseB, leaseC)) {
             assertThat(send(statement(lease), "2026-02-01")).hasStatusOk();
         }
-        if (LocalDate.now().isBefore(LocalDate.of(2026, 12, 31).plusYears(1))) {
+        if (BusinessDays.today().isBefore(LocalDate.of(2026, 12, 31).plusYears(1))) {
             assertThat(get(reader, "/api/v1/statement-deadlines")).bodyJson().extractingPath("$[0].state")
                     .isEqualTo("DONE");
         }
@@ -336,10 +337,10 @@ class StatementSendingIntegrationTest {
         createTasks();
         assertThat(deadlineTask()).isEqualTo("OPEN");
 
-        String today = LocalDate.now().toString();
+        String today = BusinessDays.today().toString();
         assertThat(posted(statement, "2020-01-01")).hasStatus(HttpStatus.BAD_REQUEST).bodyJson()
                 .extractingPath("$.errors[0].code").isEqualTo("NotBeforeSending");
-        assertThat(posted(statement, LocalDate.now().plusDays(2).toString())).hasStatus(HttpStatus.BAD_REQUEST)
+        assertThat(posted(statement, BusinessDays.today().plusDays(2).toString())).hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson().extractingPath("$.errors[0].code").isEqualTo("PastOrPresent");
         int version = version(statement);
         assertThat(posted(statement, today)).hasStatusOk().bodyJson().satisfies(json -> {

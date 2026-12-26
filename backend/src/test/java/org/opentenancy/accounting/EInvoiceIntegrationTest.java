@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,6 +12,7 @@ import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,7 +70,7 @@ class EInvoiceIntegrationTest {
                 """.formatted(propertyId, vendor, cleaning)));
         long ticket = id(post(manager, "/api/v1/tickets", """
                 {"propertyId": %d, "title": "Treppenhaus grundreinigen", "priority": "NORMAL", "reportedAt": "%s"}
-                """.formatted(propertyId, LocalDate.now())));
+                """.formatted(propertyId, BusinessDays.today())));
         String reference = JsonPath.read(body(get(manager, "/api/v1/tickets/" + ticket)), "$.reference");
         byte[] xml = new String(EInvoiceReaderTest.resource("xrechnung-01.01a-INVOICE_uncefact.xml"),
                 StandardCharsets.UTF_8).replace("<ram:BuyerReference>04011000-12345-03</ram:BuyerReference>",

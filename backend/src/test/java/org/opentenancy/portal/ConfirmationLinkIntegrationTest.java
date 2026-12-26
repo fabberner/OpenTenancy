@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
 
@@ -21,6 +20,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.apache.pdfbox.Loader;
 import org.jooq.JSONB;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -242,12 +242,12 @@ class ConfirmationLinkIntegrationTest {
                  "parties": [{"contactId": %d, "role": "TENANT"}, {"contactId": %d, "role": "TENANT"}],
                  "rentComponents": [{"type": "BASE_RENT", "amount": 700.00}],
                  "numberOfPersons": 2, "activate": true}
-                """.formatted(a.propertyId, a.flat3, LocalDate.now().minusYears(3).withDayOfMonth(1), lena, tom)));
+                """.formatted(a.propertyId, a.flat3, BusinessDays.today().minusYears(3).withDayOfMonth(1), lena, tom)));
         long increase = id(a.post(a.manager, "/api/v1/leases/" + lease + "/rent-increases", """
                 {"kind": "COMPARATIVE_RENT", "newBaseRent": 750.00, "justification": "Mietspiegel 2026"}
                 """));
         assertThat(a.post(a.manager, "/api/v1/leases/" + lease + "/rent-increases/" + increase + "/declare",
-                "{\"receivedDate\": \"%s\", \"version\": 0}".formatted(LocalDate.now()))).hasStatusOk();
+                "{\"receivedDate\": \"%s\", \"version\": 0}".formatted(BusinessDays.today()))).hasStatusOk();
         long letter = leaseDocument(lease, "Mieterhöhungsverlangen.pdf", pdf());
 
         MvcTestResult sent = a.post(a.manager, "/api/v1/confirmations", """
@@ -273,7 +273,7 @@ class ConfirmationLinkIntegrationTest {
                 .hasStatus(HttpStatus.NO_CONTENT);
         assertThat(a.get(a.manager, "/api/v1/leases/" + lease + "/rent-increases")).bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$[0].status").isEqualTo("EFFECTIVE");
-            json.assertThat().extractingPath("$[0].consentDate").isEqualTo(LocalDate.now().toString());
+            json.assertThat().extractingPath("$[0].consentDate").isEqualTo(BusinessDays.today().toString());
         });
     }
 
@@ -368,7 +368,7 @@ class ConfirmationLinkIntegrationTest {
         assertThat(a.get(a.manager, "/api/v1/leases/" + a.leaseJonas + "/sepa-mandates")).bodyJson()
                 .satisfies(json -> {
                     json.assertThat().extractingPath("$[0].status").isEqualTo("ACTIVE");
-                    json.assertThat().extractingPath("$[0].signedOn").isEqualTo(LocalDate.now().toString());
+                    json.assertThat().extractingPath("$[0].signedOn").isEqualTo(BusinessDays.today().toString());
                     json.assertThat().extractingPath("$[0].debtorName").isEqualTo("Jonas und Pia Schulz");
                     json.assertThat().extractingPath("$[0].iban").isEqualTo("DE02120300000000202051");
                     json.assertThat().extractingPath("$[0].documentId").isNotNull();

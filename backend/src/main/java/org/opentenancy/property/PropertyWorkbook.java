@@ -18,6 +18,7 @@ import org.opentenancy.property.PropertyImportService.Check;
 import org.opentenancy.property.PropertyImportService.CheckedRow;
 import org.opentenancy.property.PropertyImportService.Result;
 import org.opentenancy.shared.api.FieldValidationException;
+import org.opentenancy.shared.time.BusinessDays;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Component;
 
@@ -110,7 +111,7 @@ public class PropertyWorkbook {
         MeterRepository.MeterView meter = meters.create(propertyId, new MeterData(buildingId, unitId, trim(number),
                 meterType, unitOf(meterType), null, null, false));
         if (reading != null) {
-            meters.createReading(meter.id(), new ReadingData(readingDate != null ? readingDate : LocalDate.now(),
+            meters.createReading(meter.id(), new ReadingData(readingDate != null ? readingDate : BusinessDays.today(),
                     reading, null, ReadingReason.REGULAR, null));
         }
         return meter.id();

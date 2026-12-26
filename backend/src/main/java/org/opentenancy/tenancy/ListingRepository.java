@@ -28,6 +28,7 @@ import java.util.Optional;
 import org.opentenancy.shared.api.PageQuery;
 import org.opentenancy.shared.api.PageResponse;
 import org.opentenancy.shared.api.SortOptions;
+import org.opentenancy.shared.time.BusinessDays;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -517,13 +518,13 @@ class ListingRepository {
     List<LetListing> activatedLettings() {
         return dsl.select(LISTING.ID, LEASE.ACTIVATED_AT).from(LISTING).join(LEASE).on(LEASE.ID.eq(LISTING.LEASE_ID))
                 .where(LISTING.STATUS.eq(Status.LET.name()), LEASE.ACTIVATED_AT.isNotNull())
-                .fetch(r -> new LetListing(r.value1(), r.value2().toLocalDate()));
+                .fetch(r -> new LetListing(r.value1(), BusinessDays.dayOf(r.value2())));
     }
 
     List<LetListing> withdrawnListings() {
         return dsl.select(LISTING.ID, LISTING.WITHDRAWN_AT).from(LISTING)
                 .where(LISTING.STATUS.eq(Status.WITHDRAWN.name()), LISTING.WITHDRAWN_AT.isNotNull())
-                .fetch(r -> new LetListing(r.value1(), r.value2().toLocalDate()));
+                .fetch(r -> new LetListing(r.value1(), BusinessDays.dayOf(r.value2())));
     }
 
     /** Applicants whose data is due for deletion. */

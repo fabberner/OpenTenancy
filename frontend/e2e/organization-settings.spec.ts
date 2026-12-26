@@ -9,6 +9,17 @@ test.describe('organization settings', () => {
 
   const nameInput = (page: Page) => page.getByTestId('organization-name');
 
+  /** "Save" is disabled while saving already, so the test waits for the answer: other tests read the name. */
+  async function restoreName(page: Page, name: string): Promise<void> {
+    await nameInput(page).fill(name);
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith('/api/v1/organization') && r.request().method() === 'PUT',
+    );
+    await page.getByTestId('save').click();
+    expect((await saved).status()).toBe(200);
+    await expect(nameInput(page)).toHaveValue(name);
+  }
+
   test('admin changes the organization name and it survives a reload', async ({ page }) => {
     await login(page, USERS.adminA, '/settings');
     await expect(nameInput(page)).not.toHaveValue('');
@@ -23,10 +34,7 @@ test.describe('organization settings', () => {
       await page.reload();
       await expect(nameInput(page)).toHaveValue(newName);
     } finally {
-      await nameInput(page).fill(originalName);
-      await page.getByTestId('save').click();
-      await expect(nameInput(page)).toHaveValue(originalName);
-      await expect(page.getByTestId('save')).toBeDisabled();
+      await restoreName(page, originalName);
     }
   });
 
@@ -53,10 +61,7 @@ test.describe('organization settings', () => {
       await expect(nameInput(page)).toHaveValue(otherName);
     } finally {
       await otherContext.close();
-      await nameInput(page).fill(originalName);
-      await page.getByTestId('save').click();
-      await expect(nameInput(page)).toHaveValue(originalName);
-      await expect(page.getByTestId('save')).toBeDisabled();
+      await restoreName(page, originalName);
     }
   });
 

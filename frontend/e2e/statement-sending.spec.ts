@@ -53,8 +53,13 @@ test.describe('statement letters and sending', () => {
     // The letter as PDF.
     await actions.click();
     const download = page.waitForEvent('download');
+    // Writing the letter changes the statement; it is sent with the version of the list loaded again.
+    const reloaded = page.waitForResponse((r) =>
+      /\/statement-runs\/\d+\/statements$/.test(r.url()),
+    );
     await byTestId(page, 'statement-letter').click();
     expect((await download).suggestedFilename()).toMatch(/^Nebenkostenabrechnung-.*\.pdf$/);
+    await (await reloaded).finished();
 
     // Sending long after the deadline: marked, no additional payment.
     await actions.click();

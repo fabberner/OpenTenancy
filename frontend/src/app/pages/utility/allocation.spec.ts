@@ -126,6 +126,28 @@ describe('AllocationSection', () => {
     return { fixture, byTestId };
   }
 
+  it('opens the dialog of a rule only with the cost types', async () => {
+    let loaded: (value: unknown) => void = () => undefined;
+    const others = api.invoke.getMockImplementation() as (fn: unknown) => unknown;
+    api.invoke.mockImplementation((fn: unknown) =>
+      fn === listCostTypes ? new Promise((resolve) => (loaded = resolve)) : others(fn),
+    );
+    const fixture = TestBed.createComponent(AllocationSection);
+    fixture.componentRef.setInput('propertyId', 7);
+    fixture.componentRef.setInput('buildings', buildings);
+    fixture.componentRef.setInput('units', []);
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+    const add = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-testid="rule-add"]',
+      )!;
+    expect(add().disabled).toBe(true);
+
+    loaded(costTypes);
+    await vi.waitFor(() => expect(add().disabled).toBe(false));
+  });
+
   it('lists rules with cost type, key, meter type and units, and the shares', async () => {
     const { byTestId } = await render();
 

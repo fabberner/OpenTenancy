@@ -16,6 +16,7 @@ import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
 import org.opentenancy.notifications.NotificationTestSupport;
+import org.opentenancy.shared.time.BusinessDays;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -116,7 +117,7 @@ class NotificationOccasionsIntegrationTest {
 
     @Test
     void dueAndOverdueTasksNotifyTheAssigneeOnceADay() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BusinessDays.today();
         long due = task(today.plusDays(1), clerk.userId());
         long overdue = task(today.minusDays(1), null);
         long later = task(today.plusDays(5), clerk.userId());

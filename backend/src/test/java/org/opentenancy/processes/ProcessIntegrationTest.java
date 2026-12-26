@@ -16,6 +16,7 @@ import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,7 +49,7 @@ class ProcessIntegrationTest {
     private long propertyId;
     private long unit;
     private long tenantContact;
-    private final LocalDate start = LocalDate.now().plusMonths(1).withDayOfMonth(1);
+    private final LocalDate start = BusinessDays.today().plusMonths(1).withDayOfMonth(1);
 
     @BeforeEach
     void setUp() {
@@ -345,7 +346,7 @@ class ProcessIntegrationTest {
         id(post(manager, "/api/v1/tickets", """
                 {"propertyId": %d, "unitId": %d, "title": "Riss im Treppenhaus", "priority": "NORMAL",
                  "reportedAt": "%s"}
-                """.formatted(propertyId, unit, LocalDate.now())));
+                """.formatted(propertyId, unit, BusinessDays.today())));
         assertThat(mvc.post().uri("/api/v1/properties/" + propertyId + "/documents")
                 .header(HttpHeaders.AUTHORIZATION, bearer(manager)).multipart()
                 .file(new MockMultipartFile("file", "Bericht.pdf", "application/pdf",
@@ -450,7 +451,7 @@ class ProcessIntegrationTest {
         assertThat(post(manager, "/api/v1/properties/" + propertyId + "/process-schedules", """
                 {"templateCode": "NEW_LETTING", "firstDate": "%s", "intervalMonths": 12}
                 """.formatted(start))).hasStatus(HttpStatus.CONFLICT);
-        LocalDate first = LocalDate.now().plusMonths(6).withDayOfMonth(1);
+        LocalDate first = BusinessDays.today().plusMonths(6).withDayOfMonth(1);
         String schedule = body(post(manager, "/api/v1/properties/" + propertyId + "/process-schedules", """
                 {"templateCode": "ANNUAL_INSPECTION", "firstDate": "%s", "intervalMonths": 12}
                 """.formatted(first)));

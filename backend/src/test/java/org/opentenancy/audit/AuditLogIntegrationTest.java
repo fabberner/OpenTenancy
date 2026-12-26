@@ -18,6 +18,7 @@ import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
 import org.opentenancy.shared.tenant.TenantContext;
+import org.opentenancy.shared.time.BusinessDays;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -173,9 +174,9 @@ class AuditLogIntegrationTest {
     @Test
     void partitionsArePreparedAndOldOnesDropped() {
         DSLContext owner = database.asOwner();
-        owner.execute("SELECT audit_create_partition(?::date)", LocalDate.now().minusYears(11).withDayOfMonth(1));
-        String old = "audit_entry_" + LocalDate.now().minusYears(11).toString().substring(0, 7).replace("-", "");
-        String next = "audit_entry_" + LocalDate.now().plusMonths(2).toString().substring(0, 7).replace("-", "");
+        owner.execute("SELECT audit_create_partition(?::date)", BusinessDays.today().minusYears(11).withDayOfMonth(1));
+        String old = "audit_entry_" + BusinessDays.today().minusYears(11).toString().substring(0, 7).replace("-", "");
+        String next = "audit_entry_" + BusinessDays.today().plusMonths(2).toString().substring(0, 7).replace("-", "");
         assertThat(exists(owner, old)).isTrue();
 
         owner.execute("SELECT audit_maintain()");

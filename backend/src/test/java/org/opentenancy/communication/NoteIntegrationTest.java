@@ -6,7 +6,6 @@ import static org.opentenancy.jooq.Tables.LETTER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,6 +14,7 @@ import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -95,7 +95,7 @@ class NoteIntegrationTest {
                  "parties": [{"contactId": %d, "role": "TENANT"}],
                  "rentComponents": [{"type": "BASE_RENT", "amount": 700.00}],
                  "numberOfPersons": 1, "activate": true}
-                """.formatted(property, unit, LocalDate.now().withDayOfMonth(1), jonas)));
+                """.formatted(property, unit, BusinessDays.today().withDayOfMonth(1), jonas)));
     }
 
     @Test

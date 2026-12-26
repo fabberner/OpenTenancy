@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 
 import { Api, TaxBuildingDepreciation, saveBuildingDepreciation } from '../../api';
 import { DATE_PICKER } from '../../core/forms/datepicker-intl';
@@ -33,6 +33,7 @@ export function suggestedRate(completionYear: number | null | undefined): number
     MatFormFieldModule,
     MatInputModule,
     TranslocoDirective,
+    TranslocoPipe,
     DATE_PICKER,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,7 +75,7 @@ export function suggestedRate(completionYear: number | null | undefined): number
             <span matTextSuffix>€</span>
             @if (form.controls.landShareAmount.errors; as errors) {
               @if (validation(errors); as m) {
-                <mat-error>{{ t(m.key, m.params) }}</mat-error>
+                <mat-error>{{ m.key | transloco: m.params }}</mat-error>
               }
             }
           </mat-form-field>

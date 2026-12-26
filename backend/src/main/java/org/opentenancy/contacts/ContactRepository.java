@@ -20,6 +20,7 @@ import org.opentenancy.shared.api.PageQuery;
 import org.opentenancy.shared.api.PageResponse;
 import org.opentenancy.shared.api.SortOptions;
 import org.opentenancy.shared.text.Strings;
+import org.opentenancy.shared.time.BusinessDays;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -61,7 +62,7 @@ class ContactRepository {
 
     /** As {@link #list(PageQuery)}, only persons or only companies if {@code kind} is given. */
     PageResponse<ContactSummary> list(PageQuery query, ContactKind kind) {
-        return list(new Filter(kind, List.of(), LocalDate.now()), query);
+        return list(new Filter(kind, List.of(), BusinessDays.today()), query);
     }
 
     /**
