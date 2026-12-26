@@ -2,7 +2,7 @@
 # because pgBackRest talks to S3 only over HTTPS.
 services:
   backup-seaweed:
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.59
     networks: [database]
     command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data", "-volume.max=0",
               "-master.volumeSizeLimitMB=64"]
@@ -15,7 +15,7 @@ services:
       timeout: 5s
       retries: 30
   backup-bucket:
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.59
     networks: [database]
     # Idempotent: a later start of the stack finds the bucket.
     entrypoint: ["sh", "-c", "echo 's3.bucket.create -name ot-backup' | weed shell -master=backup-seaweed:9333; exit 0"]

@@ -2,13 +2,13 @@
   "backend": [
     {
       "name": "ch.qos.logback:logback-classic",
-      "version": "1.6.6",
+      "version": "1.6.8",
       "license": "Eclipse Public License - v 2.0 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1",
       "url": "http://www.qos.ch"
     },
     {
       "name": "ch.qos.logback:logback-core",
-      "version": "1.6.6",
+      "version": "1.6.8",
       "license": "Eclipse Public License - v 2.0 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1",
       "url": "http://www.qos.ch"
     },
@@ -38,7 +38,7 @@
     },
     {
       "name": "com.fasterxml.jackson:jackson-bom",
-      "version": "2.23.0",
+      "version": "2.23.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/FasterXML/jackson-bom"
     },
@@ -50,19 +50,19 @@
     },
     {
       "name": "com.fasterxml.jackson.core:jackson-core",
-      "version": "2.23.0",
+      "version": "2.23.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/FasterXML/jackson-core"
     },
     {
       "name": "com.fasterxml.jackson.core:jackson-databind",
-      "version": "2.23.0",
+      "version": "2.23.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/FasterXML/jackson"
     },
     {
       "name": "com.github.librepdf:openpdf-fonts-extra",
-      "version": "4.0.0",
+      "version": "4.0.1",
       "license": "GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 OR Mozilla Public License, Version 2.0",
       "url": "https://www.gnu.org/licenses/lgpl-2.1"
     },
@@ -80,7 +80,7 @@
     },
     {
       "name": "com.googlecode.libphonenumber:libphonenumber",
-      "version": "9.0.45",
+      "version": "9.0.46",
       "license": "Apache License, Version 2.0",
       "url": "http://www.google.com/"
     },
@@ -260,37 +260,37 @@
     },
     {
       "name": "io.github.openhtmltopdf:openhtmltopdf-core",
-      "version": "1.2.4",
+      "version": "1.4.0",
       "license": "GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 3",
       "url": "https://github.com/openhtmltopdf/openhtmltopdf/openhtmltopdf-core"
     },
     {
       "name": "io.github.openhtmltopdf:openhtmltopdf-pdfbox",
-      "version": "1.2.4",
+      "version": "1.4.0",
       "license": "GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 3",
       "url": "https://github.com/openhtmltopdf/openhtmltopdf/openhtmltopdf-pdfbox"
     },
     {
       "name": "io.micrometer:micrometer-commons",
-      "version": "1.18.0",
+      "version": "1.18.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/micrometer-metrics/micrometer"
     },
     {
       "name": "io.micrometer:micrometer-core",
-      "version": "1.18.0",
+      "version": "1.18.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/micrometer-metrics/micrometer"
     },
     {
       "name": "io.micrometer:micrometer-jakarta9",
-      "version": "1.18.0",
+      "version": "1.18.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/micrometer-metrics/micrometer"
     },
     {
       "name": "io.micrometer:micrometer-observation",
-      "version": "1.18.0",
+      "version": "1.18.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/micrometer-metrics/micrometer"
     },
@@ -356,25 +356,25 @@
     },
     {
       "name": "net.javacrumbs.shedlock:shedlock-core",
-      "version": "7.12.0",
+      "version": "7.13.0",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "net.javacrumbs.shedlock:shedlock-provider-jdbc-template",
-      "version": "7.12.0",
+      "version": "7.13.0",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "net.javacrumbs.shedlock:shedlock-spring",
-      "version": "7.12.0",
+      "version": "7.13.0",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "net.javacrumbs.shedlock:shedlock-sql-support",
-      "version": "7.12.0",
+      "version": "7.13.0",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
@@ -482,19 +482,19 @@
     },
     {
       "name": "org.apache.tomcat.embed:tomcat-embed-core",
-      "version": "11.0.29",
+      "version": "11.0.30",
       "license": "Apache License, Version 2.0 OR Eclipse Public License - v 2.0",
       "url": "https://tomcat.apache.org/"
     },
     {
       "name": "org.apache.tomcat.embed:tomcat-embed-el",
-      "version": "11.0.29",
+      "version": "11.0.30",
       "license": "Apache License, Version 2.0",
       "url": "https://tomcat.apache.org/"
     },
     {
       "name": "org.apache.tomcat.embed:tomcat-embed-websocket",
-      "version": "11.0.29",
+      "version": "11.0.30",
       "license": "Apache License, Version 2.0",
       "url": "https://tomcat.apache.org/"
     },
@@ -578,7 +578,7 @@
     },
     {
       "name": "org.jooq:jooq",
-      "version": "3.21.9",
+      "version": "3.21.10",
       "license": "Apache License, Version 2.0",
       "url": "https://www.jooq.org/inc/LICENSE.txt"
     },
@@ -602,7 +602,7 @@
     },
     {
       "name": "org.postgresql:postgresql",
-      "version": "42.7.14",
+      "version": "42.7.15",
       "license": "The 2-Clause BSD License",
       "url": "https://jdbc.postgresql.org"
     },
@@ -632,361 +632,361 @@
     },
     {
       "name": "org.springdoc:springdoc-openapi-starter-common",
-      "version": "3.2.1",
+      "version": "3.3.0",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "org.springdoc:springdoc-openapi-starter-webmvc-api",
-      "version": "3.2.1",
+      "version": "3.3.0",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "org.springdoc:springdoc-openapi-starter-webmvc-ui",
-      "version": "3.2.1",
+      "version": "3.3.0",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "org.springframework:spring-aop",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/spring-projects/spring-framework"
     },
     {
       "name": "org.springframework:spring-beans",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/spring-projects/spring-framework"
     },
     {
       "name": "org.springframework:spring-context",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/spring-projects/spring-framework"
     },
     {
       "name": "org.springframework:spring-context-support",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/spring-projects/spring-framework"
     },
     {
       "name": "org.springframework:spring-core",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/spring-projects/spring-framework"
     },
     {
       "name": "org.springframework:spring-expression",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/spring-projects/spring-framework"
     },
     {
       "name": "org.springframework:spring-jdbc",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/spring-projects/spring-framework"
     },
     {
       "name": "org.springframework:spring-tx",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/spring-projects/spring-framework"
     },
     {
       "name": "org.springframework:spring-web",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/spring-projects/spring-framework"
     },
     {
       "name": "org.springframework:spring-webmvc",
-      "version": "7.1.0",
+      "version": "7.1.1",
       "license": "Apache License, Version 2.0",
       "url": "https://github.com/spring-projects/spring-framework"
     },
     {
       "name": "org.springframework.boot:spring-boot",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-actuator",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-actuator-autoconfigure",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-autoconfigure",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-dependencies",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-health",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-http-converter",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-jackson",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-jdbc",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-jooq",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-liquibase",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-mail",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-micrometer-metrics",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-micrometer-observation",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-persistence",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-security",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-security-oauth2-resource-server",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-servlet",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-sql",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-actuator",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-jackson",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-jdbc",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-jooq",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-liquibase",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-logging",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-mail",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-micrometer-metrics",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-oauth2-resource-server",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-security",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-tomcat",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-tomcat-runtime",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-validation",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-starter-webmvc",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-tomcat",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-transaction",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-validation",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-web-server",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.boot:spring-boot-webmvc",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-boot"
     },
     {
       "name": "org.springframework.security:spring-security-config",
-      "version": "7.2.0",
+      "version": "7.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-security"
     },
     {
       "name": "org.springframework.security:spring-security-core",
-      "version": "7.2.0",
+      "version": "7.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-security"
     },
     {
       "name": "org.springframework.security:spring-security-crypto",
-      "version": "7.2.0",
+      "version": "7.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-security"
     },
     {
       "name": "org.springframework.security:spring-security-oauth2-authorization-server",
-      "version": "7.2.0",
+      "version": "7.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-security"
     },
     {
       "name": "org.springframework.security:spring-security-oauth2-core",
-      "version": "7.2.0",
+      "version": "7.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-security"
     },
     {
       "name": "org.springframework.security:spring-security-oauth2-jose",
-      "version": "7.2.0",
+      "version": "7.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-security"
     },
     {
       "name": "org.springframework.security:spring-security-oauth2-resource-server",
-      "version": "7.2.0",
+      "version": "7.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-security"
     },
     {
       "name": "org.springframework.security:spring-security-web",
-      "version": "7.2.0",
+      "version": "7.2.1",
       "license": "Apache License, Version 2.0",
       "url": "https://spring.io/projects/spring-security"
     },
@@ -1004,7 +1004,7 @@
     },
     {
       "name": "org.webjars:swagger-ui",
-      "version": "5.35.1",
+      "version": "5.36.0",
       "license": "Apache License, Version 2.0",
       "url": "https://www.webjars.org"
     },
@@ -1028,193 +1028,193 @@
     },
     {
       "name": "software.amazon.awssdk:annotations",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "software.amazon.awssdk:apache5-client",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "software.amazon.awssdk:arns",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:auth",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:aws-core",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:aws-query-protocol",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:aws-xml-protocol",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:bom",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:checksums",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:checksums-spi",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:crt-core",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:endpoints-spi",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "software.amazon.awssdk:eventstream",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:http-auth",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:http-auth-aws",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:http-auth-aws-eventstream",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:http-auth-spi",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:http-client-spi",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "software.amazon.awssdk:identity-spi",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:json-utils",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:metrics-spi",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "software.amazon.awssdk:profiles",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:protocol-core",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:regions",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "software.amazon.awssdk:retries",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "software.amazon.awssdk:retries-spi",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "software.amazon.awssdk:s3",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:sdk-core",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:third-party-jackson-core",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
     {
       "name": "software.amazon.awssdk:url-connection-client",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "software.amazon.awssdk:utils",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
       "name": "software.amazon.awssdk:utils-lite",
-      "version": "2.60.4",
+      "version": "2.61.6",
       "license": "Apache License, Version 2.0",
       "url": "https://aws.amazon.com/sdkforjava"
     },
@@ -1246,67 +1246,67 @@
   "frontend": [
     {
       "name": "@angular/cdk",
-      "version": "22.3.3",
+      "version": "22.3.4",
       "license": "MIT",
       "url": "https://github.com/angular/components"
     },
     {
       "name": "@angular/common",
-      "version": "22.3.3",
+      "version": "22.3.4",
       "license": "MIT",
       "url": "https://github.com/angular/angular"
     },
     {
       "name": "@angular/compiler",
-      "version": "22.3.3",
+      "version": "22.3.4",
       "license": "MIT",
       "url": "https://github.com/angular/angular"
     },
     {
       "name": "@angular/core",
-      "version": "22.3.3",
+      "version": "22.3.4",
       "license": "MIT",
       "url": "https://github.com/angular/angular"
     },
     {
       "name": "@angular/forms",
-      "version": "22.3.3",
+      "version": "22.3.4",
       "license": "MIT",
       "url": "https://github.com/angular/angular"
     },
     {
       "name": "@angular/material",
-      "version": "22.3.3",
+      "version": "22.3.4",
       "license": "MIT",
       "url": "https://github.com/angular/components"
     },
     {
       "name": "@angular/platform-browser",
-      "version": "22.3.3",
+      "version": "22.3.4",
       "license": "MIT",
       "url": "https://github.com/angular/angular"
     },
     {
       "name": "@angular/router",
-      "version": "22.3.3",
+      "version": "22.3.4",
       "license": "MIT",
       "url": "https://github.com/angular/angular"
     },
     {
       "name": "@angular/service-worker",
-      "version": "22.3.3",
+      "version": "22.3.4",
       "license": "MIT",
       "url": "https://github.com/angular/angular"
     },
     {
       "name": "@babel/code-frame",
-      "version": "7.29.7",
+      "version": "7.29.20",
       "license": "MIT",
       "url": "https://github.com/babel/babel"
     },
     {
       "name": "@babel/helper-validator-identifier",
-      "version": "7.29.7",
+      "version": "7.29.20",
       "license": "MIT",
       "url": "https://github.com/babel/babel"
     },
@@ -1384,13 +1384,13 @@
     },
     {
       "name": "@jsverse/transloco",
-      "version": "8.4.0",
+      "version": "8.4.1",
       "license": "MIT",
       "url": "https://github.com/jsverse/transloco"
     },
     {
       "name": "@jsverse/transloco-utils",
-      "version": "8.4.0",
+      "version": "8.4.1",
       "license": "MIT",
       "url": "https://github.com/jsverse/transloco"
     },
@@ -1510,7 +1510,7 @@
     },
     {
       "name": "flag-icons",
-      "version": "7.8.0",
+      "version": "7.9.0",
       "license": "MIT",
       "url": "https://github.com/lipis/flag-icons"
     },
@@ -1546,7 +1546,7 @@
     },
     {
       "name": "libphonenumber-js",
-      "version": "1.13.18",
+      "version": "1.13.19",
       "license": "MIT",
       "url": "git+https://gitlab.com/catamphetamine/libphonenumber-js"
     },
@@ -1558,13 +1558,13 @@
     },
     {
       "name": "marked",
-      "version": "18.4.1",
+      "version": "18.4.2",
       "license": "MIT",
       "url": "https://github.com/markedjs/marked"
     },
     {
       "name": "material-symbols",
-      "version": "0.50.0",
+      "version": "0.51.0",
       "license": "Apache-2.0",
       "url": "https://github.com/marella/material-symbols"
     },

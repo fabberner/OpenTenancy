@@ -1,7 +1,6 @@
 # Versions not managed by the Spring Boot BOM.
 # Everything else (jOOQ, Liquibase, Testcontainers, PostgreSQL driver, JUnit) comes from the Boot BOM.
 [versions]
-tomcat = "11.0.29"
 # Liquibase 4.33 is the last version under Apache 2.0; 5.x is under the FSL (decision 285, requirement 097).
 liquibase = "4.33.0"
 spring-boot = "4.2.1"

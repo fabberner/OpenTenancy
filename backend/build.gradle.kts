@@ -52,12 +52,6 @@ dependencies {
 
     implementation(springBootBom)
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
-    // Newer than the BOM of Spring Boot (fixes of Tomcat); remove once the BOM has at least this version.
-    constraints {
-        listOf("core", "el", "websocket").forEach {
-            implementation("org.apache.tomcat.embed:tomcat-embed-$it") { version { require(libs.versions.tomcat.get()) } }
-        }
-    }
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-jooq")
