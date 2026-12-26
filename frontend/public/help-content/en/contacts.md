@@ -95,7 +95,7 @@ The section **Personal details** holds date and place of birth, nationality and 
 - Letters greet a person with **Mr** or **Ms** with "Sehr geehrter Herr …" / "Sehr geehrte Frau …", a person with **Diverse** or **No salutation** with "Guten Tag" and the full name, for example "Guten Tag Kim Beispiel,". If a letter goes to a company, the greeting is "Sehr geehrte Damen und Herren,".
 - Entries are checked for their format: names consist of letters (also hyphen, apostrophe and dot, for example "Jean-Luc" or "O'Brien"), email addresses need a domain such as `example.com`, phone numbers must exist, house numbers start with a digit ("12a", "12-14"), ID card numbers have 5 to 20 letters and digits, and a date of birth cannot be before 1900. Older entries that do not meet these rules are kept; you correct them the next time you edit the contact.
 - A contact can only be deleted as long as it is not used – as owner, tenant, contractor, in a ticket or with documents. Otherwise the message says why.
-- Contacts that are no longer needed are anonymized after the retention period instead of being deleted.
+- There is no automatic deletion or anonymization: check regularly which contacts you no longer need. If a contact is still used and cannot be deleted, remove the details you may no longer keep, such as phone number, date of birth or ID card number.
 
 <!-- decisions 11, 129, 130; requirement 003 -->
 

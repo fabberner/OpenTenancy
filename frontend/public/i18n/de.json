@@ -3059,6 +3059,8 @@
     }
   },
   "users": {
+    "more": "Weitere Aktionen",
+    "removePicture": "Bild entfernen",
     "title": "Benutzer und Zugänge",
     "backToSettings": "Einstellungen",
     "noName": "(noch nicht angemeldet)",

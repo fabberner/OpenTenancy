@@ -219,8 +219,8 @@ From there you continue with dunning, utility statements, tickets and letters â€
 The application stores personal data of tenants, owners and contractors. Please note:
 
 - Sensitive fields (date and place of birth, nationality, ID card number) are visible to administrators, property managers and clerks only.
-- The application never writes personal data into emails beyond the salutation; documents are sent as PDF attachments.
-- Contacts that are no longer needed are anonymized after the retention period.
+- Notifications by email contain a short text and a link; the details are in the application. Letters and statements you send by email contain their text and PDF attachments, and so personal data; emails are usually not encrypted all the way.
+- Contacts are not deleted or anonymized automatically: you delete contacts you no longer need, see [Contacts](contacts.md#good-to-know).
 
 <!-- decisions 10, 11, 62, 85 -->
 

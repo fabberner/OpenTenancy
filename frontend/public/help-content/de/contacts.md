@@ -95,7 +95,7 @@ Der Abschnitt **Persönliche Angaben** enthält Geburtsdatum und -ort, Staatsang
 - Briefe begrüßen eine Person mit **Herr** oder **Frau** mit „Sehr geehrter Herr …“ / „Sehr geehrte Frau …“, eine Person mit **Divers** oder **Keine Angabe** mit „Guten Tag“ und dem vollen Namen, zum Beispiel „Guten Tag Kim Beispiel,“. Geht ein Brief an eine Firma, lautet die Anrede „Sehr geehrte Damen und Herren,“.
 - Eingaben werden auf ihr Format geprüft: Namen bestehen aus Buchstaben (auch Bindestrich, Apostroph und Punkt, zum Beispiel „Jean-Luc“ oder „O'Brien“), E-Mail-Adressen brauchen eine Domain wie `example.com`, Telefonnummern müssen existieren, Hausnummern beginnen mit einer Ziffer („12a“, „12-14“), Ausweisnummern haben 5 bis 20 Buchstaben und Ziffern, und ein Geburtsdatum liegt nicht vor 1900. Ältere Eingaben, die diese Regeln nicht erfüllen, bleiben erhalten; Sie korrigieren sie, wenn Sie den Kontakt das nächste Mal bearbeiten.
 - Ein Kontakt kann nur gelöscht werden, solange er nicht verwendet wird – als Eigentümer, Mieter, Handwerker, in einem Ticket oder mit Dokumenten. Andernfalls sagt die Meldung, warum.
-- Nicht mehr benötigte Kontakte werden nach Ablauf der Aufbewahrungsfrist anonymisiert statt gelöscht.
+- Eine automatische Löschung oder Anonymisierung gibt es nicht: Prüfen Sie regelmäßig, welche Kontakte Sie nicht mehr brauchen. Wird ein Kontakt noch verwendet und lässt sich nicht löschen, entfernen Sie die Angaben, die Sie nicht mehr aufbewahren dürfen, etwa Telefonnummer, Geburtsdatum oder Ausweisnummer.
 
 <!-- decisions 11, 129, 130; requirement 003 -->
 

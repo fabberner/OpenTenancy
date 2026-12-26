@@ -219,8 +219,8 @@ Danach geht es weiter mit Mahnwesen, Nebenkostenabrechnungen, Tickets und Briefe
 Die Anwendung speichert personenbezogene Daten von Mietern, Eigentümern und Handwerkern. Bitte beachten Sie:
 
 - Sensible Felder (Geburtsdatum und -ort, Staatsangehörigkeit, Ausweisnummer) sehen nur Administratoren, Objektbetreuer und Sachbearbeiter.
-- E-Mails enthalten außer der Anrede keine personenbezogenen Daten; Dokumente werden als PDF-Anhang verschickt.
-- Nicht mehr benötigte Kontakte werden nach Ablauf der Aufbewahrungsfrist anonymisiert.
+- Benachrichtigungen per E-Mail enthalten einen kurzen Text und einen Link; die Einzelheiten stehen in der Anwendung. Briefe und Abrechnungen, die Sie per E-Mail senden, enthalten ihren Text und PDF-Anhänge und damit personenbezogene Daten; E-Mails sind meist nicht durchgehend verschlüsselt.
+- Kontakte werden nicht automatisch gelöscht oder anonymisiert: Nicht mehr benötigte Kontakte löschen Sie selbst, siehe [Kontakte](contacts.md#good-to-know).
 
 <!-- decisions 10, 11, 62, 85 -->
 
