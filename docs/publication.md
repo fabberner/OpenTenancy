@@ -19,7 +19,7 @@ step that makes it public. It is done **only on the maintainer's "Veröffentlich
   - the Homebrew cask job (off until `HOMEBREW_TAP`);
   - checksums `SHA256SUMS`.
 - **Website:**
-  - own repository `fabberner/OpenTenancyWebsite` (ADR-065), which stays private; the built website is hosted at Hostinger (decided 2026-12-26), not on GitHub Pages;
+  - own repository `fabberner/OpenTenancyWebsite` (ADR-065), which stays private; the built website runs on an own nginx on a rented server at Hostinger (decided 2026-12-26), not on GitHub Pages;
   - the download page lists the packages of the newest release when built with `WEBSITE_RELEASES=1`;
   - address `https://opentenancy.org` (no base path).
 - **Repository check (2026-11-30):** gitleaks over the whole history (no leaks), no file over 2 MB, demo data fictitious (the imprint names the maintainer on purpose).
@@ -48,17 +48,17 @@ step that makes it public. It is done **only on the maintainer's "Veröffentlich
    - no legal review of the CLA text: the maintainer read it and decided to go without one (2026-12-23, decision 322).
 4. **Packages:** for each of `opentenancy-backend`, `-frontend`, `-postgres`, `-installer` and `-ocr` under `ghcr.io/fabberner` (made by the first release): Package settings › "Change visibility" › public.
 5. **Website:**
-   - hosting at Hostinger: `opentenancy.org` points to the web space there, with HTTPS; `opentenancy.de` forwards to `https://opentenancy.org/`;
+   - own nginx on the rented server at Hostinger: the `A`/`AAAA` records of `opentenancy.org` and `www` point to it; set it up once as in `deploy/nginx/README.md` of the website repository (HTTPS certificate, log files kept for 14 days at most); `opentenancy.de` forwards to `https://opentenancy.org/`;
    - the repository `fabberner/OpenTenancyWebsite` **stays private** (decided 2026-12-25); no GitHub Pages and no GitHub Pro are needed for it;
    - while `fabberner/OpenTenancy` is private: secret `OT_APP_TOKEN` in the website repository, a fine-grained token with read access to the contents and releases of `fabberner/OpenTenancy` (the build fetches "What's new" and the newest release); not needed once `fabberner/OpenTenancy` is public;
-   - upload the build of the website (`npm run build`) to the web space, and again after each release so that "What's new" and the download page are current.
+   - build and upload the website as described there, and again after each release so that "What's new" and the download page are current.
 6. **Signing:**
    - **SignPath Foundation:** apply with the public repository; until it is granted, Windows builds stay unsigned (the help explains SmartScreen).
    - **Apple Developer ID** (Q-O5): store the secrets `MAC_CERTIFICATE_P12_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`; make a test release and check that `spctl -a -vv` accepts the app.
 7. **Homebrew and updates:**
    - Homebrew already in the test phase, before signing (decision 580): create the public repository `fabberner/homebrew-tap`, a fine-grained token with write access to it as secret `HOMEBREW_TAP_TOKEN`, and the variable `HOMEBREW_TAP=true`; the next release writes `Casks/opentenancy.rb` (`brew install --cask fabberner/tap/opentenancy`, shown on the website);
    - after a signed release, set the variable `DESKTOP_UPDATES=true`.
-8. **Release** of the next version (still `-alpha.N`, Q-O7) as in `docs/release.md`; the website rebuilds with the downloads.
+8. **Release** of the next version (still `-alpha.N`, Q-O7) as in `docs/release.md`; then build and upload the website again (step 5), it does not update by itself.
 
 ## SonarQube Cloud (requirement 107)
 
