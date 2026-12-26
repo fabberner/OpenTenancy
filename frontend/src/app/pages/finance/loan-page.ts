@@ -7,7 +7,16 @@ import {
   resource,
   signal,
 } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  FormGroupDirective,
+  ReactiveFormsModule,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -16,7 +25,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { PageHeader } from '../../core/layout/page-header';
 import { firstValueFrom } from 'rxjs';
 
@@ -39,6 +48,7 @@ import { ChartSeries, OtChart } from '../../core/charts/chart';
 import { confirm } from '../../core/dialog/confirm-dialog';
 import { DATE_PICKER } from '../../core/forms/datepicker-intl';
 import { SaveFeedback } from '../../core/forms/save-feedback.service';
+import { ValidationMessage, validationMessage } from '../../core/forms/validation-messages';
 import { berlinDay, formatDate, formatDecimal, formatMoney } from '../../core/format';
 import { Notice } from '../../core/layout/notice';
 import { HelpLink } from '../../help/help-link';
@@ -47,6 +57,16 @@ import { dialogSize } from '../../core/dialog/dialog-size';
 import { EmptyState } from '../../core/layout/empty-state';
 
 type EventType = LoanEventRequest['type'];
+
+/** The value each kind of change needs, as the server checks it. */
+const EVENT_VALUE: Record<
+  EventType,
+  { readonly amount: ValidatorFn[]; readonly interestRate: ValidatorFn[] }
+> = {
+  SPECIAL_REPAYMENT: { amount: [Validators.required, Validators.min(0.01)], interestRate: [] },
+  RATE_CHANGE: { amount: [], interestRate: [Validators.required] },
+  DEBT_CORRECTION: { amount: [Validators.required, Validators.min(0)], interestRate: [] },
+};
 
 /** Years of the plan shown as chart points: the debt at the end of each year (requirement 070). */
 export function debtSeries(details: LoanDetailsResponse): { labels: string[]; debt: number[] } {
@@ -97,6 +117,7 @@ export function currentInstalment(details: LoanDetailsResponse): number | undefi
     MatSelectModule,
     MatTooltipModule,
     TranslocoDirective,
+    TranslocoPipe,
     DATE_PICKER,
     HelpLink,
     OtChart,
@@ -216,7 +237,12 @@ export function currentInstalment(details: LoanDetailsResponse): number | undefi
             <ot-empty-state [text]="t('noEvents')" />
           }
           @if (currentUser.canEditAccounting()) {
-            <form class="event-form" [formGroup]="eventForm" (ngSubmit)="addEvent()">
+            <form
+              #eventDirective="ngForm"
+              class="event-form"
+              [formGroup]="eventForm"
+              (ngSubmit)="addEvent(eventDirective)"
+            >
               <mat-form-field>
                 <mat-label>{{ t('eventType') }}</mat-label>
                 <mat-select formControlName="type" data-testid="loan-event-type">
@@ -237,6 +263,9 @@ export function currentInstalment(details: LoanDetailsResponse): number | undefi
                 />
                 <mat-datepicker-toggle matIconSuffix [for]="eventDate" />
                 <mat-datepicker #eventDate />
+                @if (message(eventForm.controls.date); as m) {
+                  <mat-error>{{ m.key | transloco: m.params }}</mat-error>
+                }
               </mat-form-field>
               @if (eventForm.controls.type.value === 'RATE_CHANGE') {
                 <mat-form-field>
@@ -249,6 +278,9 @@ export function currentInstalment(details: LoanDetailsResponse): number | undefi
                     data-testid="loan-event-rate"
                   />
                   <span matTextSuffix>%</span>
+                  @if (message(eventForm.controls.interestRate); as m) {
+                    <mat-error>{{ m.key | transloco: m.params }}</mat-error>
+                  }
                 </mat-form-field>
                 <mat-form-field>
                   <mat-label>{{ t('newInstalment') }}</mat-label>
@@ -267,9 +299,17 @@ export function currentInstalment(details: LoanDetailsResponse): number | undefi
                     data-testid="loan-event-amount"
                   />
                   <span matTextSuffix>€</span>
+                  @if (message(eventForm.controls.amount); as m) {
+                    <mat-error>{{ m.key | transloco: m.params }}</mat-error>
+                  }
                 </mat-form-field>
               }
-              <button matButton="filled" type="submit" data-testid="loan-event-add">
+              <button
+                matButton="filled"
+                type="submit"
+                [disabled]="saving()"
+                data-testid="loan-event-add"
+              >
                 {{ t('addEvent') }}
               </button>
             </form>
@@ -413,10 +453,27 @@ export class LoanPage {
   protected readonly eventForm = new FormGroup({
     type: new FormControl<EventType>('SPECIAL_REPAYMENT', { nonNullable: true }),
     date: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    amount: new FormControl<number | null>(null),
+    amount: new FormControl<number | null>(null, EVENT_VALUE.SPECIAL_REPAYMENT.amount),
     interestRate: new FormControl<number | null>(null),
     instalment: new FormControl<number | null>(null),
   });
+
+  /** While a change is saved the form is locked: it is emptied afterwards, which would take the next entry with it. */
+  protected readonly saving = signal(false);
+
+  constructor() {
+    this.eventForm.controls.type.valueChanges.pipe(takeUntilDestroyed()).subscribe((type) => {
+      const { amount, interestRate } = this.eventForm.controls;
+      amount.setValidators(EVENT_VALUE[type].amount);
+      interestRate.setValidators(EVENT_VALUE[type].interestRate);
+      amount.updateValueAndValidity();
+      interestRate.updateValueAndValidity();
+    });
+  }
+
+  protected message(control: AbstractControl): ValidationMessage | null {
+    return validationMessage(control.errors);
+  }
 
   protected money(value: number | null | undefined): string {
     return value === null || value === undefined
@@ -471,7 +528,10 @@ export class LoanPage {
     }
   }
 
-  protected async addEvent(): Promise<void> {
+  protected async addEvent(directive: FormGroupDirective): Promise<void> {
+    if (this.saving()) {
+      return;
+    }
     if (this.eventForm.invalid) {
       this.eventForm.markAllAsTouched();
       return;
@@ -486,10 +546,13 @@ export class LoanPage {
         : {}),
       ...(v.type === 'RATE_CHANGE' && v.instalment !== null ? { instalment: v.instalment } : {}),
     };
+    this.saving.set(true);
+    this.eventForm.disable({ emitEvent: false });
     try {
       await this.api.invoke(addLoanEvent, { id: Number(this.id()), body });
+      this.eventForm.enable({ emitEvent: false });
       this.feedback.saved();
-      this.eventForm.reset({
+      directive.resetForm({
         type: v.type,
         date: '',
         amount: null,
@@ -498,9 +561,13 @@ export class LoanPage {
       });
       this.details.reload();
     } catch (error) {
+      // Enabled first: enabling checks the fields again and would remove the errors of the server.
+      this.eventForm.enable({ emitEvent: false });
       this.feedback.failed(error, this.eventForm as unknown as FormGroup, () =>
         this.details.reload(),
       );
+    } finally {
+      this.saving.set(false);
     }
   }
 

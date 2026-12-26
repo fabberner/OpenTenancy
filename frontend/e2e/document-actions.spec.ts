@@ -73,9 +73,14 @@ test.describe('actions from documents', () => {
     const created = page.waitForResponse(
       (r) => r.url().endsWith('/api/v1/bills') && r.request().method() === 'POST',
     );
+    // The list is loaded again with the bill; its rows are new then, which closes a menu opened before.
+    const reloaded = page.waitForResponse(
+      (r) => r.url().includes('/documents?') && r.request().method() === 'GET',
+    );
     await dialog.getByTestId('bill-save').click();
     expect((await created).status()).toBe(201);
     await expect(dialog).toHaveCount(0);
+    await (await reloaded).finished();
 
     // The menu of the document leads to the bill instead of recording it again.
     await row.getByTestId(`document-actions-${id}`).click();

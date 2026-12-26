@@ -131,6 +131,7 @@ class LoanService {
         if (event.date().isBefore(loan.data().payoutDate())) {
             throw new FieldValidationException("date", "BeforePayout");
         }
+        requireValue(event);
         if (event.type() == LoanPlan.EventType.SPECIAL_REPAYMENT) {
             List<Line> before = LoanPlan.plan(loan.data().terms(), loans.events(loanId).stream()
                     .map(StoredEvent::event).toList());
@@ -141,6 +142,19 @@ class LoanService {
             }
         }
         loans.insertEvent(loanId, event);
+    }
+
+    /** Each kind of change needs its value: the new interest rate, or an amount (a repayment more than zero). */
+    private static void requireValue(LoanPlan.Event event) {
+        if (event.type() == LoanPlan.EventType.RATE_CHANGE) {
+            if (event.interestRate() == null) {
+                throw new FieldValidationException("interestRate", "NotNull");
+            }
+        } else if (event.amount() == null) {
+            throw new FieldValidationException("amount", "NotNull");
+        } else if (event.type() == LoanPlan.EventType.SPECIAL_REPAYMENT && event.amount().signum() == 0) {
+            throw new FieldValidationException("amount", "Positive");
+        }
     }
 
     void deleteEvent(long loanId, long eventId, int version) {

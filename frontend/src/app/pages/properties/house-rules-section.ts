@@ -105,7 +105,7 @@ import { SectionHeader } from '../../core/layout/section-header';
                   type="button"
                   [attr.aria-label]="t('revise')"
                   [matTooltip]="t('revise')"
-                  [disabled]="busy()"
+                  [disabled]="busy() || loading()"
                   (click)="revise(v)"
                   [attr.data-testid]="'house-rules-revise-' + v.id"
                 >
@@ -113,12 +113,13 @@ import { SectionHeader } from '../../core/layout/section-header';
                 </button>
               }
               @if (first && canWrite()) {
+                <!-- Locked until the list is loaded again: a deleted version is still shown until then. -->
                 <button
                   matIconButton
                   type="button"
                   [attr.aria-label]="t('delete')"
                   [matTooltip]="t('delete')"
-                  [disabled]="busy()"
+                  [disabled]="busy() || loading()"
                   (click)="remove(v)"
                   data-testid="house-rules-delete"
                 >
@@ -165,6 +166,7 @@ export class HouseRulesSection {
     () => this.canEdit() && this.currentUser.canWriteLetters(),
   );
   protected readonly busy = signal(false);
+  protected readonly loading = computed(() => this.rules.isLoading());
   protected readonly formatDate = formatDate;
 
   protected async create(): Promise<void> {

@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { FormGroup } from '@angular/forms';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter } from '@angular/router';
 
-import { Api, LoanDetailsResponse, LoanResponse } from '../../api';
+import { Api, LoanDetailsResponse, LoanResponse, addLoanEvent } from '../../api';
 import { CurrentUserService } from '../../core/auth/current-user.service';
 import { SaveFeedback } from '../../core/forms/save-feedback.service';
 import { translocoTesting } from '../../../testing/transloco-testing';
@@ -112,5 +114,89 @@ describe('loan warnings (requirement 214, L33)', () => {
     expect(element.querySelector('[data-testid="loan-never-repaid"]')?.textContent).toContain(
       'With the instalment of €1,000.00 the loan is never repaid',
     );
+  });
+});
+
+describe('changes of a loan', () => {
+  async function renderPage() {
+    let finish: () => void = () => undefined;
+    const invoke = vi.fn((fn: unknown) =>
+      fn === addLoanEvent
+        ? new Promise<void>((resolve) => (finish = resolve))
+        : Promise.resolve({
+            loan: ANNUITY,
+            events: [],
+            plan: [],
+            years: [],
+          } as unknown as LoanDetailsResponse),
+    );
+    const feedback = { saved: vi.fn(), failed: vi.fn() };
+    await TestBed.configureTestingModule({
+      imports: [LoanPage, translocoTesting()],
+      providers: [
+        provideRouter([]),
+        { provide: Api, useValue: { invoke } },
+        { provide: CurrentUserService, useValue: { canEditAccounting: () => true } },
+        { provide: SaveFeedback, useValue: feedback },
+        { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(LoanPage);
+    fixture.componentRef.setInput('id', '7');
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const { eventForm } = fixture.componentInstance as unknown as {
+      eventForm: FormGroup;
+    };
+    const byTestId = <T extends HTMLElement>(id: string) =>
+      element.querySelector<T>(`[data-testid="${id}"]`)!;
+    const submit = async () => {
+      byTestId('loan-event-add').click();
+      await fixture.whenStable();
+    };
+    const sent = () => invoke.mock.calls.filter(([fn]) => fn === addLoanEvent);
+    return { fixture, element, eventForm, byTestId, submit, sent, finish: () => finish() };
+  }
+
+  it('needs the amount of a repayment and the rate of a new interest rate', async () => {
+    const { element, eventForm, submit, sent } = await renderPage();
+    eventForm.patchValue({ date: '2026-07-01' });
+    await submit();
+    expect(element.querySelector('mat-error')?.textContent).toContain('required');
+
+    eventForm.patchValue({ amount: 0 });
+    expect(eventForm.valid).toBe(false);
+    eventForm.patchValue({ type: 'DEBT_CORRECTION' });
+    expect(eventForm.valid).toBe(true);
+
+    eventForm.patchValue({ type: 'RATE_CHANGE' });
+    await submit();
+    expect(sent()).toEqual([]);
+    eventForm.patchValue({ interestRate: 7 });
+    expect(eventForm.valid).toBe(true);
+  });
+
+  it('is locked while it is saved, then empty and without errors', async () => {
+    const { fixture, element, eventForm, byTestId, submit, sent, finish } = await renderPage();
+    eventForm.patchValue({ type: 'RATE_CHANGE', date: '2026-03-01', interestRate: 7 });
+    await submit();
+    expect(byTestId<HTMLInputElement>('loan-event-rate').disabled).toBe(true);
+    expect(byTestId<HTMLButtonElement>('loan-event-add').disabled).toBe(true);
+
+    finish();
+    await vi.waitFor(() =>
+      expect(byTestId<HTMLButtonElement>('loan-event-add').disabled).toBe(false),
+    );
+    await fixture.whenStable();
+    expect(sent()).toHaveLength(1);
+    expect(eventForm.getRawValue()).toEqual({
+      type: 'RATE_CHANGE',
+      date: '',
+      amount: null,
+      interestRate: null,
+      instalment: null,
+    });
+    expect(byTestId<HTMLInputElement>('loan-event-rate').disabled).toBe(false);
+    expect(element.querySelector('mat-error')).toBeNull();
   });
 });
