@@ -566,7 +566,8 @@ class ConfirmationService {
 
     /** Resolves the link and runs the work inside its organization; empty for unknown links. */
     private <T> Optional<T> inLink(String token, String address, boolean write, Function<Recipient, T> work) {
-        if (!(write ? writes : reads).allow((write ? "confirm-write:" : "confirm:") + address)) {
+        if (!(write ? writes : reads).allow((write ? "confirm-write:" : "confirm:")
+                + RequestLimiter.network(address))) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         }
         if (!LinkTokens.wellFormed(token)) {

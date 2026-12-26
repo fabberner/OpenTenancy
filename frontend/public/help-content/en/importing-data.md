@@ -95,7 +95,7 @@ The first sheet has the columns of the [property import](properties.md#import): 
 
 ## Good to know {#good-to-know}
 
-- At most 5,000 rows per sheet and 10 MB per file.
+- At most 5,000 rows and 500 columns per sheet and 10 MB per file.
 - An existing contact is recognised by its email address or name and not created twice. The check names every contact found this way, so a wrong match is seen before the import; a contact the same workbook creates in an earlier row is not listed. <!-- requirement 222, decision 640 -->
 - Open items, bookings and WEG data are not imported; enter balances at the cut-off date afterwards.
 - The file is not stored and not logged.

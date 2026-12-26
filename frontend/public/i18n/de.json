@@ -5443,6 +5443,7 @@
       "FORBIDDEN_URL": "Vorlagen können keine Dateien von Adressen laden; verwenden Sie Bilder aus der Bilderbibliothek.",
       "UNKNOWN_VARIABLE": "Unbekannte Variable {{name}}.",
       "WRONG_KIND": "{{name}} ist ein(e) {{kind}} und kann hier nicht verwendet werden.",
+      "TOO_MANY_NESTED_LOOPS": "Höchstens {{max}} Schleifen (th:each) dürfen ineinander liegen.",
       "RENDER_FAILED": "Aus der Vorlage kann kein PDF erzeugt werden: {{reason}}",
       "RENDER_TIMEOUT": "Die Probe-Erstellung hat länger als 10 Sekunden gedauert. Die Vorlage kann gespeichert werden, ihre Vorschau bricht aber womöglich ab.",
       "MISSING_REQUIRED": "Pflichtinhalt fehlt: {{name}}.",

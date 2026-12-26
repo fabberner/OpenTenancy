@@ -25,6 +25,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -83,7 +84,8 @@ class PortalMeterController {
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull Long leaseId,
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull Long meterId,
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull LocalDate readingDate,
-            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull BigDecimal value) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull
+            @Digits(integer = 11, fraction = 10) BigDecimal value) {
     }
 
     record ReadingCheckResponse(

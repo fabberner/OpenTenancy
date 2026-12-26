@@ -305,6 +305,10 @@ class AppointmentController {
     @GetMapping(path = ApiPaths.BASE + "/calendar/feed/{token}.ics", produces = "text/calendar")
     @Operation(operationId = "downloadCalendarFeed", summary = "The personal calendar feed (no login, secret address)")
     ResponseEntity<String> feedFile(@PathVariable String token) {
+        // Before counting: only what can be a token may take a place in the limiter.
+        if (!AppointmentService.isFeedToken(token)) {
+            return ResponseEntity.notFound().build();
+        }
         if (!feedLimiter.allow(token)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }

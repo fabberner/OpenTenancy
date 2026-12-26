@@ -35340,6 +35340,7 @@ components:
           - FORBIDDEN_URL
           - UNKNOWN_VARIABLE
           - WRONG_KIND
+          - TOO_MANY_NESTED_LOOPS
           - RENDER_FAILED
           - RENDER_TIMEOUT
           - MISSING_REQUIRED

@@ -1,8 +1,12 @@
 package org.opentenancy.mail;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,7 +19,9 @@ import java.util.function.Predicate;
 import org.opentenancy.documents.EInvoiceFiles;
 import org.opentenancy.mail.MailboxRepository.Mailbox;
 import org.opentenancy.mail.MailboxRepository.Security;
+import org.opentenancy.shared.http.ResponseLimit;
 import org.opentenancy.shared.security.OutboundAddresses;
+import org.opentenancy.shared.text.HtmlText;
 import org.eclipse.angus.mail.imap.IMAPFolder;
 import org.eclipse.angus.mail.imap.IMAPStore;
 import jakarta.mail.Address;
@@ -32,9 +38,11 @@ import jakarta.mail.Session;
 import jakarta.mail.Store;
 import jakarta.mail.Transport;
 import jakarta.mail.UIDFolder;
+import jakarta.mail.internet.ContentType;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeUtility;
+import jakarta.mail.internet.ParseException;
 import jakarta.mail.search.FromStringTerm;
 import jakarta.mail.search.OrTerm;
 import jakarta.mail.search.SubjectTerm;
@@ -49,6 +57,10 @@ import org.springframework.stereotype.Component;
 class MailConnector {
 
     private static final String TIMEOUT = "15000";
+    /** A message or attachment that is read at most; mail servers accept less. */
+    private static final long MAX_MESSAGE_BYTES = 100L * 1024 * 1024;
+    /** The part of a text that is shown at most. */
+    private static final int MAX_TEXT_BYTES = 2 * 1024 * 1024;
     /** Attachments read to detect e-invoices (requirement 182). */
     private static final int E_INVOICE_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -212,7 +224,7 @@ class MailConnector {
             if (index < 0 || index >= parts.size()) {
                 throw new MailProblem(MailProblem.Kind.NOT_FOUND, null);
             }
-            try (InputStream in = parts.get(index).getInputStream()) {
+            try (InputStream in = ResponseLimit.limit(parts.get(index).getInputStream(), MAX_MESSAGE_BYTES)) {
                 return in.readAllBytes();
             }
         });
@@ -238,7 +250,7 @@ class MailConnector {
                     throw new MailProblem(MailProblem.Kind.NOT_FOUND, null);
                 }
                 Part part = parts.get(index);
-                try (InputStream in = part.getInputStream()) {
+                try (InputStream in = ResponseLimit.limit(part.getInputStream(), MAX_MESSAGE_BYTES)) {
                     String name = decode(part.getFileName());
                     files.add(new File(name.isBlank() ? "attachment-" + (index + 1) : name,
                             baseType(part.getContentType()), in.readAllBytes()));
@@ -252,7 +264,7 @@ class MailConnector {
     byte[] raw(Mailbox mailbox, Credentials credentials, String folderName, long uid) {
         return withFolder(mailbox, credentials, folderName, Folder.READ_ONLY, folder -> {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byUid(folder, uid).writeTo(out);
+            byUid(folder, uid).writeTo(new LimitedOutput(out));
             return out.toByteArray();
         });
     }
@@ -473,12 +485,55 @@ class MailConnector {
         }
     }
 
+    /** The beginning of a text part, at most {@link #MAX_TEXT_BYTES}; an unknown character set is read as Latin-1. */
+    private static String textOf(Part part) throws MessagingException, IOException {
+        Charset charset = StandardCharsets.ISO_8859_1;
+        try {
+            String name = new ContentType(part.getContentType()).getParameter("charset");
+            charset = name == null ? charset : Charset.forName(MimeUtility.javaCharset(name));
+        } catch (ParseException | IllegalArgumentException _) {
+            // The text is still readable for the most part.
+        }
+        try (InputStream in = part.getInputStream()) {
+            return new String(in.readNBytes(MAX_TEXT_BYTES), charset);
+        }
+    }
+
+    /** Ends reading a message that is larger than any mail server accepts. */
+    private static final class LimitedOutput extends FilterOutputStream {
+
+        private long left = MAX_MESSAGE_BYTES;
+
+        LimitedOutput(OutputStream out) {
+            super(out);
+        }
+
+        @Override
+        public void write(int value) throws IOException {
+            count(1);
+            out.write(value);
+        }
+
+        @Override
+        public void write(byte[] buffer, int offset, int length) throws IOException {
+            count(length);
+            out.write(buffer, offset, length);
+        }
+
+        private void count(int length) throws IOException {
+            left -= length;
+            if (left < 0) {
+                throw new IOException("Message too large");
+            }
+        }
+    }
+
     private static String find(Part part, String type) throws MessagingException, IOException {
         if (Part.ATTACHMENT.equalsIgnoreCase(part.getDisposition())) {
             return null;
         }
         if (part.isMimeType(type)) {
-            return String.valueOf(part.getContent());
+            return textOf(part);
         }
         if (part.isMimeType("multipart/*") && part.getContent() instanceof Multipart multipart) {
             for (int i = 0; i < multipart.getCount(); i++) {

@@ -68,7 +68,7 @@ Own HTML is HTML with a small part of Thymeleaf. Allowed are:
 
 - `th:text="${layout.name}"` – shows a value (escaped, so values can never change the layout);
 - `th:if="${layout.logo}"` and `th:unless="${…}"` – shows an element only if the value exists (or with `not ${…}` if it does not);
-- `th:each="column : ${layout.footerColumns}"` – repeats an element for each entry of a list; inside, `${column.lines}` is available;
+- `th:each="column : ${layout.footerColumns}"` – repeats an element for each entry of a list; inside, `${column.lines}` is available; at most four loops may be inside each other;
 - `th:src="${images.logo}"` on an `img` – an image of the image library;
 - `th:class="${…}"` – CSS classes from a value;
 - `[[${layout.name}]]` inside a text.

@@ -1,4 +1,4 @@
-package org.opentenancy.mail;
+package org.opentenancy.shared.text;
 
 import java.util.HashSet;
 import java.util.Locale;
@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * tracking pixels, external images); it shows its text with line breaks. Anyone can send such an email, so every step
  * reads the text only once, whatever it contains. Pure.
  */
-final class HtmlText {
+public final class HtmlText {
 
     private static final Pattern INVISIBLE = Pattern.compile("(?i)<(script|style|head)");
     private static final Map<String, Pattern> INVISIBLE_END = Map.of("script", Pattern.compile("(?i)</script>"),
@@ -21,13 +21,16 @@ final class HtmlText {
     private static final Pattern NUMERIC = Pattern.compile("&#([xX]?[0-9a-fA-F]+);");
     /** Spaces at the end of a line; the look-behind lets a long run of spaces be tried only once. */
     private static final Pattern TRAILING_SPACES = Pattern.compile("(?<![ \\t])[ \\t]+\\n");
-    private static final Map<String, String> ENTITIES = Map.of("&nbsp;", " ", "&amp;", "&", "&lt;", "<", "&gt;", ">",
-            "&quot;", "\"", "&#39;", "'", "&apos;", "'");
+    /** The usual named entities; {@code &amp;} follows last, so that "&amp;lt;" stays the text "&lt;". */
+    private static final Map<String, String> ENTITIES = Map.ofEntries(Map.entry("&nbsp;", " "), Map.entry("&lt;", "<"),
+            Map.entry("&gt;", ">"), Map.entry("&quot;", "\""), Map.entry("&apos;", "'"), Map.entry("&auml;", "ä"),
+            Map.entry("&ouml;", "ö"), Map.entry("&uuml;", "ü"), Map.entry("&Auml;", "Ä"), Map.entry("&Ouml;", "Ö"),
+            Map.entry("&Uuml;", "Ü"), Map.entry("&szlig;", "ß"), Map.entry("&euro;", "€"));
 
     private HtmlText() {
     }
 
-    static String toText(String html) {
+    public static String toText(String html) {
         String text = withoutInvisible(html);
         text = BREAKS.matcher(text).replaceAll("\n");
         text = withoutTags(text);
@@ -40,7 +43,7 @@ final class HtmlText {
             numeric.appendReplacement(decoded, Matcher.quoteReplacement(character(numeric.group(1), numeric.group())));
         }
         numeric.appendTail(decoded);
-        return TRAILING_SPACES.matcher(decoded).replaceAll("\n").replaceAll("\\n{3,}", "\n\n").strip();
+        return TRAILING_SPACES.matcher(decoded.toString().replace("&amp;", "&")).replaceAll("\n").replaceAll("\\n{3,}", "\n\n").strip();
     }
 
     /** Without scripts, styles and the head; an element that is never closed stays. */

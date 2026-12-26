@@ -7,6 +7,7 @@ import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.opentenancy.shared.pdf.PdfLimits;
 
 /**
  * Reads the text layer of a PDF (requirement 167, decision 441): at most {@link #MAX_PAGES} pages. A PDF has enough
@@ -47,6 +48,11 @@ final class TextLayerReader {
     }
 
     static Result read(byte[] pdf) throws Unreadable {
+        try {
+            PdfLimits.check(pdf);
+        } catch (PdfLimits.TooLargeException e) {
+            throw new Unreadable("UNREADABLE", e);
+        }
         try (PDDocument document = Loader.loadPDF(new RandomAccessReadBuffer(pdf))) {
             int pages = document.getNumberOfPages();
             PDFTextStripper stripper = new PDFTextStripper();

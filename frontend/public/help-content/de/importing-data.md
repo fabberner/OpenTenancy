@@ -95,7 +95,7 @@ Das erste Blatt hat die Spalten des [Liegenschaftsimports](properties.md#import)
 
 ## Gut zu wissen {#good-to-know}
 
-- Höchstens 5.000 Zeilen je Blatt und 10 MB je Datei.
+- Höchstens 5.000 Zeilen und 500 Spalten je Blatt und 10 MB je Datei.
 - Ein vorhandener Kontakt wird an der E-Mail-Adresse oder am Namen erkannt und nicht doppelt angelegt. Die Prüfung nennt jeden so gefundenen Kontakt, sodass eine falsche Zuordnung vor dem Import auffällt; ein Kontakt, den dieselbe Arbeitsmappe in einer früheren Zeile anlegt, wird nicht aufgeführt. <!-- requirement 222, decision 640 -->
 - Nicht importiert werden offene Posten, Buchungen und WEG-Daten; erfassen Sie Salden zum Stichtag danach.
 - Die Datei wird nicht gespeichert und nicht protokolliert.

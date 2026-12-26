@@ -39,6 +39,8 @@ public record TemplateFinding(
         FORBIDDEN_URL,
         UNKNOWN_VARIABLE,
         WRONG_KIND,
+        /** Loops inside loops multiply the work of every rendering. */
+        TOO_MANY_NESTED_LOOPS,
         RENDER_FAILED,
         /** The test render took longer than the preview limit; a warning, so saving stays possible (decision 618). */
         RENDER_TIMEOUT,

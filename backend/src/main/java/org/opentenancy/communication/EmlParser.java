@@ -8,8 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import jakarta.mail.Address;
 import jakarta.mail.BodyPart;
@@ -21,6 +19,7 @@ import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeUtility;
+import org.opentenancy.shared.text.HtmlText;
 
 /**
  * Reads an email saved as `.eml` file (requirement 093): subject, date, sender, recipients, the text and the
@@ -34,12 +33,6 @@ final class EmlParser {
     private static final int MAX_TEXT = 10_000;
     private static final int MAX_ADDRESSES = 500;
     private static final int MAX_DEPTH = 10;
-
-    private static final Pattern BLOCKS = Pattern.compile("(?is)<(script|style|head)[^>]*>.*?</\\1>");
-    private static final Pattern BREAKS = Pattern.compile("(?i)<br\\s*/?>|</(p|div|li|tr|h[1-6])>");
-    private static final Pattern TAGS = Pattern.compile("(?s)<[^>]*>");
-    private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(x?)([0-9a-fA-F]+);");
-    private static final Pattern BLANK_LINES = Pattern.compile("\\n[ \\t]*+(?:\\n[ \\t]*+){2,}+");
 
     private EmlParser() {
     }
@@ -84,7 +77,8 @@ final class EmlParser {
                     new ByteArrayInputStream(eml));
             Content content = new Content();
             collect(message, content, 0);
-            String text = content.plain != null ? content.plain : content.html != null ? toText(content.html) : null;
+            String text = content.plain != null || content.html == null ? content.plain
+                    : HtmlText.toText(content.html);
             // Without sender, subject and date it is no email (e.g. a renamed other file).
             if (message.getSubject() == null && message.getFrom() == null && message.getSentDate() == null) {
                 throw new UnreadableEmailException();
@@ -139,35 +133,6 @@ final class EmlParser {
         } else if (part.isMimeType("text/html") && content.html == null) {
             content.html = String.valueOf(part.getContent());
         }
-    }
-
-    /** Plain text of HTML: blocks without content removed, line breaks kept, tags dropped, entities decoded. */
-    static String toText(String html) {
-        String text = BLOCKS.matcher(html).replaceAll("");
-        text = BREAKS.matcher(text).replaceAll("\n");
-        text = TAGS.matcher(text).replaceAll("");
-        text = decodeEntities(text);
-        return BLANK_LINES.matcher(text.replace("\r", "")).replaceAll("\n\n").strip();
-    }
-
-    private static String decodeEntities(String text) {
-        Matcher numeric = NUMERIC_ENTITY.matcher(text);
-        StringBuilder decoded = new StringBuilder();
-        while (numeric.find()) {
-            int codePoint;
-            try {
-                codePoint = Integer.parseInt(numeric.group(2), numeric.group(1).isEmpty() ? 10 : 16);
-            } catch (NumberFormatException _) {
-                codePoint = '?';
-            }
-            String replacement = Character.isValidCodePoint(codePoint) ? Character.toString(codePoint) : "?";
-            numeric.appendReplacement(decoded, Matcher.quoteReplacement(replacement));
-        }
-        numeric.appendTail(decoded);
-        return decoded.toString().replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
-                .replace("&quot;", "\"").replace("&#39;", "'").replace("&auml;", "ä").replace("&ouml;", "ö")
-                .replace("&uuml;", "ü").replace("&Auml;", "Ä").replace("&Ouml;", "Ö").replace("&Uuml;", "Ü")
-                .replace("&szlig;", "ß").replace("&euro;", "€").replace("&amp;", "&");
     }
 
     private static byte[] bytes(Part part) throws MessagingException, IOException {

@@ -173,6 +173,10 @@ public class DocumentTextService {
         } catch (TextLayerReader.Unreadable e) {
             LOG.warn("Text of document {} not readable: {}", document.documentId(), e.code());
             texts.failed(document.documentId(), DocumentTextStatus.PENDING, e.code(), 1, clock.instant());
+        } catch (OutOfMemoryError _) {
+            // Never tried again: it would stop the texts of all other documents each time.
+            LOG.error("Text of document {} needs too much memory", document.documentId());
+            texts.failed(document.documentId(), DocumentTextStatus.PENDING, "ERROR", MAX_ATTEMPTS, clock.instant());
         } catch (RuntimeException e) {
             LOG.warn("Text of document {} not read", document.documentId(), e);
             texts.failed(document.documentId(), DocumentTextStatus.PENDING, "ERROR", MAX_ATTEMPTS, clock.instant());

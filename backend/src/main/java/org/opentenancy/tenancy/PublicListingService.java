@@ -120,7 +120,7 @@ class PublicListingService {
      * link again.
      */
     void apply(String token, Enquiry enquiry, boolean consent, String honeypot, String address) {
-        if (!perAddress.allow("apply:" + address)) {
+        if (!perAddress.allow("apply:" + RequestLimiter.network(address))) {
             throw tooMany();
         }
         if (honeypot != null && !honeypot.isBlank()) {
@@ -299,7 +299,7 @@ class PublicListingService {
     }
 
     private void limitReads(String address) {
-        if (!reads.allow("read:" + address)) {
+        if (!reads.allow("read:" + RequestLimiter.network(address))) {
             throw tooMany();
         }
     }

@@ -3,6 +3,11 @@ package org.opentenancy.documents;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -13,7 +18,11 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 
+import org.opentenancy.shared.pdf.PdfLimits;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
 import org.apache.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode;
@@ -30,6 +39,9 @@ public final class EInvoiceFiles {
 
     /** Larger embedded files are not invoices. */
     static final int MAX_XML_BYTES = 10 * 1024 * 1024;
+
+    /** Nodes of the tree of embedded files that are read; an invoice has one or two. */
+    private static final int MAX_NODES = 1000;
 
     private static final Set<String> EMBEDDED_NAMES = Set.of("factur-x.xml", "zugferd-invoice.xml",
             "xrechnung.xml", "zugferd_invoice.xml");
@@ -92,41 +104,60 @@ public final class EInvoiceFiles {
 
     /** The embedded invoice XML of a PDF/A-3, or null. */
     private static byte[] embedded(byte[] pdf) {
+        try {
+            PdfLimits.check(pdf);
+        } catch (PdfLimits.TooLargeException _) {
+            return null;
+        }
         try (PDDocument document = Loader.loadPDF(pdf)) {
             PDDocumentNameDictionary names = document.getDocumentCatalog().getNames();
             PDEmbeddedFilesNameTreeNode tree = names == null ? null : names.getEmbeddedFiles();
             if (tree == null) {
                 return null;
             }
-            return find(tree, 0);
+            return find(tree);
         } catch (IOException | RuntimeException _) {
             return null;
         }
     }
 
-    private static byte[] find(PDNameTreeNode<PDComplexFileSpecification> node, int depth) throws IOException {
-        if (depth > 8) {
-            return null;
-        }
-        Map<String, PDComplexFileSpecification> files = node.getNames();
-        if (files != null) {
-            for (Map.Entry<String, PDComplexFileSpecification> entry : files.entrySet()) {
-                PDComplexFileSpecification spec = entry.getValue();
-                String name = spec.getFilename() != null ? spec.getFilename() : entry.getKey();
-                PDEmbeddedFile file = spec.getEmbeddedFile();
-                if (name != null && file != null && EMBEDDED_NAMES.contains(name.toLowerCase(Locale.ROOT))) {
-                    try (InputStream in = file.createInputStream()) {
-                        byte[] xml = in.readNBytes(MAX_XML_BYTES + 1);
-                        return xml.length > MAX_XML_BYTES ? null : xml;
-                    }
-                }
+    /** Walks the tree of the embedded files; a damaged or made-up tree may contain the same node again and again. */
+    private static byte[] find(PDEmbeddedFilesNameTreeNode root) throws IOException {
+        Deque<PDNameTreeNode<PDComplexFileSpecification>> open = new ArrayDeque<>(List.of(root));
+        Set<COSBase> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        while (!open.isEmpty() && seen.size() < MAX_NODES) {
+            PDNameTreeNode<PDComplexFileSpecification> node = open.pop();
+            if (!seen.add(node.getCOSObject())) {
+                continue;
+            }
+            byte[] found = invoiceOf(node);
+            if (found != null) {
+                return found;
+            }
+            // Only as many children as are still read: each one is an object of its own.
+            COSArray kids = node.getCOSObject().getCOSArray(COSName.KIDS);
+            if (kids != null && kids.size() <= MAX_NODES) {
+                node.getKids().forEach(open::add);
             }
         }
-        if (node.getKids() != null) {
-            for (PDNameTreeNode<PDComplexFileSpecification> kid : node.getKids()) {
-                byte[] found = find(kid, depth + 1);
-                if (found != null) {
-                    return found;
+        return null;
+    }
+
+    /** The invoice of one node; only unpacked or packed as usual, the size of other filters is not limited. */
+    private static byte[] invoiceOf(PDNameTreeNode<PDComplexFileSpecification> node) throws IOException {
+        Map<String, PDComplexFileSpecification> files = node.getNames();
+        if (files == null) {
+            return null;
+        }
+        for (Map.Entry<String, PDComplexFileSpecification> entry : files.entrySet()) {
+            PDComplexFileSpecification spec = entry.getValue();
+            String name = spec.getFilename() != null ? spec.getFilename() : entry.getKey();
+            PDEmbeddedFile file = spec.getEmbeddedFile();
+            if (name != null && file != null && EMBEDDED_NAMES.contains(name.toLowerCase(Locale.ROOT))
+                    && file.getFilters().stream().allMatch(COSName.FLATE_DECODE::equals)) {
+                try (InputStream in = file.createInputStream()) {
+                    byte[] xml = in.readNBytes(MAX_XML_BYTES + 1);
+                    return xml.length > MAX_XML_BYTES ? null : xml;
                 }
             }
         }

@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 
 import org.opentenancy.metering.MeteringRepository.FileProfile;
 import org.opentenancy.shared.importing.ImportTable;
+import org.opentenancy.shared.text.Decimals;
 
 /**
  * A consumption file of a metering company without the web service (requirement 183, decision 522): one row per
@@ -153,7 +154,7 @@ final class ConsumptionFile {
             text = text.replace(',', '.');
         }
         try {
-            return new BigDecimal(text);
+            return Decimals.parse(text);
         } catch (NumberFormatException _) {
             return null;
         }

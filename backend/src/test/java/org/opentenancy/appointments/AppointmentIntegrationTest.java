@@ -114,6 +114,8 @@ class AppointmentIntegrationTest {
         assertThat(mvc.get().uri(path).exchange()).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(mvc.get().uri("/api/v1/calendar/feed/unknown-token-1234567890.ics").exchange())
                 .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get().uri("/api/v1/calendar/feed/" + "x".repeat(4000) + ".ics").exchange())
+                .hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test

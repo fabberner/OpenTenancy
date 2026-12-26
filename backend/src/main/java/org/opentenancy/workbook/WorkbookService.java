@@ -21,6 +21,7 @@ import org.opentenancy.property.PropertyWorkbook;
 import org.opentenancy.property.PropertyWorkbook.Units;
 import org.opentenancy.shared.api.FieldValidationException;
 import org.opentenancy.shared.importing.ImportTable;
+import org.opentenancy.shared.text.Decimals;
 import org.opentenancy.tenancy.LeaseWorkbook;
 import org.opentenancy.tenancy.LeaseWorkbook.LeaseRow;
 import org.opentenancy.workbook.WorkbookSheet.Column;
@@ -272,7 +273,7 @@ class WorkbookService {
             String normalized = value.contains(",") && value.lastIndexOf(',') > value.lastIndexOf('.')
                     ? value.replace(".", "").replace(',', '.') : value.replace(",", "");
             try {
-                return new BigDecimal(normalized);
+                return Decimals.parse(normalized);
             } catch (NumberFormatException _) {
                 throw new FieldValidationException(column, "Amount");
             }
