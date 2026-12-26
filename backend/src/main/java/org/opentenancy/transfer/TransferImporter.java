@@ -353,7 +353,9 @@ class TransferImporter {
         if (type.isArray()) {
             List<Object> items = new ArrayList<>();
             value.forEach(item -> items.add(item.isNull() ? null : item.asString()));
-            return field.getDataType().convert(items.toArray(new String[0]));
+            // As one value: an array alone would be taken as several values, each converted to the whole array.
+            Object all = items.toArray(new String[0]);
+            return field.getDataType().convert(all);
         }
         Object raw = value.isNumber() ? value.decimalValue() : value.isBoolean() ? value.asBoolean()
                 : value.asString();
