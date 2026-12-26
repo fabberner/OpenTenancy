@@ -59,6 +59,12 @@ class RowLevelSecurityIntegrationTest {
         assertThat(role.value2()).isFalse();
     }
 
+    /** ADR-066: a plan made for one organization is not used for another one of a different size. */
+    @Test
+    void statementsArePlannedForTheOrganizationTheyRunFor() {
+        assertThat(dsl.fetchValue("SHOW plan_cache_mode")).isEqualTo("force_custom_plan");
+    }
+
     @Test
     void withoutTenantNoRowsAreVisible() {
         assertThat(dsl.fetchCount(ORGANIZATION)).isZero();
