@@ -49,7 +49,10 @@ test.describe('document types', () => {
       // Requirement 194: in the "⋮" menu of the row.
       await row.getByRole('button', { name: MORE }).first().click();
       await page.getByRole('menu').locator('[data-testid^="document-delete-"]').click();
+      // The table is hidden from roles while the dialog closes, so the row alone does not show the deletion.
+      const deleted = page.waitForResponse((r) => r.request().method() === 'DELETE');
       await byTestId(page, 'confirm-ok').click();
+      expect((await deleted).status()).toBe(204);
       await expect(row).toHaveCount(0);
     }
   });

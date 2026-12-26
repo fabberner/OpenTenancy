@@ -25,7 +25,10 @@ test.describe('tasks', () => {
     // Requirement 042: the number is readable in light and dark mode.
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme });
-      expect(await badgeContrast(page)).toBeGreaterThanOrEqual(4.5);
+      // The badge is drawn anew with a new number; without its element there are no colours for a moment.
+      await expect(async () => {
+        expect(await badgeContrast(page)).toBeGreaterThanOrEqual(4.5);
+      }).toPass({ timeout: 5_000 });
     }
     await page.emulateMedia({ colorScheme: null });
 

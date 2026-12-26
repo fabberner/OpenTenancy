@@ -1,4 +1,4 @@
-import { Page, expect, test } from '@playwright/test';
+import { Locator, Page, expect, test } from '@playwright/test';
 
 import { keepLanguageInBrowser } from './support/language';
 import { USERS, login } from './support/login';
@@ -79,19 +79,19 @@ test.describe('properties', { tag: '@core' }, () => {
     await expect(country.locator('.ot-flag-value .ot-flag-name')).toHaveText('Deutschland');
     await expect(country.locator('ot-flag img')).toBeVisible();
     // The trigger of the country is as high as the trigger of a one-line field of the same dialog.
-    const trigger = await country.locator('.mat-mdc-select-trigger').boundingBox();
-    const oneLine = await byTestId(page, 'property-responsible')
-      .locator('.mat-mdc-select-trigger')
-      .boundingBox();
-    expect(Math.abs((trigger?.height ?? 0) - (oneLine?.height ?? 0))).toBeLessThanOrEqual(2);
+    // Layout heights: the bounding box is scaled while the dialog opens.
+    const height = (field: Locator) =>
+      field.locator('.mat-mdc-select-trigger').evaluate((e) => (e as HTMLElement).offsetHeight);
+    const oneLine = await height(byTestId(page, 'property-responsible'));
+    expect(oneLine).toBeGreaterThan(0);
+    expect(Math.abs((await height(country)) - oneLine)).toBeLessThanOrEqual(2);
 
     // A long name stays on one line too, shortened with "…", the full name in the tooltip.
     await country.click();
     await page.getByRole('option', { name: 'Vereinigtes Königreich' }).click();
     const name = country.locator('.ot-flag-value .ot-flag-name');
     await expect(name).toHaveText('Vereinigtes Königreich');
-    const longTrigger = await country.locator('.mat-mdc-select-trigger').boundingBox();
-    expect(Math.abs((longTrigger?.height ?? 0) - (oneLine?.height ?? 0))).toBeLessThanOrEqual(2);
+    expect(Math.abs((await height(country)) - oneLine)).toBeLessThanOrEqual(2);
     await expect(name).toHaveCSS('text-overflow', 'ellipsis');
     expect(await name.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
     await name.hover();

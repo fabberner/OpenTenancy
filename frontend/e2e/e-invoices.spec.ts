@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { Page, expect, test } from '@playwright/test';
 
+import { callApi, callApiJson } from './support/api';
 import { USERS, login } from './support/login';
 
 /** The demo XRechnung of Hausmeisterservice Schmidt GmbH for Lindenhof, with its own invoice number. */
@@ -45,7 +46,8 @@ test.describe('E-invoices', () => {
       (r) => r.url().includes('/document') && r.request().method() === 'POST',
     );
     await byTestId(page, 'bill-save').click();
-    expect((await attached).status()).toBe(200);
+    const saved = await attached;
+    expect(saved.status()).toBe(200);
 
     // The XML stays the original; the bill links the readable PDF view.
     const listed = page.waitForResponse(
@@ -64,6 +66,11 @@ test.describe('E-invoices', () => {
       buffer: demoInvoice(invoiceNumber),
     });
     await expect(byTestId(page, 'bill-e-invoice-duplicate')).toBeVisible();
+
+    // Voided again: the last bill of the vendor proposes the cost type elsewhere (paperless.spec.ts).
+    const bill = `/api/v1/bills/${/\/bills\/(\d+)\/document/.exec(saved.url())![1]}`;
+    const { version } = await callApiJson<{ version: number }>(page, 'GET', bill);
+    expect(await callApi(page, 'POST', `${bill}/void`, { version })).toBe(200);
   });
 
   test('a file that is no e-invoice is named', async ({ page }) => {

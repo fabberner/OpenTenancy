@@ -18,7 +18,7 @@ export default defineConfig({
   globalSetup: './e2e/support/global-setup.ts',
   fullyParallel: true,
   // A freshly started stack answers slowly at first; a timeout would skip the tests' clean-up and leave data behind.
-  timeout: 60_000,
+  timeout: 90_000,
   forbidOnly: isCi,
   retries: isCi ? 2 : 0,
   // In CI also JUnit XML for the check "Test report" (ADR-026); E2E_JUNIT_FILE names the file of a shard.
@@ -33,6 +33,9 @@ export default defineConfig({
     baseURL: externalBaseUrl ?? `http://localhost:${port}`,
     storageState: noTourState(externalBaseUrl ?? `http://localhost:${port}`),
     trace: 'on-first-retry',
+    // Angular Material goes without animations then: a dialog moves the focus to its first field only after its
+    // animation, on a busy computer while the test types in another field already.
+    contextOptions: { reducedMotion: 'reduce' },
     // Requirement 117: the service worker of the production build would answer requests that tests route or
     // count; e2e/pwa.spec.ts allows it for its own tests.
     serviceWorkers: 'block',
@@ -43,7 +46,13 @@ export default defineConfig({
    */
   projects: [
     // The scenarios (requirement 162) run on their own: npm run e2e:scenarios.
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: 'scenarios/**' },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: 'scenarios/**',
+      // A busy computer needs more than the 5 s of Playwright, above all for the login; as in the other browsers.
+      expect: { timeout: 15_000 },
+    },
     /*
      * Requirement 162: whole business processes across several users, one after another (they share the demo
      * users), with a long timeout and a trace of every failure.
