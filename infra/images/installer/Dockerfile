@@ -3,7 +3,7 @@
 #   docker run --rm -v "$PWD:/out" ghcr.io/fabberner/opentenancy-installer:<version>
 #   docker build -f infra/images/installer/Dockerfile .
 
-FROM busybox:1.37
+FROM busybox:1.38
 ARG APP_VERSION=0.0.0-dev
 LABEL org.opencontainers.image.title="opentenancy-installer" \
       org.opencontainers.image.version="${APP_VERSION}" \
