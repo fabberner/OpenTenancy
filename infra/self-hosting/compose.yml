@@ -1,7 +1,9 @@
 # Property Management – self-hosted installation (requirement 081, ADR-036).
 # Settings and secrets come from .env, written by setup.sh; do not edit the services here, updates replace this
 # file. Only Caddy publishes ports (ports-caddy.yml or ports-external.yml, chosen by COMPOSE_FILE in .env); all
-# other services talk on the internal network.
+# other services talk on internal networks, each only with the services it needs: "internal" for the web services,
+# "database" for the database and its users, "storage" and "ocr" (without a way out) for the document storage and the
+# text recognition.
 name: opentenancy
 
 x-service: &service
@@ -44,7 +46,7 @@ x-backup-env: &backup-env
 services:
   caddy:
     <<: *service
-    image: caddy:2.10.2-alpine
+    image: caddy:2.11.9-alpine
     environment:
       OT_HOST: ${OT_HOST:?OT_HOST is missing in .env}
       OT_TLS_MODE: ${OT_TLS_MODE:-caddy}
@@ -89,6 +91,7 @@ services:
 
   backend:
     <<: *service
+    networks: [internal, database, storage, ocr]
     image: ${OT_IMAGES:-ghcr.io/fabberner/opentenancy}-backend:${OT_VERSION}
     environment:
       TZ: UTC
@@ -161,6 +164,7 @@ services:
 
   keycloak:
     <<: *service
+    networks: [internal, database]
     image: quay.io/keycloak/keycloak:26.8.2-4
     # Production mode; the realm is imported on the first start only (an existing realm is kept).
     command: ["start", "--import-realm"]
@@ -214,6 +218,7 @@ services:
 
   db:
     <<: *service
+    networks: [database]
     image: ${OT_IMAGES:-ghcr.io/fabberner/opentenancy}-postgres:${OT_VERSION}
     # WAL archiving to the backup target (requirement 082); off with BACKUP_TARGET=none.
     environment:
@@ -243,6 +248,7 @@ services:
   # socket; rclone copies the documents. Writes /backup-status/status.json for the application.
   backup:
     <<: *service
+    networks: [database, storage]
     image: ${OT_IMAGES:-ghcr.io/fabberner/opentenancy}-postgres:${OT_VERSION}
     environment:
       <<: *backup-env
@@ -274,6 +280,7 @@ services:
 
   storage:
     <<: *service
+    networks: [storage]
     image: chrislusf/seaweedfs:4.57
     command:
       - server
@@ -296,9 +303,10 @@ services:
           memory: 512m
 
   # Text recognition for scans and photos (requirement 168, ADR-051): profile "ocr" (COMPOSE_PROFILES in .env).
-  # Receives files from the backend only, keeps nothing, needs no network beyond the internal one.
+  # Receives files from the backend only, keeps nothing, reaches no other service and no other network.
   ocr:
     <<: *service
+    networks: [ocr]
     profiles: [ocr]
     image: ${OT_IMAGES:-ghcr.io/fabberner/opentenancy}-ocr:${OT_VERSION}
     read_only: true
@@ -313,6 +321,12 @@ services:
 
 networks:
   internal: {}
+  # Not "internal: true": the database archives to the backup target (requirement 082).
+  database: {}
+  storage:
+    internal: true
+  ocr:
+    internal: true
 
 volumes:
   # The database volume has a fixed name in .env: restore.sh switches the installation to a restored volume and

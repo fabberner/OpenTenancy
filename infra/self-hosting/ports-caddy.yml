@@ -1,7 +1,9 @@
 # TLS mode "caddy" (requirement 081, Q9): Caddy answers on 80 and 443 and gets the certificate from Let's Encrypt.
+# IPv4 only: for IPv6 Docker replaces the address of the client by its own private one, and the rule for private networks
+# (Keycloak administration) could not tell them apart. README.md, "IPv6", says how to publish it.
 services:
   caddy:
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+      - "0.0.0.0:443:443/udp"

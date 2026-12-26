@@ -361,7 +361,15 @@ Elastic Common Schema mit denselben Feldern.
   Keycloak-Konsole an.
 
 Die Keycloak-Konsole erreichen Sie nur aus privaten Netzen. Sie liegt unter `https://<Host>/auth/admin`, mit dem
-Benutzer `admin` und dem Passwort `KEYCLOAK_ADMIN_PASSWORD` aus `.env`. Anfragen aus dem Internet erhalten 403.
+Benutzer `admin` und dem Passwort `KEYCLOAK_ADMIN_PASSWORD` aus `.env`. Anfragen aus dem Internet erhalten 403. Dafür
+braucht es die echte Adresse des Besuchers:
+
+- **Docker Desktop und Docker ohne Root-Rechte (rootless)** verbergen sie, jeder Besucher scheint dann aus einem privaten
+  Netz zu kommen. Verwenden Sie für eine Installation im Internet Docker Engine unter Linux; sonst warnt die Einrichtung.
+- **IPv6:** Die Modi `caddy` und `lan` öffnen ihre Ports nur über IPv4, denn Docker verbirgt auch die Adresse von
+  IPv6-Besuchern. Der DNS-Eintrag des Hostnamens sollte vom Typ A sein, ohne AAAA. Wer IPv6 anbieten will, legt eine
+  Datei `ipv6.yml` mit `networks: {internal: {enable_ipv6: true}}` und den Ports aus `ports-caddy.yml` mit `[::]:` statt
+  `0.0.0.0:` an, nennt sie in `COMPOSE_FILE` in `.env` und prüft von außen, dass `/auth/admin` über IPv6 403 ergibt.
 
 ## Sicherheit
 

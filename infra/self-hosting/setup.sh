@@ -92,6 +92,10 @@ ask_settings() {
         caddy)
             COMPOSE_FILE=compose.yml:ports-caddy.yml
             OT_HTTP_PORT=${OT_HTTP_PORT:-8080}
+            if client_addresses_hidden; then
+                warn "This Docker (Docker Desktop or rootless) hides the addresses of visitors. The Keycloak administration /auth/admin is then reachable from the internet, protected by its password only. Use Docker Engine with root on Linux for an installation on the internet."
+                confirm "Continue anyway?" || die "Stopped."
+            fi
             address=$(resolve_host "$OT_HOST")
             if [ -z "$address" ]; then
                 warn "$OT_HOST does not resolve. Let's Encrypt needs a DNS record pointing to this machine."

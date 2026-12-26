@@ -117,6 +117,17 @@ fi
 published=$(docker ps --filter "label=com.docker.compose.project=$OT_PROJECT" --format '{{.Label "com.docker.compose.service"}} {{.Ports}}' \
     | grep -- '->' | awk '{ print $1 }' | sort -u | tr '\n' ' ')
 [ "$published" = "caddy mail " ] || fail "services with published ports: $published"
+if [ "$mode" != external ] && docker ps --filter "label=com.docker.compose.project=$OT_PROJECT" \
+    --filter "label=com.docker.compose.service=caddy" --format '{{.Ports}}' | grep -qF '[::]'; then
+    fail "Caddy is published on IPv6, where the client address is lost"
+fi
+# Each service reaches only the services it needs.
+if compose exec -T frontend wget -q -T 3 -O /dev/null http://storage:8333/healthz 2>/dev/null; then
+    fail "the frontend reaches the document storage"
+fi
+if compose exec -T caddy nc -z -w 3 db 5432 2>/dev/null; then
+    fail "Caddy reaches the database"
+fi
 [ "$(compose exec -T backup jq -r .target /backup-status/status.json)" = none ] || fail "backup status without target"
 # Requirement 188 (ADR-061): the backend migrates as ot_owner without superuser rights and has no superuser password.
 [ "$(compose exec -T db psql -X -q -t -A -U ot -d opentenancy \
@@ -161,6 +172,12 @@ else
     status=$(fetch -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.7' "$base/auth/admin/")
     [ "$status" != 403 ] || fail "a client set its own address with X-Forwarded-For"
 fi
+# Path parameters would pass the rule for the administration, because Keycloak ignores them.
+for path in '/auth/admin;x=1/master/console/' '/auth/admin%3Bx=1/master/console/' '/auth;x=1/admin/' \
+    '/auth/realms/master;x=1/.well-known/openid-configuration'; do
+    status=$(fetch --path-as-is -o /dev/null -w '%{http_code}' "$base$path")
+    [ "$status" = 400 ] || fail "$path gave $status"
+done
 # Decision 543: setup switches on the brute-force protection of the master realm.
 # shellcheck disable=SC2016 # expanded inside the container
 compose exec -T keycloak sh -c '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080/auth \

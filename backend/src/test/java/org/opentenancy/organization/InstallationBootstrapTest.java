@@ -39,6 +39,8 @@ class InstallationBootstrapTest {
         assertThatThrownBy(() -> InstallationBootstrap.requireRealSecrets(name -> Optional.of(
                 name.equals("app.documents.storage.secret-key") ? "CHANGE-ME" : "x")))
                 .hasMessageContaining("secret-key");
+        assertThatThrownBy(() -> InstallationBootstrap.requireRealSecrets(name -> Optional.of(
+                name.equals("app.secret-key") ? "change-me" : "x"))).hasMessageContaining("app.secret-key");
         InstallationBootstrap.requireRealSecrets(name -> Optional.of("Kq8wP2xV"));
     }
 

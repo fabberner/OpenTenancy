@@ -340,7 +340,15 @@ invitation, roles, portal access) and the start with version. For a log collecto
   `COMPOSE_FILE` in `.env`; the realm keeps the old address, so update its redirect URIs in the Keycloak console.
 
 The Keycloak console (`https://<host>/auth/admin`, user `admin`, password `KEYCLOAK_ADMIN_PASSWORD` in `.env`) is
-reachable only from private networks. Requests from the internet get 403.
+reachable only from private networks. Requests from the internet get 403. This needs the real address of the visitor:
+
+- **Docker Desktop and rootless Docker** hide it, every visitor then seems to come from a private network. Use Docker
+  Engine on Linux for an installation on the internet; setup warns otherwise.
+- **IPv6:** the modes `caddy` and `lan` publish their ports on IPv4 only, because Docker hides the address of IPv6
+  visitors as well. A DNS record for the host name should be of type A, without AAAA. To offer IPv6, add a file
+  `ipv6.yml` with `networks: {internal: {enable_ipv6: true}}` and the ports of `ports-caddy.yml` with `[::]:` in front
+  instead of `0.0.0.0:`, name it in `COMPOSE_FILE` in `.env`, and check that `/auth/admin` gives 403 over IPv6 from
+  outside.
 
 ## Security
 
@@ -351,6 +359,8 @@ reachable only from private networks. Requests from the internet get 403.
   on). Do not forward `/auth/admin` in your own reverse proxy.
 - **Publishing the portal:** tenants and owners reach the portal under the same host name. Publish only port 443
   (mode `caddy`) or your reverse proxy; the database, Keycloak and the document storage have no ports.
+  Inside, the services are on separate networks: only the application and Keycloak reach the database, only the
+  application and the backup reach the documents, and the text recognition reaches nothing.
 - **`.env`:** contains all secrets. Keep it readable only by you (mode 600) and back it up separately with the backup
   key.
 - **The machine:** keep the operating system and Docker up to date, and allow SSH only with keys.

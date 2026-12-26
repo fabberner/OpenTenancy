@@ -559,6 +559,10 @@ jobs:
             trivy image --quiet --ignorefile .trivyignore --ignore-unfixed --skip-files /usr/local/bin/gosu \
               --severity CRITICAL --exit-code 1 "$image"
           done
+          # The images of others in the self-hosting package: reported, a fix comes with their next version (Dependabot).
+          sed -nE 's/^ *image: ([a-z][^$ ]*)$/\1/p' infra/self-hosting/compose.yml | sort -u | while read -r image; do
+            trivy image --quiet --ignorefile .trivyignore --ignore-unfixed --severity HIGH,CRITICAL "$image"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ github.actor != 'nektos/act' }}
         with:

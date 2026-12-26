@@ -43,7 +43,7 @@ class InstallationBootstrap implements ApplicationRunner {
 
     /** Settings that hold secrets and must not keep a placeholder in production. */
     static final List<String> SECRETS = List.of("spring.datasource.password", "spring.liquibase.password",
-            "app.documents.storage.secret-key", "spring.mail.password");
+            "app.documents.storage.secret-key", "spring.mail.password", "app.secret-key");
     private static final List<String> PLACEHOLDERS = List.of("change-me", "dev_only");
 
     private final Environment environment;

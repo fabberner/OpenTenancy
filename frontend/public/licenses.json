@@ -482,19 +482,19 @@
     },
     {
       "name": "org.apache.tomcat.embed:tomcat-embed-core",
-      "version": "11.0.27",
+      "version": "11.0.29",
       "license": "Apache License, Version 2.0 OR Eclipse Public License - v 2.0",
       "url": "https://tomcat.apache.org/"
     },
     {
       "name": "org.apache.tomcat.embed:tomcat-embed-el",
-      "version": "11.0.27",
+      "version": "11.0.29",
       "license": "Apache License, Version 2.0",
       "url": "https://tomcat.apache.org/"
     },
     {
       "name": "org.apache.tomcat.embed:tomcat-embed-websocket",
-      "version": "11.0.27",
+      "version": "11.0.29",
       "license": "Apache License, Version 2.0",
       "url": "https://tomcat.apache.org/"
     },

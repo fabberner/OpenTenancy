@@ -3,7 +3,7 @@
 services:
   backup-seaweed:
     image: chrislusf/seaweedfs:4.57
-    networks: [internal]
+    networks: [database]
     command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data", "-volume.max=0",
               "-master.volumeSizeLimitMB=64"]
     volumes:
@@ -16,7 +16,7 @@ services:
       retries: 30
   backup-bucket:
     image: chrislusf/seaweedfs:4.57
-    networks: [internal]
+    networks: [database]
     # Idempotent: a later start of the stack finds the bucket.
     entrypoint: ["sh", "-c", "echo 's3.bucket.create -name ot-backup' | weed shell -master=backup-seaweed:9333; exit 0"]
     restart: "no"
@@ -24,8 +24,8 @@ services:
       backup-seaweed:
         condition: service_healthy
   backup-s3:
-    image: caddy:2.10.2-alpine
-    networks: [internal]
+    image: caddy:2.11.9-alpine
+    networks: [database]
     command: ["caddy", "reverse-proxy", "--from", "https://backup-s3", "--to", "backup-seaweed:8333", "--internal-certs"]
     depends_on:
       backup-seaweed:

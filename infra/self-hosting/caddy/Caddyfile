@@ -21,8 +21,12 @@
 		path /auth/admin /auth/admin/* /auth/realms/master /auth/realms/master/*
 		not client_ip private_ranges
 	}
-	# route keeps the order: the block comes before the proxies.
+	# Keycloak drops path parameters ("/auth/admin;x=1/…") before it looks up the page, the rule above does not. The
+	# login never uses them, so they are refused.
+	@pathParameters path_regexp (?i)^/auth.*;
+	# route keeps the order: the blocks come before the proxies.
 	route {
+		respond @pathParameters "Bad Request" 400
 		respond @publicAdmin "Forbidden" 403
 		# Only the address determined above goes on (ADR-059): Keycloak and the backend see exactly one client.
 		reverse_proxy /auth/* keycloak:8080 {
