@@ -1372,7 +1372,7 @@
     },
     {
       "name": "@codemirror/view",
-      "version": "6.44.3",
+      "version": "6.44.4",
       "license": "MIT",
       "url": "git+https://code.haverbeke.berlin/codemirror/view"
     },
@@ -1456,7 +1456,7 @@
     },
     {
       "name": "angular-auth-oidc-client",
-      "version": "22.0.3",
+      "version": "22.0.4",
       "license": "MIT",
       "url": "https://github.com/damienbod/angular-auth-oidc-client"
     },
@@ -1558,7 +1558,7 @@
     },
     {
       "name": "marked",
-      "version": "18.4.2",
+      "version": "18.4.4",
       "license": "MIT",
       "url": "https://github.com/markedjs/marked"
     },
