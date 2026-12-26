@@ -373,6 +373,7 @@ Result as document and ADR, no code.
 - [ ] Bank connection (FinTS/PSD2 provider) – postponed on 2026-11-19; CSV/CAMT import stays
 - [ ] VAT for commercial leases with VAT option (decision 20, postponed in Phase 5)
 - [ ] Legal rules for Austria and Switzerland (needs a domain source)
+- [ ] Faster open items for large portfolios: list, totals and export run several queries per lease (13–16 s for 2,000 leases); load the leases in sets, amounts unchanged and checked by tests (agreed 2026-12-26, after the publication)
 
 ## Procedure per phase
 Applies from Phase 2 on. Phase 1 is finished feature by feature (see below).
