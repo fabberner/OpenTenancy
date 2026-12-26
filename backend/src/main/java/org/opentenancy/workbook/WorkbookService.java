@@ -84,19 +84,20 @@ class WorkbookService {
     }
 
     /** Runs the import and rolls it back: what the import would create and which rows have problems. */
-    Outcome check(byte[] file) {
+    Outcome check(byte[] file, boolean mayManageAccounts) {
         return transaction.execute(status -> {
-            Outcome outcome = run(file);
+            Outcome outcome = run(file, mayManageAccounts);
             status.setRollbackOnly();
             return outcome;
         });
     }
 
-    Outcome importWorkbook(byte[] file) {
-        return transaction.execute(_ -> run(file));
+    /** Bank accounts are created and assigned only by users who manage them ({@code mayManageAccounts}). */
+    Outcome importWorkbook(byte[] file, boolean mayManageAccounts) {
+        return transaction.execute(_ -> run(file, mayManageAccounts));
     }
 
-    private Outcome run(byte[] file) {
+    private Outcome run(byte[] file, boolean mayManageAccounts) {
         Map<String, ImportTable> sheets = ImportTable.readSheets(file);
         List<Problem> problems = new ArrayList<>();
         Units units = properties.importUnits(file);
@@ -113,6 +114,10 @@ class WorkbookService {
             for (int i = 0; i < table.rows().size(); i++) {
                 Row row = new Row(sheet, i + 2, table.rows().get(i), columns);
                 if (row.empty()) {
+                    continue;
+                }
+                if (sheet == WorkbookSheet.ACCOUNTS && !mayManageAccounts) {
+                    problems.add(new Problem(sheet.name(), row.number(), null, "Forbidden"));
                     continue;
                 }
                 List<Found> found = new ArrayList<>();

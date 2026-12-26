@@ -549,6 +549,7 @@
         "ACCOUNTS": "Bankkonten"
       },
       "codes": {
+        "Forbidden": "Bankkonten legen nur Administratoren und Buchhaltung an",
         "PropertyExists": "Liegenschaft nicht gefunden",
         "UnitExists": "Einheit nicht gefunden",
         "ContactExists": "Mieter nicht gefunden – im Blatt Mieter eintragen",

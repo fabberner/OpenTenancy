@@ -4,7 +4,7 @@ Bestände aus einem anderen Programm oder aus Excel übernehmen Sie auf drei Weg
 
 ## Wer darf das? {#permissions}
 
-**Administratoren**, **Objektbetreuer** und **Sachbearbeiter**.
+**Administratoren**, **Objektbetreuer** und **Sachbearbeiter**. Zeilen des Blatts **Bankkonten** werden nur für Benutzer importiert, die auch die Bankkonten der Organisation verwalten dürfen (Administratoren, Buchhaltung); für andere nennt die Prüfung sie als nicht importiert.
 
 <!-- requirement 156 -->
 

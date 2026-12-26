@@ -4,7 +4,7 @@ You take over data from another program or from Excel in three ways: a **whole p
 
 ## Who may do this? {#permissions}
 
-**Administrators**, **property managers** and **clerks**.
+**Administrators**, **property managers** and **clerks**. Rows of the sheet **Bank accounts** are imported only for users who may also manage the bank accounts of the organization (administrators, accounting); for others the check names them as not imported.
 
 <!-- requirement 156 -->
 

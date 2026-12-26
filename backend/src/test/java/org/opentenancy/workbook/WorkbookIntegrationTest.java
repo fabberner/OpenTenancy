@@ -4,6 +4,7 @@ import static org.opentenancy.jooq.Tables.BUILDING;
 import static org.opentenancy.jooq.Tables.CONTACT;
 import static org.opentenancy.jooq.Tables.LEASE;
 import static org.opentenancy.jooq.Tables.MANAGED_BANK_ACCOUNT;
+import static org.opentenancy.jooq.Tables.MANAGED_BANK_ACCOUNT_PROPERTY;
 import static org.opentenancy.jooq.Tables.METER;
 import static org.opentenancy.jooq.Tables.METER_READING;
 import static org.opentenancy.jooq.Tables.OWNERSHIP;
@@ -53,12 +54,14 @@ class WorkbookIntegrationTest {
 
     private long tenant;
     private TestUser clerk;
+    private TestUser admin;
     private TestUser reader;
 
     @BeforeEach
     void organization() {
         tenant = database.createOrganization("Workbook " + UUID.randomUUID());
         clerk = database.createUser(tenant, "CLERK");
+        admin = database.createUser(tenant, "ADMIN");
         reader = database.createUser(tenant, "READONLY");
     }
 
@@ -78,7 +81,7 @@ class WorkbookIntegrationTest {
     void checkSavesNothingAndTheImportCreatesEverySheetExceptRowsWithProblems() {
         byte[] workbook = workbook();
 
-        String checked = body(post(BASE + "/check", workbook));
+        String checked = body(post(BASE + "/check", workbook, admin));
         assertThat(JsonPath.<Integer>read(checked, "$.properties")).isEqualTo(1);
         assertThat(JsonPath.<Integer>read(checked, "$.units")).isEqualTo(2);
         assertThat(JsonPath.<Integer>read(checked, "$.created.LEASES")).isEqualTo(1);
@@ -88,7 +91,7 @@ class WorkbookIntegrationTest {
         assertThat(count(PROPERTY)).isZero();
         assertThat(count(CONTACT)).isZero();
 
-        String imported = body(post(BASE, workbook));
+        String imported = body(post(BASE, workbook, admin));
         assertThat(JsonPath.<Map<String, Integer>>read(imported, "$.created"))
                 .containsEntry("OWNERS", 1).containsEntry("TENANTS", 2).containsEntry("LEASES", 1)
                 .containsEntry("METERS", 1).containsEntry("ACCOUNTS", 1);
@@ -155,6 +158,31 @@ class WorkbookIntegrationTest {
         assertThat(result).hasStatus(HttpStatus.CREATED);
         return ((Number) JsonPath.read(new String(result.getResponse().getContentAsByteArray(),
                 StandardCharsets.UTF_8), "$.id")).longValue();
+    }
+
+    @Test
+    void bankAccountsNeedTheAccountingSettings() {
+        String imported = body(post(BASE, workbook()));
+
+        assertThat(JsonPath.<List<String>>read(imported, "$.problems[?(@.sheet == 'ACCOUNTS')].code"))
+                .containsExactly("Forbidden");
+        assertThat(JsonPath.<Map<String, Integer>>read(imported, "$.created")).containsEntry("LEASES", 1)
+                .doesNotContainKey("ACCOUNTS");
+        assertThat(count(MANAGED_BANK_ACCOUNT)).isZero();
+    }
+
+    @Test
+    void anAccountServingAllPropertiesIsNotNarrowedToOne() {
+        assertThat(mvc.post().uri("/api/v1/bank-accounts").header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name": "Alle Mieten", "iban": "DE02120300000000202051", "propertyIds": []}
+                        """).exchange()).hasStatus(HttpStatus.CREATED);
+
+        assertThat(JsonPath.<Map<String, Integer>>read(body(post(BASE, workbook(), admin)), "$.created"))
+                .containsEntry("ACCOUNTS", 1);
+
+        assertThat(count(MANAGED_BANK_ACCOUNT)).isEqualTo(1);
+        assertThat(count(MANAGED_BANK_ACCOUNT_PROPERTY)).isZero();
     }
 
     @Test

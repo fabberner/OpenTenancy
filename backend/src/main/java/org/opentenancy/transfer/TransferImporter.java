@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -65,11 +66,19 @@ class TransferImporter {
         static final Inserted FAILED = new Inserted(null, false);
     }
 
-    /** The new ids by table and old id, and the old ids of the rows left out on purpose. */
-    private record Progress(Map<String, Map<Long, Long>> ids, Map<String, Set<Long>> leftOut) {
+    /**
+     * The new ids by table and old id, the old ids of the rows left out on purpose, and the ids of rows the
+     * organization had already.
+     */
+    private record Progress(Map<String, Map<Long, Long>> ids, Map<String, Set<Long>> leftOut,
+            Map<String, Set<Long>> matched) {
 
         Long id(String table, long old) {
             return ids.getOrDefault(table, Map.of()).get(old);
+        }
+
+        boolean created(String table, long id) {
+            return !matched.getOrDefault(table, Set.of()).contains(id);
         }
 
         boolean leftOut(String table, long old) {
@@ -79,14 +88,17 @@ class TransferImporter {
 
     private final DSLContext dsl;
     private final TransferTables tables;
+    private final PlainReferences plain;
     private final DocumentFiles files;
     private final ObjectMapper json;
     private final TransactionTemplate savepoint;
 
-    TransferImporter(DSLContext dsl, TransferTables tables, DocumentFiles files, ObjectMapper json,
+    TransferImporter(DSLContext dsl, TransferTables tables, PlainReferences plain, DocumentFiles files,
+            ObjectMapper json,
             org.springframework.transaction.PlatformTransactionManager transactions) {
         this.dsl = dsl;
         this.tables = tables;
+        this.plain = plain;
         this.files = files;
         this.json = json;
         this.savepoint = new TransactionTemplate(transactions);
@@ -112,7 +124,7 @@ class TransferImporter {
                     "The organization has data already; an export can only be imported into an empty organization.");
         }
         JsonNode manifest = manifest(zip);
-        Progress progress = new Progress(new HashMap<>(), new HashMap<>());
+        Progress progress = new Progress(new HashMap<>(), new HashMap<>(), new HashMap<>());
         Map<String, Integer> rows = new LinkedHashMap<>();
         Map<String, Integer> skipped = new LinkedHashMap<>();
         List<Runnable> afterwards = new ArrayList<>();
@@ -185,7 +197,10 @@ class TransferImporter {
                 }
                 continue;
             }
-            values.put(field, convert(field, value));
+            values.put(field, plain(table, field, convert(field, value), row, progress, afterwards));
+        }
+        if (table.name().equals("listing")) {
+            withdrawFromPublic(target, values);
         }
         boolean downloadOnlyFile = false;
         if (table.name().equals("document")) {
@@ -207,8 +222,44 @@ class TransferImporter {
             }
             return new Inserted(id, false);
         } catch (DataIntegrityViolationException _) {
-            return new Inserted(existing(table, values), false);
+            Long existing = existing(table, values);
+            if (existing != null) {
+                progress.matched().computeIfAbsent(table.name(), _ -> new HashSet<>()).add(existing);
+            }
+            return new Inserted(existing, false);
         }
+    }
+
+    /**
+     * The value of a column without foreign key: ids of other rows wait until all rows exist (see
+     * {@link PlainReferences}).
+     */
+    private Object plain(TransferTable table, Field<?> field, Object value, JsonNode row, Progress progress,
+            List<Runnable> afterwards) {
+        if (value == null || !PlainReferences.declared(table.name(), field)) {
+            return value;
+        }
+        Object provisional = PlainReferences.provisional(field, value);
+        afterwards.add(() -> {
+            Long id = progress.id(table.name(), row.path("id").asLong());
+            Object mapped = plain.mapped(table.table(), field, value, row, progress::id);
+            // Only rows this import created, not a default row of the organization it was matched with.
+            if (id != null && progress.created(table.name(), id) && !Objects.deepEquals(mapped, provisional)) {
+                @SuppressWarnings("unchecked")
+                Field<Object> typed = (Field<Object>) field;
+                dsl.update(table.table()).set(typed, mapped)
+                        .where(table.table().field("id", Long.class).eq(id)).execute();
+            }
+        });
+        return provisional;
+    }
+
+    /** A listing is published again by the new organization: its link belongs to the installation it comes from. */
+    private static void withdrawFromPublic(Table<?> listing, Map<Field<?>, Object> values) {
+        values.put(listing.field("public_token_hash"), null);
+        values.put(listing.field("public_token_secret"), null);
+        values.computeIfPresent(listing.field("status"),
+                (_, status) -> "PUBLISHED".equals(status) ? "DRAFT" : status);
     }
 
     /** A row the organization has already (e.g. a default cost type), found by one of the table's unique keys. */
@@ -302,7 +353,9 @@ class TransferImporter {
         if (type.isArray()) {
             List<Object> items = new ArrayList<>();
             value.forEach(item -> items.add(item.isNull() ? null : item.asString()));
-            return field.getDataType().convert(items.toArray(new String[0]));
+            // As one value: an array alone would be taken as several values, each converted to the whole array.
+            Object all = items.toArray(new String[0]);
+            return field.getDataType().convert(all);
         }
         Object raw = value.isNumber() ? value.decimalValue() : value.isBoolean() ? value.asBoolean()
                 : value.asString();

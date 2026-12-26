@@ -34,6 +34,8 @@ class TransferTables {
             "contact_export", "report_export", "mailbox", "paperless_connection", "paperless_inbox_state",
             "paperless_export", "paperless_export_item", "export_schedule", "job_state",
             "operating_problem");
+    /** Exported for reference but not imported: the files of applicants are not part of the export. */
+    private static final Set<String> WITHOUT_FILES = Set.of("applicant_document");
     /** Exported for reference but not imported: people get their logins again by invitation (ADR-048). */
     static final Set<String> LOGINS = Set.of("app_user", "user_role", "user_picture", "local_user_credential",
             "invitation", "portal_account", "portal_access");
@@ -71,7 +73,8 @@ class TransferTables {
             all.put(table.getName(), new TransferTable(table, references(table), uniqueKeys(table)));
         }
         this.exported = List.copyOf(all.values());
-        this.imported = ordered(all.values().stream().filter(t -> !LOGINS.contains(t.name())).toList());
+        this.imported = ordered(all.values().stream().filter(t -> !LOGINS.contains(t.name()))
+                .filter(t -> !WITHOUT_FILES.contains(t.name())).toList());
         this.generatedColumns = Set.copyOf(dsl.fetch(
                 "select table_name || '.' || column_name from information_schema.columns "
                         + "where table_schema = 'public' and is_generated = 'ALWAYS'")

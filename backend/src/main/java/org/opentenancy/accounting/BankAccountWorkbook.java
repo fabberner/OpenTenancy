@@ -35,8 +35,10 @@ public class BankAccountWorkbook {
         for (ManagedBankAccount account : accounts.findAll()) {
             if (account.iban().equals(normalized)) {
                 Set<Long> properties = new LinkedHashSet<>(accounts.propertyIds(account.id()));
-                properties.add(propertyId);
-                accounts.replaceProperties(account.id(), properties);
+                // Without properties the account serves all of them already; a list would narrow it to this one.
+                if (!properties.isEmpty() && properties.add(propertyId)) {
+                    accounts.replaceProperties(account.id(), properties);
+                }
                 return account.id();
             }
         }
