@@ -1,6 +1,6 @@
 # TLS mode "lan": the installation is reachable only in the local network, over HTTPS on OT_HTTPS_PORT with a
-# certificate of Caddy's own authority (the browser warns until caddy-root.crt is trusted).
+# certificate of Caddy's own authority (the browser warns until caddy-root.crt is trusted). IPv4 only, see ports-caddy.yml.
 services:
   caddy:
     ports:
-      - "${OT_HTTPS_PORT:-8443}:443"
+      - "0.0.0.0:${OT_HTTPS_PORT:-8443}:443"

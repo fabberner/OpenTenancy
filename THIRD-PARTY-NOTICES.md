@@ -91,9 +91,9 @@ The software uses the following third-party components under their own licenses.
 | [org.apache.pdfbox:pdfbox](https://pdfbox.apache.org) | 3.0.8 | Apache License, Version 2.0 OR PUBLIC DOMAIN |
 | [org.apache.pdfbox:pdfbox-io](https://pdfbox.apache.org) | 3.0.8 | Apache License, Version 2.0 |
 | [org.apache.pdfbox:xmpbox](https://pdfbox.apache.org) | 3.0.8 | Apache License, Version 2.0 |
-| [org.apache.tomcat.embed:tomcat-embed-core](https://tomcat.apache.org/) | 11.0.27 | Apache License, Version 2.0 OR Eclipse Public License - v 2.0 |
-| [org.apache.tomcat.embed:tomcat-embed-el](https://tomcat.apache.org/) | 11.0.27 | Apache License, Version 2.0 |
-| [org.apache.tomcat.embed:tomcat-embed-websocket](https://tomcat.apache.org/) | 11.0.27 | Apache License, Version 2.0 |
+| [org.apache.tomcat.embed:tomcat-embed-core](https://tomcat.apache.org/) | 11.0.29 | Apache License, Version 2.0 OR Eclipse Public License - v 2.0 |
+| [org.apache.tomcat.embed:tomcat-embed-el](https://tomcat.apache.org/) | 11.0.29 | Apache License, Version 2.0 |
+| [org.apache.tomcat.embed:tomcat-embed-websocket](https://tomcat.apache.org/) | 11.0.29 | Apache License, Version 2.0 |
 | [org.attoparser:attoparser](https://www.attoparser.org) | 2.0.10.RELEASE | Apache License, Version 2.0 |
 | [org.bouncycastle:bcprov-jdk18on](https://www.bouncycastle.org/download/bouncy-castle-java/) | 1.87 | MIT License |
 | [org.checkerframework:checker-qual](https://checkerframework.org/) | 3.55.1 | MIT License |

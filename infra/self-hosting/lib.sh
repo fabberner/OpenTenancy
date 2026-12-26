@@ -281,6 +281,12 @@ check_machine() {
     say "Machine: Docker Compose $version, $arch, $memory_mb MB memory, $disk_mb MB free disk space."
 }
 
+# Whether Docker hides the address of the clients: Docker Desktop and rootless Docker hand every connection on from a
+# private address, so the rule "only from private networks" (Keycloak administration) lets everybody in.
+client_addresses_hidden() {
+    docker info --format '{{.OperatingSystem}} {{.SecurityOptions}}' 2>/dev/null | grep -qiE 'docker desktop|rootless'
+}
+
 # True when something listens on the TCP port of this machine (best effort: ss, netstat or nothing).
 port_in_use() {
     if command -v ss > /dev/null 2>&1; then

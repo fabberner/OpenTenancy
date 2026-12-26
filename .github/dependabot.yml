@@ -99,11 +99,14 @@ updates:
       actions-minor-and-patch:
         update-types: [minor, patch]
 
-  # Base images of the backend and frontend images.
+  # Base images of the images this repository builds.
   - package-ecosystem: docker
     directories:
       - /backend
       - /frontend
+      - /infra/images/installer
+      - /infra/images/ocr
+      - /infra/images/postgres
     schedule:
       interval: weekly
       day: monday
@@ -113,9 +116,12 @@ updates:
       docker-minor-and-patch:
         update-types: [minor, patch]
 
-  # Images of the local stack (PostgreSQL, Keycloak, SeaweedFS, Mailpit).
+  # Images of the local stack (PostgreSQL, Keycloak, SeaweedFS, Mailpit) and of the self-hosting package.
   - package-ecosystem: docker-compose
-    directory: /infra
+    directories:
+      - /infra
+      - /infra/self-hosting
+      - /infra/self-hosting/test
     schedule:
       interval: weekly
       day: monday

@@ -1,11 +1,6 @@
 # Accepted findings of Trivy (requirement 089, docs/security/2026-11-security-analysis.md); each with its reason and a
 # review date. Remove an entry when the fix is available in the dependency that brings it.
 
-# OGNL sandbox bypass via Java reflection objects (ognl 3.3.4 through Thymeleaf). Not reachable: templates are checked
-# before they are rendered and may only read declared fields of maps (TemplateChecker.resolve), the data are strings,
-# flags, lists and maps (SafeTemplateEngine.requireSafe). Thymeleaf 3.1 needs ognl 3.3. Review: 2027-03-01.
-CVE-2026-113730
-
 # Root user in the Dockerfiles of the installer (chowns the copied package to the owner of the folder) and of the
 # database (the postgres entrypoint drops to the user postgres). The frontend and backend images run unprivileged.
 AVD-DS-0002
