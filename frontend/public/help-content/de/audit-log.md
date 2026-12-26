@@ -67,7 +67,7 @@ Unter dem Titel einer Liegenschaft, eines Kontakts, Mietvertrags oder Tickets si
 - Sensible Personendaten (Geburtsdatum und -ort, Staatsangehörigkeit, Ausweisnummer) erscheinen nur als „(geändert, verborgen)“.
 - IBANs zeigen nur ihre letzten vier Zeichen.
 - Lange Texte wie Briefe zeigen nur ihre Länge.
-- Einträge werden 10 Jahre aufbewahrt und dann automatisch gelöscht; Einträge eines anonymisierten Kontakts werden mit ihm anonymisiert.
+- Einträge werden 10 Jahre aufbewahrt und dann automatisch gelöscht. Wird ein Kontakt gelöscht, bleiben seine früheren Einträge bestehen.
 - Niemand kann Einträge ändern oder löschen.
 
 <!-- decisions 85, 86 -->

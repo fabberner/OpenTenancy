@@ -318,7 +318,7 @@ Replaced by other mechanisms:
 
 ### Decisions for Phase 1 (2026-11-17)
 10. **Sensitive contact fields** (`dateOfBirth`, `placeOfBirth`, `nationality`, `idCardNumber`) are visible to `ADMIN` and `MANAGER` only; the API does not return them to `ACCOUNTANT` and `READONLY`. *(Extended to `CLERK` by decision 71.)*
-11. **Deleting contacts:** only possible while the contact is not referenced by any other entity. Anonymization after the retention period follows with the deletion concept.
+11. **Deleting contacts:** only possible while the contact is not referenced by any other entity. Anonymization after the retention period follows with the deletion concept (not built yet).
 12. **Buildings for small landlords:** creating a property also creates a first building with the same address. The building level is shown in the UI only once a property has more than one building.
 13. **Ownership shares:** shares that do not add up to 1/1 cause a warning, not an error (data entry is often incomplete).
 14. **Addresses:** country field with default `DE`; the postal code check (5 digits) applies to Germany only.
@@ -405,7 +405,7 @@ Questions Q1–Q19 of `requirements/phase-5.md`; details in requirements 022–0
 83. **Repeat DATEV exports** are allowed with a warning and a list of late postings; locking happens in DATEV.
 84. **Audit log** of all business tables plus events, readable by ADMIN only (also as history tabs). *Readers: replaced by decision 136 (Phase 8).*
 85. **Masking in the audit log:** sensitive contact fields as "changed", IBANs with the last four characters, long texts with their length; contacts listed by number.
-86. **Audit log retention:** 10 years, then deleted automatically; anonymized with the contact under the deletion concept.
+86. **Audit log retention:** 10 years, then deleted automatically; anonymized with the contact under the deletion concept (not built yet).
 87. **Bulk runs:** preview first, then background processing item by item with stop, retry and a task on completion; at most 1,000 items.
 88. **Bulk scope:** index and comparative rent increases (creation, letters, receipt), utility statements (create and calculate, finalize, letters, sending) and acceptance of proposed prepayments.
 
@@ -646,14 +646,14 @@ Questions of the conversation of 2026-11-28 (V, A, F, N, R, D), all recommendati
 299. **Security reports** to `opentenancy@outlook.de` and GitHub's private vulnerability reporting.
 300. **Code of conduct:** Contributor Covenant 2.1.
 301. **Apple Developer account** at the publication; until then unsigned macOS builds.
-302. **Website hosting:** GitHub Pages of the public repository; an own domain can point to it later.
+302. **Website hosting:** GitHub Pages of the public repository; an own domain can point to it later. *Superseded: hosted at Hostinger (ADR-065, amendment of 2026-12-26).*
 303. **Version at the publication:** still alpha until the maintainer declares the test phase finished.
 
 ### Decisions for Phases 18–20 (2026-11-30)
 304. **Product name:** OpenTenancy (replaces the provisional name of decision 289); domains `opentenancy.org` and `opentenancy.de`, ~~GitHub organization `opentenancy`~~ (superseded by decision 578: repository `fabberner/OpenTenancy`).
 305. **License and contributions:** AGPL-3.0-only; commercial licenses shall remain possible, so contributions come with a CLA.
 306. **Donations:** not before the software leaves the alpha; then a platform is chosen. *Superseded by decision 582 (requirement 205): donations through PayPal already in the test phase, for administrators, managers and owners; switched off until the PayPal account accepts donations.*
-307. **Website hosting:** GitHub Pages (confirms decision 302) under the own domain.
+307. **Website hosting:** GitHub Pages (confirms decision 302) under the own domain. *Superseded: hosted at Hostinger (ADR-065, amendment of 2026-12-26).*
 308. **Phases:** 18 identity and publication, 19 design and usability, 20 mobile apps; the Dependabot minor and patch updates and the untranslated paginator labels are fixed before, outside a phase.
 309. **Automatic logout** after 30 minutes of inactivity by default, configurable per organization, for staff and the portal (Phase 19).
 310. **Profile pictures** for staff and portal users, visible to other users (Phase 19).

@@ -3059,6 +3059,8 @@
     }
   },
   "users": {
+    "more": "More actions",
+    "removePicture": "Remove picture",
     "title": "Users & access",
     "backToSettings": "Settings",
     "noName": "(not logged in yet)",

@@ -67,7 +67,7 @@ Below the title of a property, contact, lease or ticket every colleague sees a l
 - Sensitive personal data (date and place of birth, nationality, ID card number) appear only as "(changed, hidden)".
 - IBANs show only their last four characters.
 - Long texts such as letters show only their length.
-- Entries are kept for 10 years and then deleted automatically; entries of an anonymized contact are anonymized with it.
+- Entries are kept for 10 years and then deleted automatically. Deleting a contact does not remove its earlier entries.
 - Nobody can change or delete entries.
 
 <!-- decisions 85, 86 -->

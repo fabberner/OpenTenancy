@@ -110,8 +110,8 @@
           matIconButton
           type="button"
           [matMenuTriggerFor]="rowMenu0"
-          [attr.aria-label]="t('common.more')"
-          [matTooltip]="t('common.more')"
+          [attr.aria-label]="t('more')"
+          [matTooltip]="t('more')"
         >
           <mat-icon>more_vert</mat-icon>
         </button>
@@ -138,7 +138,7 @@
               [disabled]="busy()"
               (click)="removePicture(u)"
             >
-              <mat-icon>no_photography</mat-icon>{{ t('profilePicture.remove') }}
+              <mat-icon>no_photography</mat-icon>{{ t('removePicture') }}
             </button>
           }
           @if (u.id !== currentUser.userId()) {
