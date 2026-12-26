@@ -18,7 +18,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 import { PageHeader } from '../../core/layout/page-header';
 
 import { Api, addPortalTicketPhoto, listPortalLeases, reportPortalDamage } from '../../api';
@@ -62,6 +62,7 @@ interface Place {
     MatProgressBarModule,
     MatSelectModule,
     TranslocoDirective,
+    TranslocoPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -103,7 +104,7 @@ interface Place {
                 }
               </mat-select>
               @if (message('place'); as m) {
-                <mat-error>{{ t(m.key, m.params) }}</mat-error>
+                <mat-error>{{ m.key | transloco: m.params }}</mat-error>
               }
             </mat-form-field>
             <mat-form-field>
@@ -115,7 +116,7 @@ interface Place {
                 data-testid="portal-report-title"
               />
               @if (message('title'); as m) {
-                <mat-error>{{ t(m.key, m.params) }}</mat-error>
+                <mat-error>{{ m.key | transloco: m.params }}</mat-error>
               }
             </mat-form-field>
           </div>
@@ -188,7 +189,7 @@ interface Place {
               matButton="filled"
               type="submit"
               data-testid="portal-report-submit"
-              [disabled]="saving()"
+              [disabled]="saving() || loading()"
             >
               {{ t('report.submit') }}
             </button>
@@ -242,6 +243,8 @@ export class PortalReportPage {
   protected readonly maxPhotos = MAX_PHOTOS;
   protected readonly photoTypes = PHOTO_TYPES;
   protected readonly leases = resource({ loader: () => this.api.invoke(listPortalLeases) });
+  /** Without the leases the place is missing, and the form could not be sent. */
+  protected readonly loading = computed(() => this.leases.isLoading());
   protected readonly form = new FormGroup({
     leaseId: new FormControl<number | null>(null, Validators.required),
     place: new FormControl<string | null>(null, Validators.required),

@@ -268,6 +268,31 @@ describe('PortalHomePage', () => {
 });
 
 describe('PortalReportPage', () => {
+  it('can be sent only when the leases are loaded', async () => {
+    let loaded: (value: unknown) => void = () => undefined;
+    TestBed.configureTestingModule({
+      imports: [PortalReportPage, translocoTesting()],
+      providers: [
+        provideRouter([]),
+        {
+          provide: Api,
+          useValue: { invoke: () => new Promise((resolve) => (loaded = resolve)) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(PortalReportPage);
+    fixture.detectChanges();
+    const submit = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-testid="portal-report-submit"]',
+      )!;
+    // Sent earlier, the report would lack its place and nothing would happen.
+    expect(submit().disabled).toBe(true);
+
+    loaded([lease]);
+    await vi.waitFor(() => expect(submit().disabled).toBe(false));
+  });
+
   it('reports damage in the own unit and uploads the photos afterwards', async () => {
     const api = {
       invoke: vi.fn((fn: unknown) =>

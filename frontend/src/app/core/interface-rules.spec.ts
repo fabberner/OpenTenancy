@@ -48,6 +48,18 @@ describe('interface rules', () => {
     expect(find(/@media[^{]*\((max|min)-width/, 'styles', exceptions)).toEqual([]);
   });
 
+  it('translates error texts without the prefix of the page', () => {
+    // `t` of `read: 'portal'` looks for `portal.validation.required` and shows that key; the pipe has no prefix.
+    const found = SOURCES.filter(({ text }) => /\blet t; read: /.test(text)).flatMap(
+      ({ file, text }) =>
+        Array.from(
+          text.matchAll(/<mat-error>\s*\{\{\s*t\(\s*\w+\.key/g),
+          ({ index }) => `${file}:${text.slice(0, index).split('\n').length}`,
+        ),
+    );
+    expect(found).toEqual([]);
+  });
+
   it('takes colours from the tokens of the theme (decision 554)', () => {
     const exceptions = {
       // Fixed colours of the notification badge for its contrast in both modes (requirement 042).

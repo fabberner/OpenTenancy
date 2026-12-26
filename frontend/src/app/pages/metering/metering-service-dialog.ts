@@ -6,7 +6,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 
 import {
   Api,
@@ -38,6 +38,7 @@ type AuthType = MeteringServiceRequest['authType'];
     MatSelectModule,
     ReactiveFormsModule,
     TranslocoDirective,
+    TranslocoPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -61,7 +62,7 @@ type AuthType = MeteringServiceRequest['authType'];
             <mat-label>{{ t('name') }}</mat-label>
             <input matInput formControlName="name" data-testid="metering-name" />
             @if (message('name'); as m) {
-              <mat-error>{{ t(m.key, m.params) }}</mat-error>
+              <mat-error>{{ m.key | transloco: m.params }}</mat-error>
             }
           </mat-form-field>
           <mat-form-field>
@@ -85,7 +86,7 @@ type AuthType = MeteringServiceRequest['authType'];
                 data-testid="metering-base-url"
               />
               @if (message('baseUrl'); as m) {
-                <mat-error>{{ t(m.key, m.params) }}</mat-error>
+                <mat-error>{{ m.key | transloco: m.params }}</mat-error>
               }
             </mat-form-field>
             @if (authType() === 'BASIC') {
@@ -103,7 +104,7 @@ type AuthType = MeteringServiceRequest['authType'];
                 <mat-label>{{ t('tokenUrl') }}</mat-label>
                 <input matInput formControlName="tokenUrl" data-testid="metering-token-url" />
                 @if (message('tokenUrl'); as m) {
-                  <mat-error>{{ t(m.key, m.params) }}</mat-error>
+                  <mat-error>{{ m.key | transloco: m.params }}</mat-error>
                 }
               </mat-form-field>
               <mat-form-field>
@@ -124,7 +125,7 @@ type AuthType = MeteringServiceRequest['authType'];
                 <mat-hint>{{ t('secretStored') }}</mat-hint>
               }
               @if (message('secret'); as m) {
-                <mat-error>{{ t(m.key, m.params) }}</mat-error>
+                <mat-error>{{ m.key | transloco: m.params }}</mat-error>
               }
             </mat-form-field>
           }

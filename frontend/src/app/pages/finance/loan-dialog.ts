@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 
 import {
   Api,
@@ -76,6 +76,7 @@ function share(propertyId: number | null, percent: number | null): ShareForm {
     MatInputModule,
     MatSelectModule,
     TranslocoDirective,
+    TranslocoPipe,
     DATE_PICKER,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -252,7 +253,7 @@ function share(propertyId: number | null, percent: number | null): ShareForm {
                   />
                   <span matTextSuffix>€</span>
                   @if (message('instalment'); as m) {
-                    <mat-error>{{ t(m.key, m.params) }}</mat-error>
+                    <mat-error>{{ m.key | transloco: m.params }}</mat-error>
                   }
                 </mat-form-field>
               }

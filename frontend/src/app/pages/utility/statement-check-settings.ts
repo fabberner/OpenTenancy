@@ -11,7 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 
 import {
   Api,
@@ -82,6 +82,7 @@ export const CHECK_ROWS: readonly CheckRow[] = [
     MatInputModule,
     ReactiveFormsModule,
     TranslocoDirective,
+    TranslocoPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -110,7 +111,7 @@ export const CHECK_ROWS: readonly CheckRow[] = [
                   />
                   <span matTextSuffix>{{ f.suffix === 'days' ? t('days') : f.suffix }}</span>
                   @if (message(f.name); as m) {
-                    <mat-error>{{ t(m.key, m.params) }}</mat-error>
+                    <mat-error>{{ m.key | transloco: m.params }}</mat-error>
                   }
                 </mat-form-field>
               }
