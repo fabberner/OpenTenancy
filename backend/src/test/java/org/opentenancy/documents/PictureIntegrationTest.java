@@ -10,7 +10,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import javax.imageio.ImageIO;
@@ -20,6 +19,7 @@ import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.jooq.impl.DSL;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -136,7 +136,7 @@ class PictureIntegrationTest {
                  "noticePeriodMonths": 3, "rentType": "STANDARD", "parties": [{"contactId": %d, "role": "TENANT"}],
                  "rentComponents": [{"type": "BASE_RENT", "amount": 700.00}], "numberOfPersons": 1,
                  "activate": true}
-                """.formatted(propertyId, unitId, LocalDate.now().withDayOfMonth(1), contact)));
+                """.formatted(propertyId, unitId, BusinessDays.today().withDayOfMonth(1), contact)));
         long protocol = id(post(manager, "/api/v1/leases/" + lease + "/handover-protocols",
                 "{\"kind\": \"MOVE_IN\"}"));
         long handoverPhoto = ((Number) JsonPath.read(body(mvc.post()
@@ -153,7 +153,7 @@ class PictureIntegrationTest {
         long ticket = id(post(manager, "/api/v1/tickets", """
                 {"propertyId": %d, "unitId": %d, "title": "Wasserhahn tropft", "priority": "NORMAL",
                  "reportedAt": "%s"}
-                """.formatted(propertyId, unitId, LocalDate.now())));
+                """.formatted(propertyId, unitId, BusinessDays.today())));
         long ticketPhoto = id(mvc.post().uri("/api/v1/tickets/" + ticket + "/documents")
                 .header(HttpHeaders.AUTHORIZATION, bearer(manager))
                 .multipart().file(new MockMultipartFile("file", "hahn.jpg", "image/jpeg", jpeg(40, 30)))

@@ -18,6 +18,7 @@ import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.opentenancy.templates.DocumentType;
 import org.opentenancy.templates.GoldenText;
 import jakarta.mail.Address;
@@ -51,7 +52,7 @@ class LetterIntegrationTest {
     @Autowired
     private GreenMail greenMail;
 
-    private final LocalDate today = LocalDate.now();
+    private final LocalDate today = BusinessDays.today();
     private String organization;
     private long tenant;
     private TestUser manager;

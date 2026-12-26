@@ -19,6 +19,7 @@ import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -157,7 +158,7 @@ class SiteInspectionIntegrationTest {
                 """.formatted(propertyId)));
         long existing = id(post(manager, "/api/v1/tickets", """
                 {"propertyId": %d, "title": "Fassade reinigen", "priority": "NORMAL", "reportedAt": "%s"}
-                """.formatted(propertyId, LocalDate.now())));
+                """.formatted(propertyId, BusinessDays.today())));
         String started = body(start(clerk, PHONE));
         long id = ((Number) JsonPath.read(started, "$.id")).longValue();
         String stairs = JsonPath.read(started, "$.items[0].clientId");

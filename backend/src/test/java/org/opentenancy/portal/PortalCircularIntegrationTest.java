@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -14,6 +13,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -65,7 +65,7 @@ class PortalCircularIntegrationTest {
                 "{\"kind\": \"PERSON\", \"salutation\": \"MR\", \"firstName\": \"Otto\", \"lastName\": \"Alt\"}"));
         a.lease(paul, a.flat3, a.start, null);
         leaseLena = a.lease(lena, a.unit("WE 04"), a.start, null);
-        a.lease(ended, a.unit("WE 05"), a.start.minusYears(2), LocalDate.now().minusDays(1));
+        a.lease(ended, a.unit("WE 05"), a.start.minusYears(2), BusinessDays.today().minusDays(1));
     }
 
     @Test

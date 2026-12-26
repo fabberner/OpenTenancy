@@ -23,6 +23,7 @@ import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
 import org.opentenancy.shared.jobs.NightlyJobs;
+import org.opentenancy.shared.time.BusinessDays;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -209,7 +210,7 @@ class PortalAccessIntegrationTest {
     void accountsAreDeactivatedSixMonthsAfterTheLastLeaseEnded() {
         long old = id(f.post(f.manager, "/api/v1/contacts", "{\"kind\": \"PERSON\", \"lastName\": \"Alt\"}"));
         long recent = id(f.post(f.manager, "/api/v1/contacts", "{\"kind\": \"PERSON\", \"lastName\": \"Neu\"}"));
-        LocalDate today = LocalDate.now();
+        LocalDate today = BusinessDays.today();
         f.lease(old, f.unit("WE 10"), today.minusYears(3), today.minusMonths(7));
         f.lease(recent, f.unit("WE 11"), today.minusYears(3), today.minusMonths(5));
         String oldLogin = f.portalLogin(old);

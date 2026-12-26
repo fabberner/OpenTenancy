@@ -8,7 +8,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -18,6 +17,7 @@ import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
 import org.opentenancy.shared.jobs.NightlyJobs;
+import org.opentenancy.shared.time.BusinessDays;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.Test;
@@ -107,7 +107,7 @@ class ConfirmationJobIntegrationTest {
                 {"propertyId": %d, "unitIds": [%d], "usage": "RESIDENTIAL", "startDate": "%s",
                  "noticePeriodMonths": 3, "rentType": "STANDARD", "parties": [{"contactId": %d, "role": "TENANT"}],
                  "rentComponents": [{"type": "BASE_RENT", "amount": 600.00}], "numberOfPersons": 1, "activate": true}
-                """.formatted(property, unit, LocalDate.now().withDayOfMonth(1), contact)));
+                """.formatted(property, unit, BusinessDays.today().withDayOfMonth(1), contact)));
         byte[] pdf;
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             document.addPage(new PDPage());

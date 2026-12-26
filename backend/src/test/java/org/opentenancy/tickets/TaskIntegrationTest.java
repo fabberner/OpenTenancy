@@ -15,6 +15,7 @@ import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
 import org.opentenancy.shared.tenant.TenantContext;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,7 +41,7 @@ class TaskIntegrationTest {
     @Autowired
     private TaskService service;
 
-    private final LocalDate today = LocalDate.now();
+    private final LocalDate today = BusinessDays.today();
     private long tenant;
     private TestUser manager;
     private TestUser accountant;

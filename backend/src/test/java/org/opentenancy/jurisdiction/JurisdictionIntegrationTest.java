@@ -12,6 +12,7 @@ import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,7 +39,7 @@ class JurisdictionIntegrationTest {
     private TestTokens tokens;
 
     private TestUser manager;
-    private final LocalDate start = LocalDate.now().minusYears(2).withDayOfMonth(1);
+    private final LocalDate start = BusinessDays.today().minusYears(2).withDayOfMonth(1);
 
     @BeforeEach
     void setUp() {

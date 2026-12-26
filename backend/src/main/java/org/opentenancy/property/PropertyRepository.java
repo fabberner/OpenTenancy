@@ -23,6 +23,7 @@ import org.opentenancy.shared.api.PageQuery;
 import org.opentenancy.shared.api.PageResponse;
 import org.opentenancy.shared.api.SortOptions;
 import org.opentenancy.shared.text.Strings;
+import org.opentenancy.shared.time.BusinessDays;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -58,8 +59,8 @@ class PropertyRepository {
             DSL.select(DSL.countDistinct(LEASE_UNIT.UNIT_ID)).from(LEASE_UNIT)
                     .join(LEASE).on(LEASE.ID.eq(LEASE_UNIT.LEASE_ID))
                     .where(LEASE.PROPERTY_ID.eq(PROPERTY.ID), LEASE.ACTIVATED_AT.isNotNull(),
-                            LEASE.START_DATE.le(DSL.currentLocalDate()),
-                            LEASE.END_DATE.isNull().or(LEASE.END_DATE.ge(DSL.currentLocalDate()))))
+                            LEASE.START_DATE.le(BusinessDays.TODAY),
+                            LEASE.END_DATE.isNull().or(LEASE.END_DATE.ge(BusinessDays.TODAY))))
             .as("occupied_units");
 
     /** Open tickets of the property (requirement 137; table of the module {@code tickets}, read-only here). */

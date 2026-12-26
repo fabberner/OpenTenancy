@@ -18,6 +18,7 @@ import org.opentenancy.condominium.CommunityStatementRepository.UnitStatement;
 import org.opentenancy.condominium.CondominiumRepository.Community;
 import org.opentenancy.condominium.StatementResult.Warning;
 import org.opentenancy.shared.language.DocumentLanguage;
+import org.opentenancy.shared.time.BusinessDays;
 import org.opentenancy.templates.DocumentTemplates;
 import org.opentenancy.templates.DocumentType;
 import org.opentenancy.templates.LetterFrames;
@@ -174,7 +175,7 @@ class CommunityStatementLetters {
         v.put("title", title);
         v.put("period", "01.01." + statement.year() + " – 31.12." + statement.year());
         v.put("date", date(statement.finalizedAt() == null ? LocalDate.now(clock)
-                : statement.finalizedAt().toLocalDate()));
+                : BusinessDays.dayOf(statement.finalizedAt())));
         v.put("draft", statement.status() == CommunityStatementRepository.Status.DRAFT);
         v.put("resolution", statement.resolutionDate() == null ? null : text("resolution",
                 date(statement.resolutionDate()),

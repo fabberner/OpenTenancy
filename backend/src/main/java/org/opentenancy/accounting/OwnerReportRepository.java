@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.opentenancy.accounting.Allocator.OpenCharge;
+import org.opentenancy.shared.time.BusinessDays;
 import org.jooq.DSLContext;
 import org.jooq.Record1;
 import org.jooq.impl.DSL;
@@ -152,7 +153,7 @@ class OwnerReportRepository {
         List<TicketRow> tickets = dsl.select(TICKET.TITLE, TICKET.STATUS, TICKET.CREATED_AT).from(TICKET)
                 .where(TICKET.PROPERTY_ID.eq(propertyId), TICKET.STATUS.in("NEW", "IN_PROGRESS", "WAITING"))
                 .orderBy(TICKET.CREATED_AT)
-                .fetch(r -> new TicketRow(r.value1(), r.value2(), r.value3().toLocalDate()));
+                .fetch(r -> new TicketRow(r.value1(), r.value2(), BusinessDays.dayOf(r.value3())));
         List<LeaseEndRow> ends = new ArrayList<>();
         dsl.select(LEASE.ID, LEASE.REFERENCE, LEASE.END_DATE).from(LEASE)
                 .where(LEASE.PROPERTY_ID.eq(propertyId), LEASE.ACTIVATED_AT.isNotNull(),

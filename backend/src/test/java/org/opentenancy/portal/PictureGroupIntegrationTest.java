@@ -21,6 +21,7 @@ import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,7 +90,7 @@ class PictureGroupIntegrationTest {
     void aGroupHoldsPicturesWithPhasesAndOnePictureIsInOneGroupOnly() {
         long ticket = ((Number) JsonPath.read(body(a.post(a.manager, "/api/v1/tickets", """
                 {"propertyId": %d, "unitId": %d, "title": "Bad undicht", "priority": "NORMAL", "reportedAt": "%s"}
-                """.formatted(a.propertyId, a.flat1, LocalDate.now()))), "$.id")).longValue();
+                """.formatted(a.propertyId, a.flat1, BusinessDays.today()))), "$.id")).longValue();
         long bill = bill(a);
         long renovation = group("""
                 {"unitId": %d, "title": "Badsanierung WE 01", "dateFrom": "2026-10-01", "dateTo": "2026-10-20",
@@ -138,7 +139,7 @@ class PictureGroupIntegrationTest {
     void ticketsBillsAndUnitsOfAnotherPropertyAreRefused() {
         long otherTicket = ((Number) JsonPath.read(body(b.post(b.manager, "/api/v1/tickets", """
                 {"propertyId": %d, "title": "Fremd", "priority": "NORMAL", "reportedAt": "%s"}
-                """.formatted(b.propertyId, LocalDate.now()))), "$.id")).longValue();
+                """.formatted(b.propertyId, BusinessDays.today()))), "$.id")).longValue();
         assertThat(a.post(a.manager, "/api/v1/properties/" + a.propertyId + "/picture-groups", """
                 {"title": "x", "dateFrom": "2026-01-01", "ticketId": %d}
                 """.formatted(otherTicket))).hasStatus(HttpStatus.BAD_REQUEST);
@@ -224,7 +225,7 @@ class PictureGroupIntegrationTest {
     void aGroupLinkedToATicketShowsTheTicketPhotos() {
         long ticket = ((Number) JsonPath.read(body(a.post(a.manager, "/api/v1/tickets", """
                 {"propertyId": %d, "unitId": %d, "title": "Wasserfleck", "priority": "NORMAL", "reportedAt": "%s"}
-                """.formatted(a.propertyId, a.flat1, LocalDate.now()))), "$.id")).longValue();
+                """.formatted(a.propertyId, a.flat1, BusinessDays.today()))), "$.id")).longValue();
         long first = ticketDocument(ticket, "fleck-1.jpg", "image/jpeg", jpeg(), "PICTURE");
         long second = ticketDocument(ticket, "fleck-2.jpg", "image/jpeg", jpeg(), "PICTURE");
         ticketDocument(ticket, "angebot.pdf", "application/pdf", "%PDF-1.4 angebot".getBytes(), "OTHER");

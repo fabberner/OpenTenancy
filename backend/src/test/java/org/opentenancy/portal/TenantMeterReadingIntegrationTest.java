@@ -18,6 +18,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.opentenancy.IntegrationTest;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,7 +55,7 @@ class TenantMeterReadingIntegrationTest {
     private long water;
     private long serviceMeter;
     private long miaMeter;
-    private final LocalDate today = LocalDate.now();
+    private final LocalDate today = BusinessDays.today();
 
     @BeforeEach
     void setUp() {

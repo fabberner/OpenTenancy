@@ -12,6 +12,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
+import org.opentenancy.shared.time.BusinessDays;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -40,7 +41,7 @@ class PortalFixture {
     final long mia;
     final long leaseJonas;
     final long leaseMia;
-    final LocalDate start = LocalDate.now().withDayOfMonth(1);
+    final LocalDate start = BusinessDays.today().withDayOfMonth(1);
     /** The name of the organization, random to keep organizations apart. */
     final String organization = "Portal " + UUID.randomUUID();
 

@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.opentenancy.documents.DocumentFullText;
+import org.opentenancy.shared.time.BusinessDays;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -133,7 +134,7 @@ class SearchRepository {
         var from = LEASE.join(PROPERTY).on(PROPERTY.ID.eq(LEASE.PROPERTY_ID));
         return group(SearchKind.LEASE, dsl.select(LEASE.ID, LEASE.REFERENCE, PROPERTY.NAME, PROPERTY.ARCHIVED_AT,
                         LEASE.END_DATE, tenants.as("tenants")).from(from).where(match), match, from,
-                order(unaccent(DSL.coalesce(LEASE.REFERENCE, "")), text, LEASE.END_DATE.lt(DSL.currentLocalDate()),
+                order(unaccent(DSL.coalesce(LEASE.REFERENCE, "")), text, LEASE.END_DATE.lt(BusinessDays.TODAY),
                         LEASE.REFERENCE), limit,
                 r -> new Hit(SearchKind.LEASE, r.get(LEASE.ID), join(r.get(LEASE.REFERENCE), r.get("tenants",
                         String.class)), r.get(PROPERTY.NAME), r.get(PROPERTY.ARCHIVED_AT) != null, null, null, null,
