@@ -217,7 +217,13 @@
               </a>
             }
             @if (currentUser.canEditAccounting() && b.status === 'RECORDED') {
-              <button mat-menu-item type="button" data-testid="bill-edit" (click)="edit(b)">
+              <button
+                mat-menu-item
+                type="button"
+                data-testid="bill-edit"
+                [disabled]="!properties.hasValue() || !costTypes.hasValue()"
+                (click)="edit(b)"
+              >
                 <mat-icon>edit</mat-icon>
                 {{ t('common.edit') }}
               </button>
