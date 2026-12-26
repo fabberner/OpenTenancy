@@ -240,6 +240,9 @@ class LetterService {
         byte[] file = pdf.render(letter.recipient().addressLines(), today, rendered);
         String fileName = fileName(today, rendered.subject());
         long documentId = store(target, letter, fileName, file, rendered.subject());
+        if (AccessCodeText.contains(rendered.subject()) || AccessCodeText.contains(rendered.plainText())) {
+            documents.restrict(documentId);
+        }
         Long germanCopyId = null;
         if (germanDraft != null) {
             germanCopyId = DocumentLanguage.call(Language.DE, () -> {
@@ -358,9 +361,10 @@ class LetterService {
 
     /** The PDFs of several letters as one file for printing. */
     @Transactional(readOnly = true)
-    byte[] merged(List<Long> ids) {
+    byte[] merged(List<Long> ids, boolean withAccessCodes) {
         List<Letter> found = letters.findAll(ids);
-        if (found.size() != ids.size()) {
+        if (found.size() != ids.size() || (!withAccessCodes && found.stream()
+                .anyMatch(l -> AccessCodeText.contains(l.subject()) || AccessCodeText.contains(l.body())))) {
             throw notFound();
         }
         return PdfRenderer.merge(found.stream().filter(l -> l.documentId() != null)

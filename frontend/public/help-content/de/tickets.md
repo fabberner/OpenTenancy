@@ -93,7 +93,7 @@ Erfassen Sie die Rechnung des Handwerkers als Rechnung und verknüpfen Sie sie m
 - Tickets archivierter Liegenschaften lassen sich nicht ändern.
 - Beschreibungen und Kommentare können personenbezogene Daten enthalten; sie erscheinen nie in Protokolldateien.
 - Die Mängel eines Auszugsprotokolls lassen sich mit einem Klick zu Tickets machen.
-- Ein Handwerkerlink gilt bis 30 Tage nach Erledigung des Tickets; ein storniertes Ticket beendet ihn sofort. Ein weitergegebener Link öffnet bis dahin diesen einen Auftrag.
+- Ein Handwerkerlink gilt bis 30 Tage nach Erledigung des Tickets; ein storniertes Ticket beendet ihn sofort. Ein weitergegebener Link öffnet bis dahin diesen einen Auftrag. Beauftragen Sie einen anderen Handwerker, funktioniert der Link des bisherigen nicht mehr.
 
 <!-- requirement 018, requirement 020 -->
 

@@ -32,6 +32,7 @@ import org.opentenancy.shared.api.ProblemCodes;
 import org.opentenancy.shared.language.DocumentLanguage;
 import org.opentenancy.shared.language.Language;
 import org.opentenancy.shared.logging.BusinessEvents;
+import org.opentenancy.shared.security.RequestLimiter;
 import org.opentenancy.shared.tenant.TenantContext;
 import org.opentenancy.templates.DocumentTemplates.RenderedEmail;
 import org.opentenancy.templates.EmailTemplates;
@@ -57,6 +58,8 @@ class PortalAccessService implements PortalAccessCodes {
     static final int INACTIVE_AFTER_MONTHS = 6;
     /** Wrong tokens or codes per login and hour (requirement 027). */
     static final int MAX_WRONG_ATTEMPTS = 5;
+    /** Lookups and redemptions per address and hour; several households may share one. */
+    private static final int MAX_ATTEMPTS_PER_ADDRESS = 60;
     private static final Duration ATTEMPT_WINDOW = Duration.ofHours(1);
 
     private final PortalAccountRepository accounts;
@@ -74,6 +77,8 @@ class PortalAccessService implements PortalAccessCodes {
     private final String publicUrl;
     /** Wrong attempts per login; in memory, as the application runs as one instance (ADR-009). */
     private final Map<String, Deque<Instant>> wrongAttempts = new ConcurrentHashMap<>();
+    /** All attempts of an address, against trying codes with many logins. */
+    private final RequestLimiter perAddress;
 
     PortalAccessService(PortalAccountRepository accounts, PortalAccessRepository accesses,
             PortalContactQuery contacts, PortalLeaseQuery leases, PortalOwnershipQuery ownerships, StaffLogins staff,
@@ -92,6 +97,7 @@ class PortalAccessService implements PortalAccessCodes {
         this.transactions = transactions;
         this.languages = languages;
         this.clock = clock;
+        this.perAddress = new RequestLimiter(MAX_ATTEMPTS_PER_ADDRESS, ATTEMPT_WINDOW, clock);
         this.publicUrl = publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
     }
 
@@ -210,8 +216,8 @@ class PortalAccessService implements PortalAccessCodes {
     record Preview(String organizationName) {
     }
 
-    Preview lookup(String subject, String tokenOrCode) {
-        Found found = usable(subject, tokenOrCode);
+    Preview lookup(String subject, String tokenOrCode, String address) {
+        Found found = usable(subject, tokenOrCode, address);
         return TenantContext.callWithTenant(found.tenantId(),
                 () -> new Preview(organizations.name(found.tenantId())));
     }
@@ -229,8 +235,8 @@ class PortalAccessService implements PortalAccessCodes {
      * Links the login to the contact of the invitation or code: creates the account, or reactivates the contact's
      * account with this login. Staff logins and logins of other contacts' accounts are rejected.
      */
-    Preview redeem(Login login, String tokenOrCode) {
-        Found found = usable(login.subject(), tokenOrCode);
+    Preview redeem(Login login, String tokenOrCode, String address) {
+        Found found = usable(login.subject(), tokenOrCode, address);
         if (staff.isStaff(login.subject())) {
             throw new ConflictException(ProblemCodes.PORTAL_LOGIN_IS_STAFF,
                     "This login belongs to the staff of a management company. Use another login for the portal.");
@@ -258,38 +264,43 @@ class PortalAccessService implements PortalAccessCodes {
     }
 
     /** Finds a usable access; counts wrong attempts per login and blocks after five within an hour. */
-    private Found usable(String subject, String tokenOrCode) {
-        requireAttemptsLeft(subject);
+    private Found usable(String subject, String tokenOrCode, String address) {
+        if (!perAddress.allow(RequestLimiter.network(address))) {
+            throw new ConflictException(ProblemCodes.PORTAL_TOO_MANY_ATTEMPTS,
+                    "Too many access codes from this address. Please try again in an hour.");
+        }
+        Instant attempt = startAttempt(subject);
         Optional<Found> found = accesses.findByHash(AccessCodes.hash(tokenOrCode));
         boolean usable = found.isPresent() && TenantContext.callWithTenant(found.get().tenantId(),
                 () -> transactions.execute(status -> accesses.find(found.get().accessId())
                         .map(access -> access.usable(clock.instant())).orElse(false)));
         if (!usable) {
-            recordWrongAttempt(subject);
             throw invalid();
         }
+        endAttempt(subject, attempt);
         return found.get();
     }
 
-    private void requireAttemptsLeft(String subject) {
-        Deque<Instant> attempts = wrongAttempts.get(subject);
-        if (attempts == null) {
-            return;
-        }
+    /** Counts the attempt before looking the code up, so that parallel requests cannot try more codes. */
+    private Instant startAttempt(String subject) {
+        Deque<Instant> attempts = wrongAttempts.computeIfAbsent(subject, key -> new ArrayDeque<>());
         synchronized (attempts) {
-            Instant since = clock.instant().minus(ATTEMPT_WINDOW);
-            attempts.removeIf(at -> at.isBefore(since));
+            Instant now = clock.instant();
+            attempts.removeIf(at -> at.isBefore(now.minus(ATTEMPT_WINDOW)));
             if (attempts.size() >= MAX_WRONG_ATTEMPTS) {
                 throw new ConflictException(ProblemCodes.PORTAL_TOO_MANY_ATTEMPTS,
                         "Too many wrong access codes. Please try again in an hour.");
             }
+            attempts.addLast(now);
+            return now;
         }
     }
 
-    private void recordWrongAttempt(String subject) {
-        Deque<Instant> attempts = wrongAttempts.computeIfAbsent(subject, key -> new ArrayDeque<>());
+    /** A usable code does not count. */
+    private void endAttempt(String subject, Instant attempt) {
+        Deque<Instant> attempts = wrongAttempts.get(subject);
         synchronized (attempts) {
-            attempts.addLast(clock.instant());
+            attempts.removeLastOccurrence(attempt);
         }
     }
 

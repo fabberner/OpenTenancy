@@ -2,6 +2,7 @@ import { Page, expect, test } from '@playwright/test';
 
 import { callApiJson } from './support/api';
 import { USERS, login } from './support/login';
+import { chooseLoadedOption } from './support/select';
 import { openTab } from './support/tabs';
 
 /** Requirement 018: damage reports with contractor order and history. */
@@ -18,8 +19,7 @@ test.describe('tickets', () => {
 
     await byTestId(page, 'ticket-add').click();
     await byTestId(page, 'ticket-title').fill(title);
-    await byTestId(page, 'ticket-property').click();
-    await page.getByRole('option', { name: 'Wohnanlage Lindenhof' }).click();
+    await chooseLoadedOption(page, 'ticket-property', 'Wohnanlage Lindenhof');
     await byTestId(page, 'ticket-place').click();
     await page.getByRole('option', { name: 'WE 01', exact: true }).click();
     await byTestId(page, 'ticket-priority').click();

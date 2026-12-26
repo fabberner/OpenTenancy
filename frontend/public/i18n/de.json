@@ -9,6 +9,8 @@
     "language": "Sprache",
     "twoFactor": "Zwei-Faktor-Anmeldung",
     "logout": "Abmelden",
+    "logoutUnsentTitle": "Abmelden und Objektbegehungen entfernen?",
+    "logoutUnsent": "{{count}} Objektbegehung(en) auf diesem Gerät haben Einträge oder Fotos, die noch nicht gesendet sind. Beim Abmelden gehen sie verloren. Öffnen Sie sie vorher mit Verbindung, um sie zu senden.",
     "userMenu": "Ihr Menü"
   },
   "language": {
@@ -179,9 +181,11 @@
         "HANDOVER_NOT_COMPLETED": "Nur abgeschlossene Protokolle können versendet oder in Tickets übernommen werden.",
         "HANDOVER_EXISTS": "Das Mietverhältnis hat bereits ein abgeschlossenes Protokoll dieser Art.",
         "HANDOVER_INCOMPLETE": "Zählerstände oder Unterschriften fehlen oder passen nicht; siehe „Vor dem Abschluss“.",
+        "STATEMENT_INCOMPLETE": "Die Vollständigkeitsprüfung hat Fehler, die weder behoben noch mit einer Notiz akzeptiert sind.",
         "LAST_ADMIN": "Die Organisation braucht mindestens einen aktiven Administrator.",
         "CANNOT_DEACTIVATE_SELF": "Sie können sich nicht selbst deaktivieren.",
         "INVITATION_INVALID": "Die Einladung ist nicht mehr gültig.",
+        "INVITATION_OTHER_EMAIL": "Diese Einladung ging an eine andere E-Mail-Adresse. Melden Sie sich ab und mit der eingeladenen Adresse wieder an.",
         "ALREADY_MEMBER": "Diese Anmeldung gehört bereits zu einer Organisation.",
         "USER_EXISTS": "Es gibt bereits einen Benutzer oder eine offene Einladung mit dieser E-Mail-Adresse.",
         "OWNER_STATEMENT_OVERLAP": "Für die Liegenschaft gibt es für (einen Teil) dieses Zeitraums bereits eine Eigentümerabrechnung.",
@@ -3119,6 +3123,7 @@
       "roles": "Ihre Rollen:",
       "accept": "Beitreten",
       "invalid": "Diese Einladung ist nicht mehr gültig. Bitten Sie um eine neue Einladung.",
+      "otherEmail": "Diese Einladung ging an eine andere E-Mail-Adresse. Melden Sie sich ab und mit der eingeladenen Adresse wieder an.",
       "alreadyMember": "Sie gehören bereits zu einer Organisation. Melden Sie sich mit einem anderen Konto an, um diese Einladung anzunehmen."
     },
     "search": "Name oder E-Mail suchen",
@@ -3950,6 +3955,7 @@
       "STATEMENT_RUN_NOT_FINAL": "Der Lauf ist noch nicht festgeschrieben",
       "STATEMENT_RUN_FINAL": "Der Lauf ist schon festgeschrieben",
       "STATEMENT_NOT_DRAFT": "Schon versendet",
+      "STATEMENT_INCOMPLETE": "Die Vollständigkeitsprüfung hat Fehler",
       "CONCURRENT_MODIFICATION": "Inzwischen von jemand anderem geändert",
       "NO_EMAIL_ADDRESS": "Keine E-Mail-Adresse",
       "Unique": "Gibt es schon"
@@ -7761,7 +7767,7 @@
       "baseUrlHint": "Wie Sie es im Browser öffnen, z. B. https://paperless.example.org",
       "token": "API-Token",
       "tokenHint": "In Paperless-ngx im Profil unter „API Auth Token“",
-      "tokenKept": "Leer lassen, um das gespeicherte Token zu behalten",
+      "tokenKept": "Leer behält das gespeicherte Token; bei neuer Adresse erneut eingeben",
       "names": "Tags und benutzerdefinierte Felder",
       "namesHint": "Die Namen in Paperless-ngx. Die Vorgaben passen für die meisten Installationen; fehlende Tags werden bei der ersten Verwendung angelegt.",
       "inboxTag": "Tag für den Dokumenteneingang",

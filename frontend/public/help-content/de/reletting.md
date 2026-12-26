@@ -35,7 +35,7 @@ Die öffentliche Seite ist nur erreichbar, wenn Ihre Installation aus dem Intern
 
 ![Die öffentliche Inseratsseite](reletting-public.png)
 
-Auf der öffentlichen Seite geben Interessenten Name, E-Mail, optional Telefon, eine gewünschte Besichtigungszeit und eine Nachricht ein und stimmen dem Datenschutzhinweis zu. Sie erhalten eine E-Mail mit ihrem persönlichen Link. Eine zweite Anfrage mit derselben E-Mail aktualisiert die erste. Ein verstecktes Feld und eine Grenze je Verbindung halten automatische Spam-Anfragen fern, ohne externe Dienste.
+Auf der öffentlichen Seite geben Interessenten Name, E-Mail, optional Telefon, eine gewünschte Besichtigungszeit und eine Nachricht ein und stimmen dem Datenschutzhinweis zu. Sie erhalten eine E-Mail mit ihrem persönlichen Link. Bei einer zweiten Anfrage mit derselben E-Mail wird der persönliche Link erneut gesendet; die erste Anfrage bleibt unverändert. Ein verstecktes Feld und eine Grenze je Verbindung halten automatische Spam-Anfragen fern, ohne externe Dienste.
 
 Bewerber, die anrufen oder schreiben, erfassen Sie mit **Bewerber erfassen**; sie erhalten den Link per E-Mail, oder Sie geben ihn mit **Persönlichen Link kopieren** weiter.
 

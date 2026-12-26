@@ -10,7 +10,7 @@ Die Buchhaltung hat vier Bereiche als Reiter oben auf jeder ihrer Seiten; darunt
 
 - **Administratoren**, **Objektbetreuer** und **Buchhaltung** importieren Kontoauszüge, erfassen Zahlungen und ordnen sie zu.
 - Die eigenen **Bankkonten** ändern **Administratoren** und **Buchhaltung**.
-- Alle anderen sehen die Zahlungen.
+- Alle anderen sehen die Zahlungen. **Nur lesen** sieht von einer IBAN die letzten vier Zeichen.
 
 <!-- decisions 19, 71; requirement 022 -->
 

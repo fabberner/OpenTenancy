@@ -2,6 +2,7 @@ package org.opentenancy.shared.banking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -25,5 +26,12 @@ class IbanTest {
     @ValueSource(strings = {" de89 3704 0044 0532 0130 00 "})
     void normalizesSpacesAndCase(String iban) {
         assertThat(Iban.normalize(iban)).isEqualTo("DE89370400440532013000");
+    }
+
+    @Test
+    void showsOnlyTheEndWhenNotComplete() {
+        assertThat(Iban.shown("DE89370400440532013000", true)).isEqualTo("DE89370400440532013000");
+        assertThat(Iban.shown("DE89370400440532013000", false)).isEqualTo("…3000");
+        assertThat(Iban.shown(null, false)).isNull();
     }
 }

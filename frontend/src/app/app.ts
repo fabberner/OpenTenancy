@@ -256,6 +256,14 @@ export class App implements OnInit {
   private readonly injector = inject(Injector);
 
   /** Requirement 143: the user's notification emails; the dialog is loaded on first use. */
+  /** Logs out; site inspections do not stay on the device, unsent entries only go after a confirmation. */
+  protected async logout(): Promise<void> {
+    const { leaveDevice } = await import('./pages/site-inspections/leave-device');
+    if (await leaveDevice(this.dialog, this.injector)) {
+      this.auth.logout();
+    }
+  }
+
   protected async notificationPreferences(): Promise<void> {
     const { NotificationPreferences } =
       await import('./pages/notifications/notification-preferences');

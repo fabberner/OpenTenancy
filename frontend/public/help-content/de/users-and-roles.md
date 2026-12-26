@@ -18,7 +18,7 @@ Nur **Administratoren** laden ein, ändern Rollen und deaktivieren Benutzer.
 
 1. Klicken Sie auf **Kollegen einladen**, geben Sie die E-Mail-Adresse ein und wählen Sie die Rollen.
 2. **Einladung senden**: Die Kollegin oder der Kollege erhält eine E-Mail mit einem Link, der 7 Tage gültig ist.
-3. Sie oder er öffnet den Link, registriert sich (mit Bestätigung der E-Mail-Adresse) oder meldet sich an und klickt auf **Beitreten**.
+3. Sie oder er öffnet den Link, registriert sich (mit Bestätigung der E-Mail-Adresse) oder meldet sich an und klickt auf **Beitreten**. Die Anmeldung muss die eingeladene E-Mail-Adresse haben.
 
 - Eine abgelaufene Einladung ist als „Abgelaufen – erneut senden“ gekennzeichnet; **Erneut senden** erzeugt einen neuen Link, **Zurückziehen** macht den Link ungültig. „Einladung nicht zugestellt“ bedeutet, dass die E-Mail nicht ankam: Prüfen Sie die Adresse, ziehen Sie die Einladung zurück und laden Sie neu ein.
 - Eine Anmeldung gehört zu genau einer Organisation. Eine E-Mail-Adresse, die schon einem Benutzer einer anderen Organisation gehört, kann nicht eingeladen werden; die Meldung verrät nicht, welche Organisation.

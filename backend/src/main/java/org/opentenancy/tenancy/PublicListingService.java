@@ -116,8 +116,8 @@ class PublicListingService {
 
     /**
      * Stage 1 (decision 502): the enquiry. The answer is the same for every link, a filled honeypot or a repeated
-     * email, so nobody learns which links or addresses exist. A repeated email updates the application and sends the
-     * link again.
+     * email, so nobody learns which links or addresses exist. A repeated email changes nothing and sends the existing
+     * link again: anybody can enter the address of somebody else.
      */
     void apply(String token, Enquiry enquiry, boolean consent, String honeypot, String address) {
         if (!perAddress.allow("apply:" + RequestLimiter.network(address))) {
@@ -144,19 +144,16 @@ class PublicListingService {
             if (listing == null || listing.status() != Status.PUBLISHED) {
                 return null;
             }
-            ListingTokens.Token fresh = service.tokens().create();
             Optional<Long> existing = listings.applicantByEmail(listing.id(), enquiry.email());
-            long id;
             if (existing.isPresent()) {
                 Applicant a = listings.applicant(existing.get()).orElseThrow();
-                if (!a.status().open()) {
-                    return null;
+                if (a.status().open()) {
+                    service.sendApplicantEmail(a, listing, ApplicantEmail.CONFIRMATION);
                 }
-                id = a.id();
-                listings.updateEnquiry(id, fresh.hash(), fresh.encrypted(), enquiry);
-            } else {
-                id = listings.insertApplicant(listing.id(), fresh.hash(), fresh.encrypted(), enquiry, false);
+                return null;
             }
+            ListingTokens.Token fresh = service.tokens().create();
+            long id = listings.insertApplicant(listing.id(), fresh.hash(), fresh.encrypted(), enquiry, false);
             service.sendApplicantEmail(id, enquiry.email(), listing, ApplicantEmail.CONFIRMATION, fresh.value());
             return null;
         }));

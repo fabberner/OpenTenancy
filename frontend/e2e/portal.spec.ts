@@ -3,6 +3,7 @@ import { Page, expect, test } from '@playwright/test';
 import { callApiJson } from './support/api';
 import { chooseLetterTemplate } from './support/letters';
 import { USERS, login } from './support/login';
+import { register } from './support/register';
 import { openTab } from './support/tabs';
 import { portalNav } from './support/portal-nav';
 
@@ -83,15 +84,12 @@ test.describe('tenant portal', () => {
     const tenant = await (await browser.newContext()).newPage();
     await tenant.goto('/portal/join');
     await expect(tenant).toHaveURL(/\/realms\/opentenancy\/protocol\/openid-connect\/auth/);
-    await tenant.locator('#kc-registration a').click();
-    await tenant.locator('#username').fill(`e2e-tenant-${stamp}`);
-    await tenant.locator('#email').fill(`e2e-tenant-${stamp}@example.com`);
-    await tenant.locator('#firstName').fill('Mia');
-    await tenant.locator('#lastName').fill('Schulz');
-    await tenant.locator('#password').fill('password');
-    await tenant.locator('#password-confirm').fill('password');
-    // Enter submits the Keycloak form in every browser (see support/login.ts).
-    await tenant.locator('#password-confirm').press('Enter');
+    await register(tenant, {
+      username: `e2e-tenant-${stamp}`,
+      email: `e2e-tenant-${stamp}@example.com`,
+      firstName: 'Mia',
+      lastName: 'Schulz',
+    });
 
     await byTestId(tenant, 'portal-join-code').fill(code.toLowerCase());
     await byTestId(tenant, 'portal-join-check').click();

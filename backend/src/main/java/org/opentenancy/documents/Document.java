@@ -29,11 +29,18 @@ record Document(
         boolean eInvoice,
         /** The newest recorded bill this document belongs to (requirement 170, decision 627); null if none. */
         DocumentBill bill,
+        /** Belongs to a note or shows an access code: only for users who may see personal data, like contact documents. */
+        boolean personal,
         int version) {
 
     /** The thumbnail of a picture is stored next to it (requirement 049). */
     String thumbnailKey() {
         return storageKey + ".thumb";
+    }
+
+    /** Only for users who may see personal data (decision 10). */
+    boolean restricted() {
+        return target.isContact() || personal;
     }
 
     /** Shared with the portal at all (tenants, owners or both). */

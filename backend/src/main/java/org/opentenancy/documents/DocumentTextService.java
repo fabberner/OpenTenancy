@@ -194,7 +194,7 @@ public class DocumentTextService {
     /** The text of a document the user may see (same rule as the document itself). */
     Text text(long documentId, boolean maySeeContactDocuments) {
         Document document = documents.find(documentId).orElseThrow(DocumentTextService::notFound);
-        if (document.target().isContact() && !maySeeContactDocuments) {
+        if (document.restricted() && !maySeeContactDocuments) {
             throw notFound();
         }
         return texts.find(documentId).orElse(new Text(DocumentTextStatus.PENDING, null, null, null, null, null));

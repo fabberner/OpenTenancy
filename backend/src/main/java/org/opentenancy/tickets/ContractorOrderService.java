@@ -373,6 +373,10 @@ class ContractorOrderService {
                             && ticket.doneAt().plus(VALID_AFTER_DONE).isBefore(clock.instant())) {
                         return Optional.<T>empty();
                     }
+                    if (ticket.vendorContactId() != null && !ticket.vendorContactId().equals(order.contactId())) {
+                        // Another contractor has the ticket now.
+                        return Optional.<T>empty();
+                    }
                     return Optional.ofNullable(work.apply(order));
                 })));
     }

@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test';
 
 import { openTab } from './tabs';
+import { chooseLoadedOption } from './select';
 
 /** UI steps that several E2E scenarios share (requirement 162). */
 
@@ -37,10 +38,8 @@ export async function createLeaseInUi(
 ): Promise<string> {
   await page.goto('/leases');
   await page.getByTestId('lease-create').click();
-  await page.getByTestId('lease-property').click();
-  await page.getByRole('option', { name: lease.property }).click();
-  await page.getByTestId('lease-units').click();
-  await page.getByRole('option', { name: new RegExp(`^${lease.unit} `) }).click();
+  await chooseLoadedOption(page, 'lease-property', lease.property);
+  await chooseLoadedOption(page, 'lease-units', new RegExp(`^${lease.unit} `));
   await page.keyboard.press('Escape');
   await page.getByTestId('lease-next').click();
   await page.getByTestId('lease-start').fill(lease.start);

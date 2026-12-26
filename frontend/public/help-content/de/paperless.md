@@ -130,7 +130,7 @@ Kommen neue Dokumente an, erhalten die Benutzer des Dokumenteneingangs eine Bena
 ## Gut zu wissen {#good-to-know}
 
 - OpenTenancy arbeitet mit **Paperless-ngx 3.x**. Eine ältere Version wird beim Prüfen abgelehnt.
-- Das API-Token wird verschlüsselt gespeichert und nie wieder angezeigt. Wenn Sie die Verbindung ändern, behält ein leeres Token-Feld das gespeicherte Token. Hat der Betreiber keinen geheimen Schlüssel gesetzt (`APP_SECRET_KEY`, siehe [Installation und Betrieb](installation-and-operation.md#email)), kann Paperless-ngx nicht verbunden werden.
+- Das API-Token wird verschlüsselt gespeichert und nie wieder angezeigt. Wenn Sie die Verbindung ändern, behält ein leeres Token-Feld das gespeicherte Token; bei einer neuen Adresse geben Sie es erneut ein. Nur Dokumente im Posteingang lassen sich öffnen und ablegen, andere Dokumente von Paperless-ngx sind über OpenTenancy nicht erreichbar. Hat der Betreiber keinen geheimen Schlüssel gesetzt (`APP_SECRET_KEY`, siehe [Installation und Betrieb](installation-and-operation.md#email)), kann Paperless-ngx nicht verbunden werden.
 - OpenTenancy liest Dokumente und ändert ihre Tags; Dokumente fügt es nur hinzu, wenn Sie sie senden, und benutzerdefinierte Felder setzt es nur bei Dokumenten, die es gesendet hat.
 - Ist Paperless-ngx nicht erreichbar, sind nur die Paperless-Funktionen betroffen; alles andere arbeitet weiter. Nach einer Stunde sehen Administratoren das Problem auf der [Übersicht](installation-and-operation.md#operating-problems). <!-- requirement 211, decision 597 -->
 - Ein schon abgelegtes Dokument zeigt in der Liste **Schon abgelegt**, wenn sein Eingangs-Tag erneut gesetzt wird; erneutes Ablegen fragt nach. Das gilt auch für eine Datei, die schon in OpenTenancy gespeichert ist.

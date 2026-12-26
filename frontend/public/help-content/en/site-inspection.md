@@ -81,7 +81,7 @@ The protocol "Site inspection <property> <date>" lists every point with its resu
 - Only one walk-through per property can run at a time.
 - If the device storage is full, a photo is refused with a message; the results are still kept.
 - If the server refuses the entries for good (e.g. the property was deleted meanwhile), the page says so; download the entries before removing them from the device.
-- Photos on a lost device are personal data until they are sent. Complete walk-throughs promptly.
+- Photos on a lost device are personal data until they are sent. Complete walk-throughs promptly. When you log out, the site inspections are removed from the device; if something was not sent yet, you are asked first. An automatic logout keeps them, so nothing gets lost.
 - The desktop app does walk-throughs online only.
 - There is no caretaker role: a walk-through is done by administrators, managers or clerks.
 

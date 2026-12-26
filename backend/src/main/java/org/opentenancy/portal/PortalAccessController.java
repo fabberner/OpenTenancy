@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -55,20 +56,20 @@ class PortalAccessController {
     @Operation(operationId = "lookupPortalAccess",
             summary = "The organization of an invitation or access code, before redeeming it")
     PortalAccessPreviewResponse lookup(JwtAuthenticationToken authentication,
-            @Valid @RequestBody PortalAccessRequest request) {
+            @Valid @RequestBody PortalAccessRequest request, HttpServletRequest http) {
         return PortalAccessPreviewResponse.of(service.lookup(authentication.getToken().getSubject(),
-                request.token()));
+                request.token(), http.getRemoteAddr()));
     }
 
     @PostMapping("/redemption")
     @Operation(operationId = "redeemPortalAccess",
             summary = "Link the login to the portal access of the invitation or access code")
     PortalAccessPreviewResponse redeem(JwtAuthenticationToken authentication,
-            @Valid @RequestBody PortalAccessRequest request) {
+            @Valid @RequestBody PortalAccessRequest request, HttpServletRequest http) {
         var token = authentication.getToken();
         String email = token.getClaimAsString("email");
         Login login = new Login(token.getSubject(),
                 email == null || email.isBlank() || email.length() > MAX_EMAIL ? null : email.strip());
-        return PortalAccessPreviewResponse.of(service.redeem(login, request.token()));
+        return PortalAccessPreviewResponse.of(service.redeem(login, request.token(), http.getRemoteAddr()));
     }
 }

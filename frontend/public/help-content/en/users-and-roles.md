@@ -18,7 +18,7 @@ Only **administrators** invite colleagues, change roles and deactivate users.
 
 1. Click **Invite colleague**, enter the email address and choose the roles.
 2. **Send invitation**: the colleague receives an email with a link that is valid for 7 days.
-3. The colleague opens the link, registers (with email verification) or logs in, and clicks **Join**.
+3. The colleague opens the link, registers (with email verification) or logs in, and clicks **Join**. The login must have the invited email address.
 
 - An expired invitation is marked "Expired – send again"; **Send again** creates a new link, **Withdraw** makes the link invalid. "Invitation not delivered" means that the email did not arrive: check the address, withdraw the invitation and invite again.
 - A login belongs to exactly one organization. An email address that already belongs to a user of another organization cannot be invited; the message does not say which organization.

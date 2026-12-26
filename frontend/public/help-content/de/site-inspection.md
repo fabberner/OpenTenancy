@@ -81,7 +81,7 @@ Das Protokoll „Objektbegehung <Liegenschaft> <Datum>“ enthält jeden Punkt m
 - Je Liegenschaft kann nur eine Begehung gleichzeitig laufen.
 - Ist der Speicher des Geräts voll, wird ein Foto mit einem Hinweis abgelehnt; die Ergebnisse bleiben erhalten.
 - Lehnt der Server die Eingaben endgültig ab (z. B. weil die Liegenschaft inzwischen gelöscht wurde), sagt die Seite es; laden Sie die Eingaben herunter, bevor Sie sie vom Gerät entfernen.
-- Fotos auf einem verlorenen Gerät sind personenbezogene Daten, bis sie gesendet sind. Schließen Sie Begehungen zeitnah ab.
+- Fotos auf einem verlorenen Gerät sind personenbezogene Daten, bis sie gesendet sind. Schließen Sie Begehungen zeitnah ab. Beim Abmelden werden die Objektbegehungen vom Gerät entfernt; ist etwas noch nicht gesendet, werden Sie vorher gefragt. Eine automatische Abmeldung behält sie, damit nichts verloren geht.
 - Die Desktop-App führt Begehungen nur mit Verbindung durch.
 - Eine Hausmeister-Rolle gibt es nicht: Begehungen führen Administratoren, Verwalter oder Sachbearbeiter durch.
 

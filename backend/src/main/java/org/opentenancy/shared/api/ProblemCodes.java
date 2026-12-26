@@ -132,6 +132,9 @@ public final class ProblemCodes {
     /** A final utility statement run cannot be changed or recalculated. */
     public static final String STATEMENT_RUN_FINAL = "STATEMENT_RUN_FINAL";
 
+    /** The completeness check of the run has errors that are neither fixed nor accepted with a note. */
+    public static final String STATEMENT_INCOMPLETE = "STATEMENT_INCOMPLETE";
+
     /** The statement has already been sent (or was corrected). */
     public static final String STATEMENT_NOT_DRAFT = "STATEMENT_NOT_DRAFT";
 
@@ -218,6 +221,9 @@ public final class ProblemCodes {
 
     /** The invitation link is unknown, expired, withdrawn or already used. */
     public static final String INVITATION_INVALID = "INVITATION_INVALID";
+
+    /** The email of the login is not the invited address, or was not verified. */
+    public static final String INVITATION_OTHER_EMAIL = "INVITATION_OTHER_EMAIL";
 
     /** The login already belongs to an organization (a login belongs to exactly one, ADR-003). */
     public static final String ALREADY_MEMBER = "ALREADY_MEMBER";

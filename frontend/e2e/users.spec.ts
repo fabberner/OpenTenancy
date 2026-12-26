@@ -1,6 +1,7 @@
 import { APIRequestContext, Page, expect, test } from '@playwright/test';
 
 import { USERS, login } from './support/login';
+import { register } from './support/register';
 
 /** Mailpit catches all emails of the local stack (infra/docker-compose.yml, ADR-014). */
 const MAILPIT = process.env['MAILPIT_URL'] ?? 'http://localhost:8025';
@@ -51,15 +52,12 @@ test.describe('users and roles', () => {
     const colleague = await (await browser.newContext()).newPage();
     await colleague.goto(link);
     await expect(colleague).toHaveURL(/\/realms\/opentenancy\/protocol\/openid-connect\/auth/);
-    await colleague.locator('#kc-registration a').click();
-    await colleague.locator('#username').fill(`e2e-clerk-${stamp}`);
-    await colleague.locator('#email').fill(email);
-    await colleague.locator('#firstName').fill('Erik');
-    await colleague.locator('#lastName').fill('Einsteiger');
-    await colleague.locator('#password').fill('password');
-    await colleague.locator('#password-confirm').fill('password');
-    // Enter submits the Keycloak form in every browser (see support/login.ts).
-    await colleague.locator('#password-confirm').press('Enter');
+    await register(colleague, {
+      username: `e2e-clerk-${stamp}`,
+      email,
+      firstName: 'Erik',
+      lastName: 'Einsteiger',
+    });
 
     await expect(byTestId(colleague, 'invitation-organization')).toContainText(
       'Demo Property Management A',

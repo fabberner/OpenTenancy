@@ -31,6 +31,11 @@ public record CurrentUser(long userId, long tenantId, Set<Role> roles, Set<Permi
         return new CurrentUser(userId, tenantId, roles, remaining);
     }
 
+    /** Whether complete IBANs of others are shown: to those who see personal data or book payments. */
+    public boolean seesIbans() {
+        return has(Permission.PERSONAL_DATA_READ) || has(Permission.ACCOUNTING_WRITE);
+    }
+
     public boolean has(Permission permission) {
         return permissions.contains(permission);
     }

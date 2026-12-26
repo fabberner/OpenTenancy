@@ -114,6 +114,18 @@ class PaperlessInboxIntegrationTest {
     }
 
     @Test
+    void documentsOutsideTheInboxAreNotReachable() {
+        long secret = paperless.documents.values().stream().filter(d -> d.title().equals("Privat")).findFirst()
+                .orElseThrow().id();
+
+        assertCode(get(clerk, URI + "/" + secret + "/file"), "PAPERLESS_NOT_FOUND");
+        assertCode(get(clerk, URI + "/" + secret + "/thumbnail"), "PAPERLESS_NOT_FOUND");
+        assertCode(post(clerk, URI + "/" + secret + "/filing", """
+                {"propertyId": %d, "category": "LETTER"}
+                """.formatted(property)), "PAPERLESS_NOT_FOUND");
+    }
+
+    @Test
     void aClerkFilesADocumentWithTheSuggestedPropertyAndTheTagsAreSwitched() {
         String page = body(get(clerk, URI));
         assertThat(JsonPath.<Integer>read(page, "$.totalItems")).isEqualTo(2);

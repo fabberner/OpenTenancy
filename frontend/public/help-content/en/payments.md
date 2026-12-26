@@ -10,7 +10,7 @@ Accounting has four areas as tabs at the top of each of its pages; below them ar
 
 - **Administrators**, **property managers** and **accountants** import statements, record and assign payments.
 - Your own **bank accounts** are changed by **administrators** and **accountants**.
-- Everybody else sees the payments.
+- Everybody else sees the payments. **Read only** sees the last four characters of an IBAN.
 
 <!-- decisions 19, 71; requirement 022 -->
 

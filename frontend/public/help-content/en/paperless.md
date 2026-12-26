@@ -130,7 +130,7 @@ When new documents arrive, users of the document inbox get a notification in the
 ## Good to know {#good-to-know}
 
 - OpenTenancy works with **Paperless-ngx 3.x**. An older version is refused when checking.
-- The API token is stored encrypted and never shown again. When you change the connection, an empty token field keeps the stored token. If the operator did not set a secret key (`APP_SECRET_KEY`, see [Installation and operation](installation-and-operation.md#email)), Paperless-ngx cannot be connected.
+- The API token is stored encrypted and never shown again. When you change the connection, an empty token field keeps the stored token; for a new address enter it again. Only documents in the inbox can be opened and filed, other documents of Paperless-ngx are not reachable from OpenTenancy. If the operator did not set a secret key (`APP_SECRET_KEY`, see [Installation and operation](installation-and-operation.md#email)), Paperless-ngx cannot be connected.
 - OpenTenancy reads documents and changes their tags; it adds documents only when you send them, and sets custom fields only on documents it sent.
 - If Paperless-ngx cannot be reached, only the Paperless functions are affected; everything else keeps working. After an hour administrators see the problem on the [overview](installation-and-operation.md#operating-problems). <!-- requirement 211, decision 597 -->
 - A document filed before shows **Filed before** in the list when its inbox tag is set again; filing it once more needs a confirmation. The same applies to a file that is stored in OpenTenancy already.

@@ -5,7 +5,7 @@ Verträge, Rechnungen, Pläne, Fotos, Schreiben – jedes Dokument wird bei dem 
 ## Wer darf das? {#permissions}
 
 - **Administratoren**, **Objektbetreuer** und **Sachbearbeiter** laden Dokumente hoch, ändern und löschen sie.
-- Alle sehen die Dokumente von Liegenschaften, Einheiten, Mietverträgen und Tickets.
+- Alle sehen die Dokumente von Liegenschaften, Einheiten, Mietverträgen und Tickets. Dateien von Notizen der Korrespondenz und Briefe mit Zugangscode sehen nur Rollen mit Zugriff auf Personendaten, gleich wo sie abgelegt sind.
 - Dokumente von Kontakten (zum Beispiel Ausweiskopien) sehen nur Administratoren, Objektbetreuer und Sachbearbeiter.
 
 <!-- decisions 10, 16, 71; requirement 005 -->

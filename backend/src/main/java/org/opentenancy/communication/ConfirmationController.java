@@ -15,6 +15,7 @@ import org.opentenancy.communication.ConfirmationService.PublicConfirmation;
 import org.opentenancy.communication.ConfirmationService.SendCommand;
 import org.opentenancy.communication.ConfirmationService.StaffRecipient;
 import org.opentenancy.communication.ConfirmationService.StaffRequest;
+import org.opentenancy.organization.CurrentUser;
 import org.opentenancy.organization.UserAuthentication;
 import org.opentenancy.shared.api.ApiPaths;
 import org.opentenancy.shared.api.FieldValidationException;
@@ -90,14 +91,15 @@ class ConfirmationController {
             String typedName,
             String declineReason,
             @Schema(description = "The confirmed PDF with the proof page") Long resultDocumentId,
-            @Schema(description = "The link while it is open; empty when the installation cannot decrypt it")
+            @Schema(description = "The link while it is open; empty when the installation cannot decrypt it, and "
+                    + "for users who may not send documents for confirmation")
             String link) {
 
-        static ConfirmationLinkRecipientResponse of(StaffRecipient s) {
+        static ConfirmationLinkRecipientResponse of(StaffRecipient s, boolean withLinks) {
             Recipient r = s.recipient();
             return new ConfirmationLinkRecipientResponse(r.id(), r.contactId(), r.contactName(), r.status(), r.sentAt(),
                     r.emailed(), r.openedAt(), r.remindedAt(), r.answeredAt(), r.typedName(), r.declineReason(),
-                    r.resultDocumentId(), s.link());
+                    r.resultDocumentId(), withLinks ? s.link() : null);
         }
 
         @Override
@@ -119,11 +121,11 @@ class ConfirmationController {
             Instant withdrawnAt,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<ConfirmationLinkRecipientResponse> recipients) {
 
-        static ConfirmationLinkResponse of(StaffRequest s) {
+        static ConfirmationLinkResponse of(StaffRequest s, boolean withLinks) {
             Request r = s.request();
             return new ConfirmationLinkResponse(r.id(), r.kind(), r.documentId(), r.title(), r.leaseId(), r.contactId(),
                     r.subjectId(), r.message(), r.createdAt(), r.withdrawnAt(),
-                    s.recipients().stream().map(ConfirmationLinkRecipientResponse::of).toList());
+                    s.recipients().stream().map(p -> ConfirmationLinkRecipientResponse.of(p, withLinks)).toList());
         }
 
         @Override
@@ -206,19 +208,21 @@ class ConfirmationController {
             UserAuthentication authentication) {
         requireSender(body.kind(), authentication);
         StaffRequest created = service.send(new SendCommand(body.kind(), body.documentId(), body.leaseId(),
-                body.contactId(), body.subjectId(), body.recipientContactIds(), body.message()));
+                body.contactId(), body.subjectId(), body.recipientContactIds(), body.message()),
+                authentication.user().has(Permission.PERSONAL_DATA_READ));
         return ResponseEntity.created(URI.create(ApiPaths.BASE + "/confirmations/" + created.request().id()))
-                .body(ConfirmationLinkResponse.of(created));
+                .body(ConfirmationLinkResponse.of(created, true));
     }
 
     @GetMapping(ApiPaths.BASE + "/confirmations")
     @Operation(operationId = "listConfirmations", summary = "Confirmations of a lease or contact, newest first")
     List<ConfirmationLinkResponse> list(@Parameter @RequestParam(required = false) Long leaseId,
-            @Parameter @RequestParam(required = false) Long contactId) {
+            @Parameter @RequestParam(required = false) Long contactId, UserAuthentication authentication) {
         if ((leaseId == null) == (contactId == null)) {
             throw new FieldValidationException("leaseId", "LeaseOrContact");
         }
-        return service.list(leaseId, contactId).stream().map(ConfirmationLinkResponse::of).toList();
+        return service.list(leaseId, contactId).stream()
+                .map(r -> ConfirmationLinkResponse.of(r, maySend(authentication.user()))).toList();
     }
 
     @PostMapping(ApiPaths.BASE + "/confirmations/{id}/withdraw")
@@ -281,6 +285,12 @@ class ConfirmationController {
 
     private static Origin origin(HttpServletRequest request) {
         return new Origin(request.getRemoteAddr(), request.getHeader(HttpHeaders.USER_AGENT));
+    }
+
+    /** Whether the user may send any kind; only they see the links, which stand for the recipient. */
+    static boolean maySend(CurrentUser user) {
+        return user.has(Permission.MASTER_DATA_WRITE) || user.has(Permission.LETTER_WRITE)
+                || user.has(Permission.ACCOUNTING_WRITE);
     }
 
     /** Who may send depends on the kind (requirement 185): protocols, letters, mandates. */

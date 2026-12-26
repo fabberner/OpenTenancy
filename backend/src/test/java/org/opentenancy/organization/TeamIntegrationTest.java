@@ -120,7 +120,11 @@ class TeamIntegrationTest {
                 .hasStatus(HttpStatus.FORBIDDEN);
         assertThat(postAs(newcomer, "/api/v1/invitations/lookup", tokenJson(token))).hasStatusOk().bodyJson()
                 .extractingPath("$.roles").asArray().containsExactly("CLERK");
-        assertThat(postAs(newcomer, "/api/v1/invitations/acceptance", tokenJson(token))).hasStatusOk();
+        // The link alone is not enough: the login must have the invited address.
+        assertThat(postAs(newcomer, "/api/v1/invitations/acceptance", tokenJson(token)))
+                .hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code").isEqualTo("INVITATION_OTHER_EMAIL");
+        assertThat(accept(newcomer, "somebody@example.com", token)).hasStatus(HttpStatus.CONFLICT);
+        assertThat(accept(newcomer, "Clara@example.com", token)).hasStatusOk();
 
         var me = assertThat(mvc.get().uri("/api/v1/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.forSubject(newcomer))).hasStatusOk().bodyJson();
@@ -191,6 +195,12 @@ class TeamIntegrationTest {
         Matcher matcher = LINK.matcher(text);
         assertThat(matcher.find()).as("invitation link in the email").isTrue();
         return matcher.group(1);
+    }
+
+    private MvcTestResult accept(String subject, String email, String token) {
+        return mvc.post().uri("/api/v1/invitations/acceptance")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.forSubject(subject, "New Colleague", email))
+                .contentType(MediaType.APPLICATION_JSON).content(tokenJson(token)).exchange();
     }
 
     private static String tokenJson(String token) {

@@ -63,7 +63,8 @@ class ContactController {
     @Operation(operationId = "getContact",
             summary = "Contact with addresses and bank accounts; personal details only for ADMIN and MANAGER")
     ContactResponse get(@PathVariable long id, UserAuthentication authentication) {
-        return ContactResponse.of(service.get(id), maySeePersonalDetails(authentication));
+        return ContactResponse.of(service.get(id), maySeePersonalDetails(authentication),
+                authentication.user().seesIbans());
     }
 
     @PostMapping
@@ -72,7 +73,8 @@ class ContactController {
     ResponseEntity<ContactResponse> create(@Valid @RequestBody ContactRequest request,
             UserAuthentication authentication) {
         ContactResponse created = ContactResponse.of(service.create(request.toData()),
-                maySeePersonalDetails(authentication));
+                maySeePersonalDetails(authentication),
+                authentication.user().seesIbans());
         return ResponseEntity.created(URI.create(ApiPaths.BASE + "/contacts/" + created.id())).body(created);
     }
 
@@ -82,7 +84,8 @@ class ContactController {
     ContactResponse update(@PathVariable long id, @Valid @RequestBody ContactRequest request,
             UserAuthentication authentication) {
         return ContactResponse.of(service.update(id, requireVersion(request.version()), request.toData()),
-                maySeePersonalDetails(authentication));
+                maySeePersonalDetails(authentication),
+                authentication.user().seesIbans());
     }
 
     @DeleteMapping("/{id}")

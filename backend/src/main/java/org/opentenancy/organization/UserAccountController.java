@@ -212,7 +212,8 @@ class UserAccountController {
     InvitationPreviewResponse accept(JwtAuthenticationToken authentication, @Valid @RequestBody TokenRequest request) {
         var token = authentication.getToken();
         Login login = new Login(token.getSubject(), claim(token.getClaimAsString("name"), MAX_NAME),
-                claim(token.getClaimAsString("email"), MAX_EMAIL));
+                claim(token.getClaimAsString("email"), MAX_EMAIL),
+                Boolean.TRUE.equals(token.getClaimAsBoolean("email_verified")));
         return InvitationPreviewResponse.of(invitations.accept(request.token(), login));
     }
 

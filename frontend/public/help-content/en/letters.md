@@ -4,7 +4,7 @@ Letters are written from templates with placeholders that the application fills 
 
 ## Who may do it {#permissions}
 
-- **Administrators**, **property managers**, **clerks** and **accountants** write letters and send emails.
+- **Administrators**, **property managers**, **clerks** and **accountants** write letters and send emails. A letter with an access code for the portal needs the right to invite to the portal (administrators, property managers, clerks); others do not see the code or the letter as PDF.
 - Templates are changed by **administrators** and **property managers**.
 - The sender name and the reply-to address are set by administrators in the [organization settings](organization-settings.md#settings).
 

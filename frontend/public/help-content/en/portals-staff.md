@@ -53,6 +53,7 @@ Tenants change their phone numbers and their email address for notifications dir
 ## Good to know {#good-to-know}
 
 - Notification emails contain only a link, no content; portal users can switch them off.
+- Former tenants see what is shared for the property or unit until the end of their lease; documents of the lease itself stay visible. Owners see documents of their unit that are shared from their first day on.
 - The portal never shows other tenants or owners – except where WEG law requires it (attendance and votes in the minutes, the resolution register) to owners of the same community.
 - Advisory board members also see the bills of their community.
 - Owners of let units see the page "Development" with charts of their units – the amounts of their owner statements, vacancy and costs, without tenant names. Switch it off in the [organization settings](organization-settings.md#settings).

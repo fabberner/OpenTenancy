@@ -90,9 +90,11 @@ class DocumentController {
     PageResponse<DocumentResponse> listByProperty(@PathVariable long propertyId,
             @RequestParam(defaultValue = "true") boolean includeUnits,
             @RequestParam(required = false) Long unitId,
-            @RequestParam(required = false) DocumentCategory category, @Valid @ParameterObject PageQuery query) {
+            @RequestParam(required = false) DocumentCategory category, @Valid @ParameterObject PageQuery query,
+            UserAuthentication authentication) {
         LocalDate today = today();
-        return service.listByProperty(propertyId, includeUnits, unitId, category, query)
+        return service.listByProperty(propertyId, includeUnits, unitId, category,
+                maySeeContactDocuments(authentication), query)
                 .map(d -> DocumentResponse.of(d, today));
     }
 
@@ -110,18 +112,22 @@ class DocumentController {
     @Operation(operationId = "listLeaseDocuments", summary = "Documents of the lease",
             description = "Sortable by fileName, category, sizeBytes, createdAt.")
     PageResponse<DocumentResponse> listByLease(@PathVariable long leaseId,
-            @RequestParam(required = false) DocumentCategory category, @Valid @ParameterObject PageQuery query) {
+            @RequestParam(required = false) DocumentCategory category, @Valid @ParameterObject PageQuery query,
+            UserAuthentication authentication) {
         LocalDate today = today();
-        return service.listByLease(leaseId, category, query).map(d -> DocumentResponse.of(d, today));
+        return service.listByLease(leaseId, category,
+                maySeeContactDocuments(authentication), query).map(d -> DocumentResponse.of(d, today));
     }
 
     @GetMapping(TICKET_DOCUMENTS)
     @Operation(operationId = "listTicketDocuments", summary = "Documents (photos, letters) of the ticket",
             description = "Sortable by fileName, category, sizeBytes, createdAt.")
     PageResponse<DocumentResponse> listByTicket(@PathVariable long ticketId,
-            @RequestParam(required = false) DocumentCategory category, @Valid @ParameterObject PageQuery query) {
+            @RequestParam(required = false) DocumentCategory category, @Valid @ParameterObject PageQuery query,
+            UserAuthentication authentication) {
         LocalDate today = today();
-        return service.listByTicket(ticketId, category, query).map(d -> DocumentResponse.of(d, today));
+        return service.listByTicket(ticketId, category,
+                maySeeContactDocuments(authentication), query).map(d -> DocumentResponse.of(d, today));
     }
 
     @PostMapping(path = TICKET_DOCUMENTS, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

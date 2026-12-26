@@ -80,9 +80,9 @@ class DocumentService {
 
     @Transactional(readOnly = true)
     PageResponse<Document> listByProperty(long propertyId, boolean includeUnits, Long unitId,
-            DocumentCategory category, PageQuery query) {
+            DocumentCategory category, boolean maySeeContactDocuments, PageQuery query) {
         requireProperty(propertyId);
-        return documents.findByProperty(propertyId, includeUnits, unitId, category, query);
+        return documents.findByProperty(propertyId, includeUnits, unitId, category, maySeeContactDocuments, query);
     }
 
     /** The document list of the organization (requirement 005); contact documents only for personal data readers. */
@@ -105,15 +105,15 @@ class DocumentService {
     }
 
     @Transactional(readOnly = true)
-    PageResponse<Document> listByLease(long leaseId, DocumentCategory category, PageQuery query) {
+    PageResponse<Document> listByLease(long leaseId, DocumentCategory category, boolean maySeeContactDocuments, PageQuery query) {
         documents.leaseProperty(leaseId).orElseThrow(DocumentService::notFound);
-        return documents.findByLease(leaseId, category, query);
+        return documents.findByLease(leaseId, category, maySeeContactDocuments, query);
     }
 
     @Transactional(readOnly = true)
-    PageResponse<Document> listByTicket(long ticketId, DocumentCategory category, PageQuery query) {
+    PageResponse<Document> listByTicket(long ticketId, DocumentCategory category, boolean maySeeContactDocuments, PageQuery query) {
         documents.ticketProperty(ticketId).orElseThrow(DocumentService::notFound);
-        return documents.findByTicket(ticketId, category, query);
+        return documents.findByTicket(ticketId, category, maySeeContactDocuments, query);
     }
 
     /**
@@ -254,7 +254,7 @@ class DocumentService {
     @Transactional(readOnly = true)
     Document get(long id, boolean maySeeContactDocuments) {
         Document document = documents.find(id).orElseThrow(DocumentService::notFound);
-        if (document.target().isContact() && !maySeeContactDocuments) {
+        if (document.restricted() && !maySeeContactDocuments) {
             throw notFound();
         }
         return document;

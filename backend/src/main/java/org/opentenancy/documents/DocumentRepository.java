@@ -67,6 +67,9 @@ class DocumentRepository {
             .orderBy(BILL.INVOICE_DATE.desc(), BILL.ID.desc())
             .limit(1));
 
+    /** Neither of a contact nor marked as personal (see {@link Document#restricted()}). */
+    private static final Condition UNRESTRICTED = DOCUMENT.CONTACT_ID.isNull().and(DOCUMENT.PERSONAL.isFalse());
+
     private final DSLContext dsl;
 
     DocumentRepository(DSLContext dsl) {
@@ -75,29 +78,35 @@ class DocumentRepository {
 
     /** Documents of the property and, if requested, of its units. */
     PageResponse<Document> findByProperty(long propertyId, boolean includeUnits, Long unitId,
-            DocumentCategory category, PageQuery query) {
+            DocumentCategory category, boolean includeContacts, PageQuery query) {
         Condition scope = DOCUMENT.PROPERTY_ID.eq(propertyId);
         if (unitId != null) {
             scope = scope.and(DOCUMENT.UNIT_ID.eq(unitId));
         } else if (!includeUnits) {
             scope = scope.and(DOCUMENT.UNIT_ID.isNull());
         }
-        return page(scope, category, query);
+        return page(visible(scope, includeContacts), category, query);
     }
 
     PageResponse<Document> findByContact(long contactId, DocumentCategory category, PageQuery query) {
         return page(DOCUMENT.CONTACT_ID.eq(contactId), category, query);
     }
 
-    PageResponse<Document> findByLease(long leaseId, DocumentCategory category, PageQuery query) {
-        return page(DOCUMENT.LEASE_ID.eq(leaseId), category, query);
+    PageResponse<Document> findByLease(long leaseId, DocumentCategory category, boolean includeContacts,
+            PageQuery query) {
+        return page(visible(DOCUMENT.LEASE_ID.eq(leaseId), includeContacts), category, query);
     }
 
     /** The documents of the ticket and those linked to it from elsewhere (requirement 170). */
-    PageResponse<Document> findByTicket(long ticketId, DocumentCategory category, PageQuery query) {
-        return page(DOCUMENT.TICKET_ID.eq(ticketId).or(DSL.exists(DSL.selectOne().from(TICKET_DOCUMENT)
+    PageResponse<Document> findByTicket(long ticketId, DocumentCategory category, boolean includeContacts,
+            PageQuery query) {
+        return page(visible(DOCUMENT.TICKET_ID.eq(ticketId).or(DSL.exists(DSL.selectOne().from(TICKET_DOCUMENT)
                 .where(TICKET_DOCUMENT.DOCUMENT_ID.eq(DOCUMENT.ID), TICKET_DOCUMENT.TICKET_ID.eq(ticketId)))),
-                category, query);
+                includeContacts), category, query);
+    }
+
+    private static Condition visible(Condition scope, boolean includeContacts) {
+        return includeContacts ? scope : scope.and(UNRESTRICTED);
     }
 
     /**
@@ -124,7 +133,7 @@ class DocumentRepository {
             conditions.add(effectiveProperty.eq(propertyId));
         }
         if (!includeContacts) {
-            conditions.add(DOCUMENT.CONTACT_ID.isNull());
+            conditions.add(UNRESTRICTED);
         }
         if (from != null) {
             conditions.add(DOCUMENT.CREATED_AT.ge(from.atStartOfDay(BUSINESS_ZONE).toOffsetDateTime()));
@@ -202,7 +211,13 @@ class DocumentRepository {
     }
 
     void linkToNote(long id, long noteId) {
-        dsl.update(DOCUMENT).set(DOCUMENT.CONTACT_NOTE_ID, noteId).where(DOCUMENT.ID.eq(id)).execute();
+        dsl.update(DOCUMENT).set(DOCUMENT.CONTACT_NOTE_ID, noteId).set(DOCUMENT.PERSONAL, true)
+                .where(DOCUMENT.ID.eq(id)).execute();
+    }
+
+    /** Only for users who may see personal data from now on. */
+    void restrict(long id) {
+        dsl.update(DOCUMENT).set(DOCUMENT.PERSONAL, true).where(DOCUMENT.ID.eq(id)).execute();
     }
 
     List<Document> ofNote(long noteId) {
@@ -447,7 +462,8 @@ class DocumentRepository {
                 PortalAudience.valueOf(r.get(DOCUMENT.PORTAL_AUDIENCE)),
                 r.get(DOCUMENT.SHARED_AT) == null ? null : r.get(DOCUMENT.SHARED_AT).toInstant(),
                 r.get(DOCUMENT.CREATED_AT).toInstant(), r.get(DOCUMENT.PAPERLESS_DOCUMENT_ID),
-                textStatus(r), Boolean.TRUE.equals(r.get(DOCUMENT.E_INVOICE)), bill(r), r.get(DOCUMENT.VERSION));
+                textStatus(r), Boolean.TRUE.equals(r.get(DOCUMENT.E_INVOICE)), bill(r),
+                Boolean.TRUE.equals(r.get(DOCUMENT.PERSONAL)), r.get(DOCUMENT.VERSION));
     }
 
     private static DocumentBill bill(Record r) {

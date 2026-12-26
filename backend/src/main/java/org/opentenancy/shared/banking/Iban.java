@@ -18,6 +18,11 @@ public final class Iban {
         return iban == null ? null : iban.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
     }
 
+    /** The IBAN for display: complete, or only its last four characters ("…3000"). */
+    public static String shown(String iban, boolean complete) {
+        return iban == null || complete ? iban : "…" + iban.substring(Math.max(0, iban.length() - 4));
+    }
+
     /** True if the (normalized) IBAN has the right format and a valid checksum. */
     public static boolean isValid(String iban) {
         String value = normalize(iban);

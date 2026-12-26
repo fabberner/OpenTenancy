@@ -5,7 +5,7 @@ Contracts, invoices, plans, photos, letters – every document is stored with th
 ## Who may do it {#permissions}
 
 - **Administrators**, **property managers** and **clerks** upload, change and delete documents.
-- Everybody sees the documents of properties, units, leases and tickets.
+- Everybody sees the documents of properties, units, leases and tickets. Files of correspondence notes and letters with an access code are shown only to roles that may see personal data, wherever they are filed.
 - Documents of contacts (for example ID card copies) are visible to administrators, property managers and clerks only.
 
 <!-- decisions 10, 16, 71; requirement 005 -->

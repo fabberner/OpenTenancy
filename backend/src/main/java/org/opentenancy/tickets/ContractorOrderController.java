@@ -8,7 +8,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.opentenancy.organization.UserAuthentication;
 import org.opentenancy.shared.api.ApiPaths;
+import org.opentenancy.shared.security.Permission;
 import org.opentenancy.shared.security.Permissions;
 import org.opentenancy.tickets.ContractorOrderRepository.Message;
 import org.opentenancy.tickets.ContractorOrderRepository.Slot;
@@ -94,7 +96,8 @@ class ContractorOrderController {
             @Schema(requiredMode = RequiredMode.REQUIRED) Status status,
             String declineReason,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant sentAt,
-            @Schema(description = "The link; empty when the installation cannot decrypt it") String link,
+            @Schema(description = "The link; empty without TASK_WRITE and when the "
+                    + "installation cannot decrypt it") String link,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<ContractorSlotResponse> slots,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<ContractorMessageResponse> messages,
             @Schema(requiredMode = RequiredMode.REQUIRED, description = "The reporter agreed to pass the contact on")
@@ -105,9 +108,13 @@ class ContractorOrderController {
             boolean emailSent) {
 
         static ContractorOrderResponse of(StaffOrder s) {
+            return of(s, true);
+        }
+
+        static ContractorOrderResponse of(StaffOrder s, boolean withLink) {
             var o = s.order();
             return new ContractorOrderResponse(o.id(), o.contactId(), o.contactName(), o.status(), o.declineReason(),
-                    o.sentAt(), s.link(), ContractorSlotResponse.of(s.slots()),
+                    o.sentAt(), withLink ? s.link() : null, ContractorSlotResponse.of(s.slots()),
                     ContractorMessageResponse.of(s.messages()), s.release().consent(), s.release().release(),
                     s.emailSent());
         }
@@ -191,8 +198,9 @@ class ContractorOrderController {
 
     @GetMapping(ApiPaths.BASE + "/tickets/{id}/contractor-order")
     @Operation(operationId = "getContractorOrder", summary = "The contractor order of the ticket, if a link was sent")
-    ResponseEntity<ContractorOrderResponse> order(@PathVariable long id) {
-        return service.ofTicket(id).map(ContractorOrderResponse::of).map(ResponseEntity::ok)
+    ResponseEntity<ContractorOrderResponse> order(@PathVariable long id, UserAuthentication authentication) {
+        boolean withLink = authentication.user().has(Permission.TASK_WRITE);
+        return service.ofTicket(id).map(o -> ContractorOrderResponse.of(o, withLink)).map(ResponseEntity::ok)
                 .orElse(ResponseEntity.noContent().build());
     }
 

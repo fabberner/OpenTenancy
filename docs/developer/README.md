@@ -48,6 +48,8 @@ Demo logins (password `password`): `admin.a`, `manager.a`, `clerk.a`, `accountan
 `admin.b` (organization B), `tenant.a` and `owner.a` (portal), `stranger` (no organization). Swagger UI runs at
 <http://localhost:8080/swagger-ui.html>.
 
+A new login (registration) has to confirm its email address; the email arrives in Mailpit (<http://localhost:8025>).
+
 The Keycloak realm is imported when the container is created. After a change of
 `infra/keycloak/realm-opentenancy.json` (for example the client `ot-dev-cli` of the HTTP examples), recreate
 it: `docker compose -f infra/docker-compose.yml up -d --force-recreate keycloak`. The same applies when the login

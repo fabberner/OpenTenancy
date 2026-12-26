@@ -27,7 +27,7 @@ OpenTenancy verbindet Ihre E-Mail-Postfächer: ein gemeinsames Postfach der Verw
 
 Hat der Betreiber der Installation OpenTenancy bei Microsoft oder Google registriert, zeigt das Fenster **Postfach verbinden** die Knöpfe **Mit Microsoft 365 anmelden** und **Mit Google anmelden**. Ein Klick führt zur Anmeldung des Anbieters; nach Ihrer Zustimmung kommen Sie mit verbundenem Postfach in den Posteingang zurück – ein App-Passwort ist nicht nötig, und es wird keines gespeichert. Administratoren setzen vorher das Häkchen **Gemeinsames Postfach der Organisation**, um so das gemeinsame Postfach zu verbinden.
 
-Läuft die Anmeldung ab oder wurde der Zugriff beim Anbieter widerrufen, sagt der Posteingang es; **Erneut anmelden** in den Postfach-Einstellungen erneuert sie.
+Läuft die Anmeldung ab oder wurde der Zugriff beim Anbieter widerrufen, sagt der Posteingang es; **Erneut anmelden** in den Postfach-Einstellungen erneuert sie. Melden Sie sich mit demselben Postfach an wie zuvor; ein anderes verbinden Sie als neues Postfach.
 
 <!-- requirement 161, decision 414 -->
 

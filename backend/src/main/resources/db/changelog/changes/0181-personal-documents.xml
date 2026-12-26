@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0181-personal-documents" author="opentenancy">
+        <comment>
+            Documents only for users who may see personal data, whatever they belong to: files of correspondence notes
+            and letters with an access code of the portal. Documents of contacts are restricted by their contact.
+        </comment>
+        <addColumn tableName="document">
+            <column name="personal" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql splitStatements="false"><![CDATA[
+UPDATE document SET personal = true
+WHERE contact_note_id IS NOT NULL
+   OR id IN (SELECT l.document_id FROM letter l
+             WHERE l.document_id IS NOT NULL
+               AND (l.subject ~ 'PM-[0-9A-Z]{4}-[0-9A-Z]{4}' OR l.body ~ 'PM-[0-9A-Z]{4}-[0-9A-Z]{4}'));
+        ]]></sql>
+        <rollback>
+            <dropColumn tableName="document" columnName="personal"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
