@@ -61,7 +61,7 @@ test.describe('circulars', () => {
     // The management sees it read.
     await page.goto('/correspondence');
     await page.getByRole('tab', { name: /Circulars|Rundschreiben/ }).click();
-    await byTestId(page, 'circulars').getByRole('row').nth(1).click();
+    await byTestId(page, 'circulars').locator('tr[data-testid^="circular-"]').first().click();
     await expect(byTestId(page, 'circular-recipients')).toContainText(/Read on|Gelesen am/);
   });
 });

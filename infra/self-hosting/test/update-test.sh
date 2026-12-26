@@ -202,7 +202,7 @@ grep -q 'APP_SETUP_' "$build/update-b.log" && fail "the setup variables were rep
     where n.nspname = 'public' and c.relkind in ('r', 'p') and pg_get_userbyid(c.relowner) <> 'ot_owner'")" = 0 ] \
     || fail "the update did not give the schema to ot_owner"
 [ "$(sql "select rolsuper from pg_roles where rolname = 'ot_owner'")" = f ] || fail "ot_owner is a superuser"
-grep -q "^OT_OWNER_PASSWORD='[^c]" "$work/.env" || fail "the update did not add OT_OWNER_PASSWORD"
+grep -Eq "^OT_OWNER_PASSWORD='[0-9a-f]{48}'" "$work/.env" || fail "the update did not add OT_OWNER_PASSWORD"
 compose exec -T backend env | grep -q '^DB_MIGRATION_USERNAME=ot_owner$' || fail "the backend migrates as superuser"
 compose exec -T backend env | grep -q "^DB_MIGRATION_PASSWORD=$(sed -n "s/^POSTGRES_PASSWORD='\(.*\)'$/\1/p" "$work/.env")$" \
     && fail "the backend has the superuser password"
