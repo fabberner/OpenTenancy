@@ -244,7 +244,7 @@ The software uses the following third-party components under their own licenses.
 | [@codemirror/merge](git+https://code.haverbeke.berlin/codemirror/merge) | 6.13.0 | MIT |
 | [@codemirror/state](git+https://code.haverbeke.berlin/codemirror/state) | 6.7.6 | MIT |
 | [@codemirror/streamparser](git+https://code.haverbeke.berlin/codemirror/streamparser) | 6.0.0 | MIT |
-| [@codemirror/view](git+https://code.haverbeke.berlin/codemirror/view) | 6.44.3 | MIT |
+| [@codemirror/view](git+https://code.haverbeke.berlin/codemirror/view) | 6.44.4 | MIT |
 | [@fontsource/roboto](https://github.com/fontsource/font-files) | 5.3.1 | OFL-1.1 |
 | [@jsverse/transloco](https://github.com/jsverse/transloco) | 8.4.1 | MIT |
 | [@jsverse/transloco-utils](https://github.com/jsverse/transloco) | 8.4.1 | MIT |
@@ -258,7 +258,7 @@ The software uses the following third-party components under their own licenses.
 | [@lezer/lr](git+https://code.haverbeke.berlin/lezer/lr) | 1.4.13 | MIT |
 | [@marijn/find-cluster-break](git+https://code.haverbeke.berlin/marijn/find-cluster-break) | 1.0.4 | MIT |
 | [@standard-schema/spec](https://github.com/standard-schema/standard-schema) | 1.1.0 | MIT |
-| [angular-auth-oidc-client](https://github.com/damienbod/angular-auth-oidc-client) | 22.0.3 | MIT |
+| [angular-auth-oidc-client](https://github.com/damienbod/angular-auth-oidc-client) | 22.0.4 | MIT |
 | [argparse](https://github.com/nodeca/argparse) | 2.0.1 | Python-2.0 |
 | [callsites](https://github.com/sindresorhus/callsites) | 3.1.0 | MIT |
 | [chart.js](https://github.com/chartjs/Chart.js) | 4.6.3 | MIT |
@@ -275,7 +275,7 @@ The software uses the following third-party components under their own licenses.
 | [json-parse-even-better-errors](https://github.com/npm/json-parse-even-better-errors) | 2.3.1 | MIT |
 | [libphonenumber-js](git+https://gitlab.com/catamphetamine/libphonenumber-js) | 1.13.19 | MIT |
 | [lines-and-columns](https://github.com/eventualbuddha/lines-and-columns) | 1.2.4 | MIT |
-| [marked](https://github.com/markedjs/marked) | 18.4.2 | MIT |
+| [marked](https://github.com/markedjs/marked) | 18.4.4 | MIT |
 | [material-symbols](https://github.com/marella/material-symbols) | 0.51.0 | Apache-2.0 |
 | [ngx-markdown](https://github.com/jfcere/ngx-markdown) | 22.1.1 | MIT |
 | [parent-module](https://github.com/sindresorhus/parent-module) | 1.0.1 | MIT |
