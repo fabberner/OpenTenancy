@@ -11,20 +11,20 @@ The software uses the following third-party components under their own licenses.
 
 | Component | Version | License |
 | --- | --- | --- |
-| [ch.qos.logback:logback-classic](http://www.qos.ch) | 1.6.6 | Eclipse Public License - v 2.0 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 |
-| [ch.qos.logback:logback-core](http://www.qos.ch) | 1.6.6 | Eclipse Public License - v 2.0 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 |
+| [ch.qos.logback:logback-classic](http://www.qos.ch) | 1.6.8 | Eclipse Public License - v 2.0 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 |
+| [ch.qos.logback:logback-core](http://www.qos.ch) | 1.6.8 | Eclipse Public License - v 2.0 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 |
 | [com.adobe.xmp:xmpcore](https://www.adobe.com/devnet/xmp/library/eula-xmp-library-java.html) | 6.1.11 | The 3-Clause BSD License |
 | [com.drewnoakes:metadata-extractor](https://drewnoakes.com/code/exif/) | 2.22.0 | Apache License, Version 2.0 |
 | [com.fasterxml:aalto-xml](https://github.com/FasterXML/aalto-xml) | 1.4.0 | Apache License, Version 2.0 |
 | [com.fasterxml:classmate](https://github.com/FasterXML/java-classmate) | 1.8.0 | Apache License, Version 2.0 |
-| [com.fasterxml.jackson:jackson-bom](https://github.com/FasterXML/jackson-bom) | 2.23.0 | Apache License, Version 2.0 |
+| [com.fasterxml.jackson:jackson-bom](https://github.com/FasterXML/jackson-bom) | 2.23.1 | Apache License, Version 2.0 |
 | [com.fasterxml.jackson.core:jackson-annotations](https://github.com/FasterXML/jackson) | 2.23 | Apache License, Version 2.0 |
-| [com.fasterxml.jackson.core:jackson-core](https://github.com/FasterXML/jackson-core) | 2.23.0 | Apache License, Version 2.0 |
-| [com.fasterxml.jackson.core:jackson-databind](https://github.com/FasterXML/jackson) | 2.23.0 | Apache License, Version 2.0 |
-| [com.github.librepdf:openpdf-fonts-extra](https://www.gnu.org/licenses/lgpl-2.1) | 4.0.0 | GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 OR Mozilla Public License, Version 2.0 |
+| [com.fasterxml.jackson.core:jackson-core](https://github.com/FasterXML/jackson-core) | 2.23.1 | Apache License, Version 2.0 |
+| [com.fasterxml.jackson.core:jackson-databind](https://github.com/FasterXML/jackson) | 2.23.1 | Apache License, Version 2.0 |
+| [com.github.librepdf:openpdf-fonts-extra](https://www.gnu.org/licenses/lgpl-2.1) | 4.0.1 | GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 OR Mozilla Public License, Version 2.0 |
 | [com.github.rzymek:opczip](https://github.com/rzymek/opczip) | 1.2.0 | Apache License, Version 2.0 |
 | [com.google.code.findbugs:jsr305](http://findbugs.sourceforge.net/) | 3.0.2 | Apache License, Version 2.0 |
-| [com.googlecode.libphonenumber:libphonenumber](http://www.google.com/) | 9.0.45 | Apache License, Version 2.0 |
+| [com.googlecode.libphonenumber:libphonenumber](http://www.google.com/) | 9.0.46 | Apache License, Version 2.0 |
 | [com.helger:en16931-cii2ubl](https://github.com/phax/en16931-cii2ubl/en16931-cii2ubl) | 2.3.1 | Apache License, Version 2.0 |
 | [com.helger.cii:ph-cii-d16b](https://github.com/phax/ph-cii/ph-cii-d16b) | 3.1.0 | Apache License, Version 2.0 |
 | [com.helger.commons:ph-commons](https://github.com/phax/ph-commons/ph-commons) | 11.2.6 | Apache License, Version 2.0 |
@@ -54,12 +54,12 @@ The software uses the following third-party components under their own licenses.
 | [commons-io:commons-io](https://commons.apache.org/proper/commons-io/) | 2.20.0 | Apache License, Version 2.0 |
 | [commons-logging:commons-logging](https://commons.apache.org/proper/commons-logging/) | 1.4.0 | Apache License, Version 2.0 |
 | [de.rototor.pdfbox:graphics2d](https://www.apache.org/licenses/LICENSE-2.0) | 3.0.1 | Apache License, Version 2.0 |
-| [io.github.openhtmltopdf:openhtmltopdf-core](https://github.com/openhtmltopdf/openhtmltopdf/openhtmltopdf-core) | 1.2.4 | GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 3 |
-| [io.github.openhtmltopdf:openhtmltopdf-pdfbox](https://github.com/openhtmltopdf/openhtmltopdf/openhtmltopdf-pdfbox) | 1.2.4 | GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 3 |
-| [io.micrometer:micrometer-commons](https://github.com/micrometer-metrics/micrometer) | 1.18.0 | Apache License, Version 2.0 |
-| [io.micrometer:micrometer-core](https://github.com/micrometer-metrics/micrometer) | 1.18.0 | Apache License, Version 2.0 |
-| [io.micrometer:micrometer-jakarta9](https://github.com/micrometer-metrics/micrometer) | 1.18.0 | Apache License, Version 2.0 |
-| [io.micrometer:micrometer-observation](https://github.com/micrometer-metrics/micrometer) | 1.18.0 | Apache License, Version 2.0 |
+| [io.github.openhtmltopdf:openhtmltopdf-core](https://github.com/openhtmltopdf/openhtmltopdf/openhtmltopdf-core) | 1.4.0 | GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 3 |
+| [io.github.openhtmltopdf:openhtmltopdf-pdfbox](https://github.com/openhtmltopdf/openhtmltopdf/openhtmltopdf-pdfbox) | 1.4.0 | GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 3 |
+| [io.micrometer:micrometer-commons](https://github.com/micrometer-metrics/micrometer) | 1.18.1 | Apache License, Version 2.0 |
+| [io.micrometer:micrometer-core](https://github.com/micrometer-metrics/micrometer) | 1.18.1 | Apache License, Version 2.0 |
+| [io.micrometer:micrometer-jakarta9](https://github.com/micrometer-metrics/micrometer) | 1.18.1 | Apache License, Version 2.0 |
+| [io.micrometer:micrometer-observation](https://github.com/micrometer-metrics/micrometer) | 1.18.1 | Apache License, Version 2.0 |
 | [io.r2dbc:r2dbc-spi](https://r2dbc.io/r2dbc-spi) | 1.0.0.RELEASE | Apache License, Version 2.0 |
 | [io.swagger.core.v3:swagger-annotations](https://github.com/swagger-api/swagger-core/modules/swagger-annotations) | 3.0.0 | Apache License, Version 2.0 |
 | [io.swagger.core.v3:swagger-core](https://github.com/swagger-api/swagger-core/modules/swagger-core) | 3.0.0 | Apache License, Version 2.0 |
@@ -70,10 +70,10 @@ The software uses the following third-party components under their own licenses.
 | [jakarta.validation:jakarta.validation-api](https://beanvalidation.org) | 3.1.1 | Apache License, Version 2.0 OR Eclipse Public License - v 2.0 OR GNU GENERAL PUBLIC LICENSE, Version 2 OR GNU GENERAL PUBLIC LICENSE, Version 2 + Classpath Exception |
 | [jakarta.xml.bind:jakarta.xml.bind-api](https://www.eclipse.org) | 4.0.5 | Eclipse Public License - v 2.0 OR GNU GENERAL PUBLIC LICENSE, Version 2 OR GNU GENERAL PUBLIC LICENSE, Version 2 + Classpath Exception OR The 3-Clause BSD License |
 | [javax.xml.bind:jaxb-api](http://www.oracle.com/) | 2.3.1 | COMMON DEVELOPMENT AND DISTRIBUTION LICENSE (CDDL) Version 1.0 OR COMMON DEVELOPMENT AND DISTRIBUTION LICENSE (CDDL) Version 1.1 OR GNU GENERAL PUBLIC LICENSE, Version 2 + Classpath Exception |
-| [net.javacrumbs.shedlock:shedlock-core](https://www.apache.org/licenses/LICENSE-2.0) | 7.12.0 | Apache License, Version 2.0 |
-| [net.javacrumbs.shedlock:shedlock-provider-jdbc-template](https://www.apache.org/licenses/LICENSE-2.0) | 7.12.0 | Apache License, Version 2.0 |
-| [net.javacrumbs.shedlock:shedlock-spring](https://www.apache.org/licenses/LICENSE-2.0) | 7.12.0 | Apache License, Version 2.0 |
-| [net.javacrumbs.shedlock:shedlock-sql-support](https://www.apache.org/licenses/LICENSE-2.0) | 7.12.0 | Apache License, Version 2.0 |
+| [net.javacrumbs.shedlock:shedlock-core](https://www.apache.org/licenses/LICENSE-2.0) | 7.13.0 | Apache License, Version 2.0 |
+| [net.javacrumbs.shedlock:shedlock-provider-jdbc-template](https://www.apache.org/licenses/LICENSE-2.0) | 7.13.0 | Apache License, Version 2.0 |
+| [net.javacrumbs.shedlock:shedlock-spring](https://www.apache.org/licenses/LICENSE-2.0) | 7.13.0 | Apache License, Version 2.0 |
+| [net.javacrumbs.shedlock:shedlock-sql-support](https://www.apache.org/licenses/LICENSE-2.0) | 7.13.0 | Apache License, Version 2.0 |
 | [net.lingala.zip4j:zip4j](https://github.com/srikanth-lingala/zip4j) | 2.12.0 | Apache License, Version 2.0 |
 | [net.sf.saxon:Saxon-HE](http://www.saxonica.com/) | 12.10 | Mozilla Public License, Version 2.0 |
 | [ognl:ognl](https://github.com/orphan-oss/ognl/orphan/ognl/) | 3.4.17 | Apache License, Version 2.0 |
@@ -91,9 +91,9 @@ The software uses the following third-party components under their own licenses.
 | [org.apache.pdfbox:pdfbox](https://pdfbox.apache.org) | 3.0.8 | Apache License, Version 2.0 OR PUBLIC DOMAIN |
 | [org.apache.pdfbox:pdfbox-io](https://pdfbox.apache.org) | 3.0.8 | Apache License, Version 2.0 |
 | [org.apache.pdfbox:xmpbox](https://pdfbox.apache.org) | 3.0.8 | Apache License, Version 2.0 |
-| [org.apache.tomcat.embed:tomcat-embed-core](https://tomcat.apache.org/) | 11.0.29 | Apache License, Version 2.0 OR Eclipse Public License - v 2.0 |
-| [org.apache.tomcat.embed:tomcat-embed-el](https://tomcat.apache.org/) | 11.0.29 | Apache License, Version 2.0 |
-| [org.apache.tomcat.embed:tomcat-embed-websocket](https://tomcat.apache.org/) | 11.0.29 | Apache License, Version 2.0 |
+| [org.apache.tomcat.embed:tomcat-embed-core](https://tomcat.apache.org/) | 11.0.30 | Apache License, Version 2.0 OR Eclipse Public License - v 2.0 |
+| [org.apache.tomcat.embed:tomcat-embed-el](https://tomcat.apache.org/) | 11.0.30 | Apache License, Version 2.0 |
+| [org.apache.tomcat.embed:tomcat-embed-websocket](https://tomcat.apache.org/) | 11.0.30 | Apache License, Version 2.0 |
 | [org.attoparser:attoparser](https://www.attoparser.org) | 2.0.10.RELEASE | Apache License, Version 2.0 |
 | [org.bouncycastle:bcprov-jdk18on](https://www.bouncycastle.org/download/bouncy-castle-java/) | 1.87 | MIT License |
 | [org.checkerframework:checker-qual](https://checkerframework.org/) | 3.55.1 | MIT License |
@@ -107,113 +107,113 @@ The software uses the following third-party components under their own licenses.
 | [org.hibernate.validator:hibernate-validator](https://hibernate.org/validator) | 9.1.6.Final | Apache License, Version 2.0 |
 | [org.javassist:javassist](https://www.javassist.org/) | 3.33.0-GA | Apache License, Version 2.0 OR GNU LESSER GENERAL PUBLIC LICENSE, Version 2.1 OR Mozilla Public License Version 1.1 |
 | [org.jboss.logging:jboss-logging](http://www.jboss.org) | 3.6.3.Final | Apache License, Version 2.0 |
-| [org.jooq:jooq](https://www.jooq.org/inc/LICENSE.txt) | 3.21.9 | Apache License, Version 2.0 |
+| [org.jooq:jooq](https://www.jooq.org/inc/LICENSE.txt) | 3.21.10 | Apache License, Version 2.0 |
 | [org.jspecify:jspecify](https://jspecify.dev/) | 1.0.1 | Apache License, Version 2.0 |
 | [org.liquibase:liquibase-core](http://www.liquibase.com) | 4.33.0 | Apache License, Version 2.0 |
 | [org.mustangproject:library](http://www.mustangproject.org/) | 2.27.0 | Apache License, Version 2.0 |
-| [org.postgresql:postgresql](https://jdbc.postgresql.org) | 42.7.14 | The 2-Clause BSD License |
+| [org.postgresql:postgresql](https://jdbc.postgresql.org) | 42.7.15 | The 2-Clause BSD License |
 | [org.reactivestreams:reactive-streams](http://reactive-streams.org) | 1.0.4 | MIT-0 |
 | [org.slf4j:jul-to-slf4j](http://www.slf4j.org) | 2.0.20 | MIT License |
 | [org.slf4j:slf4j-api](http://www.slf4j.org) | 2.0.20 | MIT License |
 | [org.snakeyaml:snakeyaml-engine](https://bitbucket.org/snakeyaml/snakeyaml-engine) | 3.0.1 | Apache License, Version 2.0 |
-| [org.springdoc:springdoc-openapi-starter-common](https://www.apache.org/licenses/LICENSE-2.0) | 3.2.1 | Apache License, Version 2.0 |
-| [org.springdoc:springdoc-openapi-starter-webmvc-api](https://www.apache.org/licenses/LICENSE-2.0) | 3.2.1 | Apache License, Version 2.0 |
-| [org.springdoc:springdoc-openapi-starter-webmvc-ui](https://www.apache.org/licenses/LICENSE-2.0) | 3.2.1 | Apache License, Version 2.0 |
-| [org.springframework:spring-aop](https://github.com/spring-projects/spring-framework) | 7.1.0 | Apache License, Version 2.0 |
-| [org.springframework:spring-beans](https://github.com/spring-projects/spring-framework) | 7.1.0 | Apache License, Version 2.0 |
-| [org.springframework:spring-context](https://github.com/spring-projects/spring-framework) | 7.1.0 | Apache License, Version 2.0 |
-| [org.springframework:spring-context-support](https://github.com/spring-projects/spring-framework) | 7.1.0 | Apache License, Version 2.0 |
-| [org.springframework:spring-core](https://github.com/spring-projects/spring-framework) | 7.1.0 | Apache License, Version 2.0 |
-| [org.springframework:spring-expression](https://github.com/spring-projects/spring-framework) | 7.1.0 | Apache License, Version 2.0 |
-| [org.springframework:spring-jdbc](https://github.com/spring-projects/spring-framework) | 7.1.0 | Apache License, Version 2.0 |
-| [org.springframework:spring-tx](https://github.com/spring-projects/spring-framework) | 7.1.0 | Apache License, Version 2.0 |
-| [org.springframework:spring-web](https://github.com/spring-projects/spring-framework) | 7.1.0 | Apache License, Version 2.0 |
-| [org.springframework:spring-webmvc](https://github.com/spring-projects/spring-framework) | 7.1.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-actuator](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-actuator-autoconfigure](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-autoconfigure](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-dependencies](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-health](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-http-converter](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-jackson](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-jdbc](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-jooq](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-liquibase](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-mail](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-micrometer-metrics](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-micrometer-observation](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-persistence](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-security](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-security-oauth2-resource-server](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-servlet](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-sql](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-actuator](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-jackson](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-jdbc](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-jooq](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-liquibase](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-logging](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-mail](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-micrometer-metrics](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-oauth2-resource-server](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-security](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-tomcat](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-tomcat-runtime](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-validation](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-starter-webmvc](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-tomcat](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-transaction](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-validation](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-web-server](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.boot:spring-boot-webmvc](https://spring.io/projects/spring-boot) | 4.2.0 | Apache License, Version 2.0 |
-| [org.springframework.security:spring-security-config](https://spring.io/projects/spring-security) | 7.2.0 | Apache License, Version 2.0 |
-| [org.springframework.security:spring-security-core](https://spring.io/projects/spring-security) | 7.2.0 | Apache License, Version 2.0 |
-| [org.springframework.security:spring-security-crypto](https://spring.io/projects/spring-security) | 7.2.0 | Apache License, Version 2.0 |
-| [org.springframework.security:spring-security-oauth2-authorization-server](https://spring.io/projects/spring-security) | 7.2.0 | Apache License, Version 2.0 |
-| [org.springframework.security:spring-security-oauth2-core](https://spring.io/projects/spring-security) | 7.2.0 | Apache License, Version 2.0 |
-| [org.springframework.security:spring-security-oauth2-jose](https://spring.io/projects/spring-security) | 7.2.0 | Apache License, Version 2.0 |
-| [org.springframework.security:spring-security-oauth2-resource-server](https://spring.io/projects/spring-security) | 7.2.0 | Apache License, Version 2.0 |
-| [org.springframework.security:spring-security-web](https://spring.io/projects/spring-security) | 7.2.0 | Apache License, Version 2.0 |
+| [org.springdoc:springdoc-openapi-starter-common](https://www.apache.org/licenses/LICENSE-2.0) | 3.3.0 | Apache License, Version 2.0 |
+| [org.springdoc:springdoc-openapi-starter-webmvc-api](https://www.apache.org/licenses/LICENSE-2.0) | 3.3.0 | Apache License, Version 2.0 |
+| [org.springdoc:springdoc-openapi-starter-webmvc-ui](https://www.apache.org/licenses/LICENSE-2.0) | 3.3.0 | Apache License, Version 2.0 |
+| [org.springframework:spring-aop](https://github.com/spring-projects/spring-framework) | 7.1.1 | Apache License, Version 2.0 |
+| [org.springframework:spring-beans](https://github.com/spring-projects/spring-framework) | 7.1.1 | Apache License, Version 2.0 |
+| [org.springframework:spring-context](https://github.com/spring-projects/spring-framework) | 7.1.1 | Apache License, Version 2.0 |
+| [org.springframework:spring-context-support](https://github.com/spring-projects/spring-framework) | 7.1.1 | Apache License, Version 2.0 |
+| [org.springframework:spring-core](https://github.com/spring-projects/spring-framework) | 7.1.1 | Apache License, Version 2.0 |
+| [org.springframework:spring-expression](https://github.com/spring-projects/spring-framework) | 7.1.1 | Apache License, Version 2.0 |
+| [org.springframework:spring-jdbc](https://github.com/spring-projects/spring-framework) | 7.1.1 | Apache License, Version 2.0 |
+| [org.springframework:spring-tx](https://github.com/spring-projects/spring-framework) | 7.1.1 | Apache License, Version 2.0 |
+| [org.springframework:spring-web](https://github.com/spring-projects/spring-framework) | 7.1.1 | Apache License, Version 2.0 |
+| [org.springframework:spring-webmvc](https://github.com/spring-projects/spring-framework) | 7.1.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-actuator](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-actuator-autoconfigure](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-autoconfigure](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-dependencies](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-health](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-http-converter](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-jackson](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-jdbc](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-jooq](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-liquibase](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-mail](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-micrometer-metrics](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-micrometer-observation](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-persistence](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-security](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-security-oauth2-resource-server](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-servlet](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-sql](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-actuator](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-jackson](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-jdbc](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-jooq](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-liquibase](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-logging](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-mail](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-micrometer-metrics](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-oauth2-resource-server](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-security](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-tomcat](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-tomcat-runtime](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-validation](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-starter-webmvc](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-tomcat](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-transaction](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-validation](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-web-server](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.boot:spring-boot-webmvc](https://spring.io/projects/spring-boot) | 4.2.1 | Apache License, Version 2.0 |
+| [org.springframework.security:spring-security-config](https://spring.io/projects/spring-security) | 7.2.1 | Apache License, Version 2.0 |
+| [org.springframework.security:spring-security-core](https://spring.io/projects/spring-security) | 7.2.1 | Apache License, Version 2.0 |
+| [org.springframework.security:spring-security-crypto](https://spring.io/projects/spring-security) | 7.2.1 | Apache License, Version 2.0 |
+| [org.springframework.security:spring-security-oauth2-authorization-server](https://spring.io/projects/spring-security) | 7.2.1 | Apache License, Version 2.0 |
+| [org.springframework.security:spring-security-oauth2-core](https://spring.io/projects/spring-security) | 7.2.1 | Apache License, Version 2.0 |
+| [org.springframework.security:spring-security-oauth2-jose](https://spring.io/projects/spring-security) | 7.2.1 | Apache License, Version 2.0 |
+| [org.springframework.security:spring-security-oauth2-resource-server](https://spring.io/projects/spring-security) | 7.2.1 | Apache License, Version 2.0 |
+| [org.springframework.security:spring-security-web](https://spring.io/projects/spring-security) | 7.2.1 | Apache License, Version 2.0 |
 | [org.thymeleaf:thymeleaf](https://www.apache.org/licenses/LICENSE-2.0) | 3.1.7.RELEASE | Apache License, Version 2.0 |
 | [org.unbescape:unbescape](https://www.unbescape.org) | 1.1.8.RELEASE | Apache License, Version 2.0 |
-| [org.webjars:swagger-ui](https://www.webjars.org) | 5.35.1 | Apache License, Version 2.0 |
+| [org.webjars:swagger-ui](https://www.webjars.org) | 5.36.0 | Apache License, Version 2.0 |
 | [org.webjars:webjars-locator-lite](https://webjars.org) | 1.1.5 | MIT License |
 | [org.xmlresolver:xmlresolver](https://github.com/xmlresolver/xmlresolver) | 5.3.3 | Apache License, Version 2.0 |
 | [org.yaml:snakeyaml](https://codeberg.org/snakeyaml/snakeyaml) | 2.7 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:annotations](https://www.apache.org/licenses/LICENSE-2.0) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:apache5-client](https://www.apache.org/licenses/LICENSE-2.0) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:arns](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:auth](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:aws-core](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:aws-query-protocol](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:aws-xml-protocol](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:bom](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:checksums](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:checksums-spi](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:crt-core](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:endpoints-spi](https://www.apache.org/licenses/LICENSE-2.0) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:eventstream](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:http-auth](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:http-auth-aws](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:http-auth-aws-eventstream](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:http-auth-spi](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:http-client-spi](https://www.apache.org/licenses/LICENSE-2.0) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:identity-spi](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:json-utils](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:metrics-spi](https://www.apache.org/licenses/LICENSE-2.0) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:profiles](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:protocol-core](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:regions](https://www.apache.org/licenses/LICENSE-2.0) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:retries](https://www.apache.org/licenses/LICENSE-2.0) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:retries-spi](https://www.apache.org/licenses/LICENSE-2.0) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:s3](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:sdk-core](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:third-party-jackson-core](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:url-connection-client](https://www.apache.org/licenses/LICENSE-2.0) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:utils](https://www.apache.org/licenses/LICENSE-2.0) | 2.60.4 | Apache License, Version 2.0 |
-| [software.amazon.awssdk:utils-lite](https://aws.amazon.com/sdkforjava) | 2.60.4 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:annotations](https://www.apache.org/licenses/LICENSE-2.0) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:apache5-client](https://www.apache.org/licenses/LICENSE-2.0) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:arns](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:auth](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:aws-core](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:aws-query-protocol](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:aws-xml-protocol](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:bom](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:checksums](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:checksums-spi](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:crt-core](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:endpoints-spi](https://www.apache.org/licenses/LICENSE-2.0) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:eventstream](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:http-auth](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:http-auth-aws](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:http-auth-aws-eventstream](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:http-auth-spi](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:http-client-spi](https://www.apache.org/licenses/LICENSE-2.0) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:identity-spi](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:json-utils](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:metrics-spi](https://www.apache.org/licenses/LICENSE-2.0) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:profiles](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:protocol-core](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:regions](https://www.apache.org/licenses/LICENSE-2.0) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:retries](https://www.apache.org/licenses/LICENSE-2.0) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:retries-spi](https://www.apache.org/licenses/LICENSE-2.0) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:s3](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:sdk-core](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:third-party-jackson-core](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:url-connection-client](https://www.apache.org/licenses/LICENSE-2.0) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:utils](https://www.apache.org/licenses/LICENSE-2.0) | 2.61.6 | Apache License, Version 2.0 |
+| [software.amazon.awssdk:utils-lite](https://aws.amazon.com/sdkforjava) | 2.61.6 | Apache License, Version 2.0 |
 | [tools.jackson:jackson-bom](https://github.com/FasterXML/jackson-bom) | 3.2.4 | Apache License, Version 2.0 |
 | [tools.jackson.core:jackson-core](https://github.com/FasterXML/jackson-core) | 3.2.4 | Apache License, Version 2.0 |
 | [tools.jackson.core:jackson-databind](https://github.com/FasterXML/jackson) | 3.2.4 | Apache License, Version 2.0 |
@@ -223,17 +223,17 @@ The software uses the following third-party components under their own licenses.
 
 | Component | Version | License |
 | --- | --- | --- |
-| [@angular/cdk](https://github.com/angular/components) | 22.3.3 | MIT |
-| [@angular/common](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/compiler](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/core](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/forms](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/material](https://github.com/angular/components) | 22.3.3 | MIT |
-| [@angular/platform-browser](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/router](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@angular/service-worker](https://github.com/angular/angular) | 22.3.3 | MIT |
-| [@babel/code-frame](https://github.com/babel/babel) | 7.29.7 | MIT |
-| [@babel/helper-validator-identifier](https://github.com/babel/babel) | 7.29.7 | MIT |
+| [@angular/cdk](https://github.com/angular/components) | 22.3.4 | MIT |
+| [@angular/common](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/compiler](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/core](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/forms](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/material](https://github.com/angular/components) | 22.3.4 | MIT |
+| [@angular/platform-browser](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/router](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@angular/service-worker](https://github.com/angular/angular) | 22.3.4 | MIT |
+| [@babel/code-frame](https://github.com/babel/babel) | 7.29.20 | MIT |
+| [@babel/helper-validator-identifier](https://github.com/babel/babel) | 7.29.20 | MIT |
 | [@codemirror/autocomplete](git+https://code.haverbeke.berlin/codemirror/autocomplete) | 6.20.4 | MIT |
 | [@codemirror/commands](git+https://code.haverbeke.berlin/codemirror/commands) | 6.11.2 | MIT |
 | [@codemirror/lang-css](https://github.com/codemirror/lang-css) | 6.3.1 | MIT |
@@ -246,8 +246,8 @@ The software uses the following third-party components under their own licenses.
 | [@codemirror/streamparser](git+https://code.haverbeke.berlin/codemirror/streamparser) | 6.0.0 | MIT |
 | [@codemirror/view](git+https://code.haverbeke.berlin/codemirror/view) | 6.44.3 | MIT |
 | [@fontsource/roboto](https://github.com/fontsource/font-files) | 5.3.1 | OFL-1.1 |
-| [@jsverse/transloco](https://github.com/jsverse/transloco) | 8.4.0 | MIT |
-| [@jsverse/transloco-utils](https://github.com/jsverse/transloco) | 8.4.0 | MIT |
+| [@jsverse/transloco](https://github.com/jsverse/transloco) | 8.4.1 | MIT |
+| [@jsverse/transloco-utils](https://github.com/jsverse/transloco) | 8.4.1 | MIT |
 | [@jsverse/utils](https://github.com/jsverse/utils) | 1.0.0-beta.5 | MIT |
 | [@kurkle/color](https://github.com/kurkle/color) | 0.6.6 | MIT |
 | [@lezer/common](git+https://code.haverbeke.berlin/lezer/common) | 1.5.7 | MIT |
@@ -267,16 +267,16 @@ The software uses the following third-party components under their own licenses.
 | [driver.js](https://github.com/nilbuild/driver.js) | 1.14.0 | MIT |
 | [entities](https://github.com/fb55/entities) | 9.0.0 | BSD-2-Clause |
 | [error-ex](https://github.com/qix-/node-error-ex) | 1.3.4 | MIT |
-| [flag-icons](https://github.com/lipis/flag-icons) | 7.8.0 | MIT |
+| [flag-icons](https://github.com/lipis/flag-icons) | 7.9.0 | MIT |
 | [import-fresh](https://github.com/sindresorhus/import-fresh) | 3.3.1 | MIT |
 | [is-arrayish](https://github.com/qix-/node-is-arrayish) | 0.2.1 | MIT |
 | [js-tokens](https://github.com/lydell/js-tokens) | 4.0.0 | MIT |
 | [js-yaml](https://github.com/nodeca/js-yaml) | 4.3.2 | MIT |
 | [json-parse-even-better-errors](https://github.com/npm/json-parse-even-better-errors) | 2.3.1 | MIT |
-| [libphonenumber-js](git+https://gitlab.com/catamphetamine/libphonenumber-js) | 1.13.18 | MIT |
+| [libphonenumber-js](git+https://gitlab.com/catamphetamine/libphonenumber-js) | 1.13.19 | MIT |
 | [lines-and-columns](https://github.com/eventualbuddha/lines-and-columns) | 1.2.4 | MIT |
-| [marked](https://github.com/markedjs/marked) | 18.4.1 | MIT |
-| [material-symbols](https://github.com/marella/material-symbols) | 0.50.0 | Apache-2.0 |
+| [marked](https://github.com/markedjs/marked) | 18.4.2 | MIT |
+| [material-symbols](https://github.com/marella/material-symbols) | 0.51.0 | Apache-2.0 |
 | [ngx-markdown](https://github.com/jfcere/ngx-markdown) | 22.1.1 | MIT |
 | [parent-module](https://github.com/sindresorhus/parent-module) | 1.0.1 | MIT |
 | [parse-json](https://github.com/sindresorhus/parse-json) | 5.2.0 | MIT |

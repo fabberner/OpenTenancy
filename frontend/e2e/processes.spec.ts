@@ -1,6 +1,7 @@
 import { Page, expect, test } from '@playwright/test';
 
 import { USERS, login } from './support/login';
+import { chooseLoadedOption } from './support/select';
 import { openTab } from './support/tabs';
 
 /** Cancels the running processes of a template, so that a repeated run can start it again. */
@@ -35,8 +36,11 @@ test.describe('processes', () => {
     const section = page.getByTestId('process-section');
 
     await section.getByTestId('process-start').click();
-    await page.getByTestId('process-start-template').click();
-    await page.getByTestId('process-template-TERMINATION').click();
+    await chooseLoadedOption(
+      page,
+      'process-start-template',
+      page.getByTestId('process-template-TERMINATION'),
+    );
     const year = new Date().getFullYear() + 1;
     await page.getByTestId('process-start-reference').fill(`${year}-03-31`);
     const preview = page.getByTestId('process-start-preview');
@@ -140,8 +144,11 @@ test.describe('processes', () => {
     await page.getByTestId('process-object-next').click();
 
     // The property has no reading date: the field is required, "Start" waits for it.
-    await page.getByTestId('process-start-template').click();
-    await page.getByTestId('process-template-METER_READING').click();
+    await chooseLoadedOption(
+      page,
+      'process-start-template',
+      page.getByTestId('process-template-METER_READING'),
+    );
     await expect(page.getByTestId('process-start-reference-hint')).toContainText('Required');
     await expect(page.getByTestId('process-start-error')).toHaveCount(0);
     await expect(page.getByTestId('process-start-save')).toBeDisabled();

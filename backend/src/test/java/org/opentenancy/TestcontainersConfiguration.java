@@ -25,7 +25,7 @@ public class TestcontainersConfiguration {
     public static final String OWNER_PASSWORD = "ot_owner_dev_only";
 
     /** Keep in sync with infra/docker-compose.yml (ADR-004). */
-    static final String SEAWEEDFS_IMAGE = "chrislusf/seaweedfs:4.57";
+    static final String SEAWEEDFS_IMAGE = "chrislusf/seaweedfs:4.59";
     private static final int S3_PORT = 8333;
 
     @Bean

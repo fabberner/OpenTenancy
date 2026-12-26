@@ -89,8 +89,8 @@ test.describe('utility statements', () => {
       await byTestId(page, 'flow-next').click();
       await expect(byTestId(page, 'flow-step-5')).toHaveAttribute('aria-current', 'step');
       const statements = byTestId(page, 'run-statements');
-      await expect(statements.getByRole('row')).not.toHaveCount(1);
-      await statements.getByRole('row').nth(1).click();
+      // Not by position: while the statements load, the table has a row "no statements".
+      await statements.locator('tr[data-testid^="statement-"]').first().click();
       await expect(byTestId(page, 'statement-lines')).toContainText('Grundsteuer');
       await expect(byTestId(page, 'statement-lines')).toContainText('Heating cost regulation');
       await expect(byTestId(page, 'statement-heating')).toContainText('consumption + area');
