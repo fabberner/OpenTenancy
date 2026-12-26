@@ -84,6 +84,8 @@ The import checks every file by its content, as an upload does. A file that is n
 
 If an export or import fails, you get a [notification](notifications.md#occasions). After a failed import the organization is still empty. If the application ends in the meantime, the work starts from the beginning at the next start, but only once.
 
+After an import, published listings are drafts: publish them again to get a new link. Applicants are taken over without their uploaded files.
+
 <!-- requirement 155, decisions 408, 409, ADR-048; requirement 188, decision 545; requirement 210, decisions 593–595 -->
 
 ## Automatic export into a folder {#automatic-export}

@@ -84,6 +84,8 @@ Der Import prüft jede Datei an ihrem Inhalt, so wie beim Hochladen. Eine Datei,
 
 Schlägt ein Export oder Import fehl, erhalten Sie eine [Benachrichtigung](notifications.md#occasions). Nach einem fehlgeschlagenen Import ist die Organisation weiterhin leer. Wird die Anwendung währenddessen beendet, beginnt der Lauf beim nächsten Start von vorn, aber nur einmal.
 
+Nach einem Import sind veröffentlichte Inserate Entwürfe: Veröffentlichen Sie sie neu, um einen neuen Link zu erhalten. Bewerber werden ohne ihre hochgeladenen Dateien übernommen.
+
 <!-- requirement 155, decisions 408, 409, ADR-048; requirement 188, decision 545; requirement 210, decisions 593–595 -->
 
 ## Automatischer Export in einen Ordner {#automatic-export}

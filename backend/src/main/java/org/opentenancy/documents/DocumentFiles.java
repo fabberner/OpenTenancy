@@ -30,9 +30,9 @@ public class DocumentFiles {
         this.storage = storage;
     }
 
-    /** The content, or empty if the object is missing; the caller closes the stream. */
+    /** The content, or empty if the object is missing or not the organization's; the caller closes the stream. */
     public Optional<InputStream> open(String storageKey) {
-        return storage.find(storageKey);
+        return own(storageKey) ? storage.find(storageKey) : Optional.empty();
     }
 
     /** Stores the content under a new key of the current organization and returns the key. */
@@ -61,6 +61,13 @@ public class DocumentFiles {
     }
 
     public void delete(String storageKey) {
-        storage.delete(storageKey);
+        if (own(storageKey)) {
+            storage.delete(storageKey);
+        }
+    }
+
+    /** Keys start with the organization: a key from another one is never read or deleted. */
+    private static boolean own(String storageKey) {
+        return storageKey.startsWith(TenantContext.currentTenant().orElseThrow() + "/");
     }
 }

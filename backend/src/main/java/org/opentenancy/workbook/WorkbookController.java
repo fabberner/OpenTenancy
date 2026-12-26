@@ -9,10 +9,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.SequencedMap;
 
+import org.opentenancy.organization.UserAuthentication;
 import org.opentenancy.property.PropertyWorkbook;
 import org.opentenancy.shared.api.ApiPaths;
 import org.opentenancy.shared.api.FieldValidationException;
 import org.opentenancy.shared.importing.ImportTable;
+import org.opentenancy.shared.security.Permission;
 import org.opentenancy.shared.security.Permissions;
 import org.opentenancy.workbook.WorkbookService.Outcome;
 import org.opentenancy.workbook.WorkbookService.Problem;
@@ -134,15 +136,21 @@ class WorkbookController {
     @PostMapping(path = "/check", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(operationId = "checkPropertyWorkbook",
             summary = "Check a property workbook: what the import creates and the rows with problems; nothing is saved")
-    WorkbookResultResponse check(@Valid @ModelAttribute WorkbookForm form) {
-        return WorkbookResultResponse.of(service.check(content(form)));
+    WorkbookResultResponse check(@Valid @ModelAttribute WorkbookForm form,
+            UserAuthentication authentication) {
+        return WorkbookResultResponse.of(service.check(content(form), managesAccounts(authentication)));
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(operationId = "importPropertyWorkbook",
             summary = "Import a property workbook; rows with problems are left out")
-    WorkbookResultResponse importWorkbook(@Valid @ModelAttribute WorkbookForm form) {
-        return WorkbookResultResponse.of(service.importWorkbook(content(form)));
+    WorkbookResultResponse importWorkbook(@Valid @ModelAttribute WorkbookForm form,
+            UserAuthentication authentication) {
+        return WorkbookResultResponse.of(service.importWorkbook(content(form), managesAccounts(authentication)));
+    }
+
+    private static boolean managesAccounts(UserAuthentication authentication) {
+        return authentication.user().has(Permission.ACCOUNTING_SETTINGS);
     }
 
     /** One example row per sheet, on the example property of the units sheet. */

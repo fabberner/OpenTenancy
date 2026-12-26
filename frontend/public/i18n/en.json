@@ -549,6 +549,7 @@
         "ACCOUNTS": "Bank accounts"
       },
       "codes": {
+        "Forbidden": "only administrators and accounting may add bank accounts",
         "PropertyExists": "property not found",
         "UnitExists": "unit not found",
         "ContactExists": "tenant not found – enter them in the sheet Tenants",

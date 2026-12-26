@@ -260,7 +260,10 @@ class ListingRepository {
     Optional<PictureFile> picture(long listingId, long documentId) {
         return dsl.select(DOCUMENT.STORAGE_KEY, DOCUMENT.MIME_TYPE, DOCUMENT.FILE_NAME).from(DOCUMENT)
                 .join(LISTING).on(DSL.val(documentId).eq(DSL.any(LISTING.PICTURE_IDS)))
-                .where(LISTING.ID.eq(listingId), DOCUMENT.ID.eq(documentId))
+                .join(UNIT).on(UNIT.ID.eq(LISTING.UNIT_ID)).join(BUILDING).on(BUILDING.ID.eq(UNIT.BUILDING_ID))
+                .where(LISTING.ID.eq(listingId), DOCUMENT.ID.eq(documentId), DOCUMENT.CATEGORY.eq("PICTURE"),
+                        DOCUMENT.PROPERTY_ID.eq(BUILDING.PROPERTY_ID),
+                        DOCUMENT.UNIT_ID.isNull().or(DOCUMENT.UNIT_ID.eq(LISTING.UNIT_ID)))
                 .fetchOptional(r -> new PictureFile(r.get(DOCUMENT.STORAGE_KEY), r.get(DOCUMENT.MIME_TYPE),
                         r.get(DOCUMENT.FILE_NAME)));
     }
