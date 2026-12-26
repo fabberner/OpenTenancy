@@ -18,8 +18,13 @@ test.describe('tickets', () => {
 
     await byTestId(page, 'ticket-add').click();
     await byTestId(page, 'ticket-title').fill(title);
-    await byTestId(page, 'ticket-property').click();
-    await page.getByRole('option', { name: 'Wohnanlage Lindenhof' }).click();
+    // The dialog loads the properties; an empty select does not open.
+    const property = page.getByRole('option', { name: 'Wohnanlage Lindenhof' });
+    await expect(async () => {
+      await byTestId(page, 'ticket-property').click();
+      await expect(property).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await property.click();
     await byTestId(page, 'ticket-place').click();
     await page.getByRole('option', { name: 'WE 01', exact: true }).click();
     await byTestId(page, 'ticket-priority').click();
