@@ -79,22 +79,16 @@ done
 # The update.sh of B says that it runs: the update continues with the script of the new version.
 printf 'FROM %s\nRUN sed -i "s/^say \\"Installing the files of/say \\"update.sh of the new version\\"\\n&/" /package/update.sh\n' \
     "$images-installer:$B" | docker build -q -t "$images-installer:$B" - > /dev/null
-# derived VERSION [SQL]: the backend image with the version and, with SQL, one more changeset.
+# derived VERSION [SQL]: the backend image with the version and, with SQL, one more changeset. Both are inside app.jar,
+# so it is changed in a JDK image, which has the tool "jar".
 derived() {
     dir="$build/$1"
-    mkdir -p "$dir/classes/db/changelog/changes" "$dir/META-INF"
-    docker run --rm --entrypoint cat "$base-backend:$base_version" /app/META-INF/build-info.properties \
-        | sed "s/^build.version=.*/build.version=$1/" > "$dir/META-INF/build-info.properties"
-    if [ -z "${2:-}" ]; then
-        printf 'FROM %s\nCOPY META-INF/build-info.properties /app/META-INF/build-info.properties\n' \
-            "$base-backend:$base_version" > "$dir/Dockerfile"
-        docker build -q -t "$images-backend:$1" "$dir" > /dev/null
-        return 0
-    fi
-    docker run --rm --entrypoint cat "$base-backend:$base_version" /app/BOOT-INF/classes/db/changelog/db.changelog-master.xml \
-        | sed 's#</databaseChangeLog>#    <include file="changes/9999-update-test.xml" relativeToChangelogFile="true"/>\n</databaseChangeLog>#' \
-        > "$dir/classes/db/changelog/db.changelog-master.xml"
-    cat > "$dir/classes/db/changelog/changes/9999-update-test.xml" <<EOF
+    mkdir -p "$dir/changes"
+    : > "$dir/changes/none"
+    include=""
+    if [ -n "${2:-}" ]; then
+        include='<include file="changes/9999-update-test.xml" relativeToChangelogFile="true"/>'
+        cat > "$dir/changes/9999-update-test.xml" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -105,10 +99,19 @@ derived() {
     </changeSet>
 </databaseChangeLog>
 EOF
+    fi
     cat > "$dir/Dockerfile" <<EOF
+FROM eclipse-temurin:25-jdk-noble AS change
+WORKDIR /change
+COPY --from=$base-backend:$base_version /app/app.jar /change/app.jar
+RUN jar --extract --file app.jar META-INF/build-info.properties db/changelog/db.changelog-master.xml
+COPY changes/ /change/db/changelog/changes/
+RUN rm db/changelog/changes/none \\
+    && sed -i 's/^build.version=.*/build.version=$1/' META-INF/build-info.properties \\
+    && sed -i 's#</databaseChangeLog>#$include</databaseChangeLog>#' db/changelog/db.changelog-master.xml \\
+    && jar --update --file app.jar META-INF/build-info.properties db
 FROM $base-backend:$base_version
-COPY classes/ /app/BOOT-INF/classes/
-COPY META-INF/build-info.properties /app/META-INF/build-info.properties
+COPY --from=change /change/app.jar /app/app.jar
 EOF
     docker build -q -t "$images-backend:$1" "$dir" > /dev/null
 }

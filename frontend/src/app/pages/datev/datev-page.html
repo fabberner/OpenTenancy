@@ -172,6 +172,7 @@
           matButton="filled"
           type="button"
           data-testid="datev-client-add"
+          [disabled]="!properties.hasValue()"
           (click)="editClient()"
         >
           <mat-icon>add</mat-icon>
@@ -204,6 +205,7 @@
               matButton
               type="button"
               [attr.data-testid]="'datev-client-edit-' + c.id"
+              [disabled]="!properties.hasValue()"
               (click)="editClient(c)"
             >
               {{ t('common.edit') }}

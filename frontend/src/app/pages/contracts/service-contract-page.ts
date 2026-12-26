@@ -270,6 +270,7 @@ import { SectionHeader } from '../../core/layout/section-header';
               <button
                 matButton
                 type="button"
+                [disabled]="!costTypes.hasValue()"
                 (click)="recordBill(c)"
                 data-testid="contract-record-bill"
               >
@@ -367,7 +368,7 @@ export class ServiceContractPage {
     loader: ({ params }) =>
       this.api.invoke(listBills, { ...params, size: 100, sort: 'invoiceDate,desc' }),
   });
-  private readonly costTypes = resource({ loader: () => this.api.invoke(listCostTypes) });
+  protected readonly costTypes = resource({ loader: () => this.api.invoke(listCostTypes) });
   protected readonly busy = signal(false);
   protected readonly todayDate = today();
   protected readonly statusIcon = statusIcon;

@@ -11,7 +11,13 @@
         <ot-export-button [exporter]="exporter" fileName="payments" testId="payment-export" />
       }
       @if (currentUser.canEditAccounting()) {
-        <button matButton="filled" type="button" data-testid="import-open" (click)="openImport()">
+        <button
+          matButton="filled"
+          type="button"
+          data-testid="import-open"
+          [disabled]="!accounts.hasValue() || !propertyOptions.hasValue()"
+          (click)="openImport()"
+        >
           <mat-icon>upload</mat-icon>
           {{ t('payments.import.open') }}
         </button>
