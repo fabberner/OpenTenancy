@@ -16,15 +16,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.opentenancy.shared.http.ResponseLimit;
 import org.opentenancy.shared.security.OutboundAddresses;
+import org.opentenancy.shared.text.Decimals;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.core.JacksonException;
@@ -43,6 +45,7 @@ class BvedClient {
     static final int PAGE_SIZE = 100;
     private static final int MAX_PAGES = 50;
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    private static final long MAX_RESPONSE_BYTES = 20L * 1024 * 1024;
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(60);
     /** A token is renewed this long before it expires. */
     private static final Duration TOKEN_MARGIN = Duration.ofSeconds(30);
@@ -97,7 +100,8 @@ class BvedClient {
                 .followRedirects(HttpClient.Redirect.NEVER).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
         factory.setReadTimeout(READ_TIMEOUT);
-        this.http = RestClient.builder().requestFactory(factory).build();
+        this.http = RestClient.builder().requestFactory(factory)
+                .requestInterceptor(new ResponseLimit(MAX_RESPONSE_BYTES)).build();
     }
 
     /** The number of billing units ("Test connection", {@code GET /eedbillingunits/count}). */
@@ -201,7 +205,7 @@ class BvedClient {
                 tokens.remove(access.serviceId());
             }
             throw problem(e.getStatusCode().value());
-        } catch (ResourceAccessException | IllegalArgumentException _) {
+        } catch (RestClientException | IllegalArgumentException _) {
             throw new MeteringProblem(MeteringProblem.Kind.UNREACHABLE);
         } catch (JacksonException _) {
             throw new MeteringProblem(MeteringProblem.Kind.INVALID_RESPONSE);
@@ -247,7 +251,7 @@ class BvedClient {
             int status = e.getStatusCode().value();
             throw status == 400 || status == 401 ? new MeteringProblem(MeteringProblem.Kind.UNAUTHORIZED)
                     : problem(status);
-        } catch (ResourceAccessException | IllegalArgumentException _) {
+        } catch (RestClientException | IllegalArgumentException _) {
             throw new MeteringProblem(MeteringProblem.Kind.UNREACHABLE);
         } catch (JacksonException _) {
             throw new MeteringProblem(MeteringProblem.Kind.INVALID_RESPONSE);
@@ -288,7 +292,7 @@ class BvedClient {
     }
 
     private static BigDecimal decimal(JsonNode node) {
-        return node.isNumber() ? node.decimalValue() : null;
+        return node.isNumber() && Decimals.inRange(node.decimalValue()) ? node.decimalValue() : null;
     }
 
     private static List<String> strings(JsonNode node) {

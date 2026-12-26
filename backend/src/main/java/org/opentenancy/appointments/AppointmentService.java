@@ -292,13 +292,17 @@ class AppointmentService {
         return appointments.feedCreated(userId);
     }
 
+    static boolean isFeedToken(String token) {
+        return token != null && token.matches("[A-Za-z0-9_-]{20,100}");
+    }
+
     /**
      * The feed of a token (without login): the user's appointments, due tasks, the owners' meetings and the inspections
      * the user is responsible for; empty when the token is unknown or the user inactive.
      */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     Optional<String> feed(String token) {
-        if (token == null || !token.matches("[A-Za-z0-9_-]{20,100}")) {
+        if (!isFeedToken(token)) {
             return Optional.empty();
         }
         Optional<FeedOwner> owner = appointments.feedOwner(hash(token));

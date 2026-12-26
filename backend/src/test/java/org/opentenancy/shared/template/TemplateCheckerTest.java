@@ -35,6 +35,17 @@ class TemplateCheckerTest {
     }
 
     @Test
+    void refusesLoopsNestedTooDeeply() {
+        String four = "<th:block th:each=\"r : ${rows}\">".repeat(4) + "x" + "</th:block>".repeat(4);
+        String five = "<th:block th:each=\"r : ${rows}\">".repeat(5) + "x" + "</th:block>".repeat(5);
+
+        assertThat(errors(four)).isEmpty();
+        assertThat(errors(five)).containsExactly(Code.TOO_MANY_NESTED_LOOPS);
+        // Loops after each other are not nested.
+        assertThat(errors(four + four)).isEmpty();
+    }
+
+    @Test
     void acceptsTheAllowedConstructs() {
         TemplateChecker.Result result = check("""
                 <!DOCTYPE html>

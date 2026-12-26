@@ -13,6 +13,7 @@ import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
+import org.opentenancy.shared.pdf.PdfLimits;
 
 /** The first pages of a PDF as PNG data URIs, for previews in the browser (requirements 055, 056). */
 final class PdfPages {
@@ -25,6 +26,11 @@ final class PdfPages {
 
     static List<String> images(byte[] file) {
         List<String> pages = new ArrayList<>();
+        try {
+            PdfLimits.check(file);
+        } catch (PdfLimits.TooLargeException e) {
+            throw new UncheckedIOException(e);
+        }
         try (PDDocument document = Loader.loadPDF(file)) {
             PDFRenderer renderer = new PDFRenderer(document);
             for (int i = 0; i < Math.min(document.getNumberOfPages(), MAX_PAGES); i++) {

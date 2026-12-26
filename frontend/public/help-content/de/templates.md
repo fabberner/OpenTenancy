@@ -68,7 +68,7 @@ Eigenes HTML ist HTML mit einem kleinen Teil von Thymeleaf. Erlaubt sind:
 
 - `th:text="${layout.name}"` – zeigt einen Wert (maskiert, Werte können das Layout also nie verändern);
 - `th:if="${layout.logo}"` und `th:unless="${…}"` – zeigt ein Element nur, wenn der Wert vorhanden ist (oder mit `not ${…}`, wenn nicht);
-- `th:each="column : ${layout.footerColumns}"` – wiederholt ein Element für jeden Eintrag einer Liste; darin steht `${column.lines}` zur Verfügung;
+- `th:each="column : ${layout.footerColumns}"` – wiederholt ein Element für jeden Eintrag einer Liste; darin steht `${column.lines}` zur Verfügung; höchstens vier Schleifen dürfen ineinander liegen;
 - `th:src="${images.logo}"` an einem `img` – ein Bild aus der Bilderbibliothek;
 - `th:class="${…}"` – CSS-Klassen aus einem Wert;
 - `[[${layout.name}]]` innerhalb eines Textes.

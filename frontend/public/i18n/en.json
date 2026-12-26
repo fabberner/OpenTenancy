@@ -5443,6 +5443,7 @@
       "FORBIDDEN_URL": "Templates cannot load files from addresses; use images of the image library.",
       "UNKNOWN_VARIABLE": "Unknown variable {{name}}.",
       "WRONG_KIND": "{{name}} is a {{kind}} and cannot be used here.",
+      "TOO_MANY_NESTED_LOOPS": "At most {{max}} loops (th:each) may be inside each other.",
       "RENDER_FAILED": "The template cannot be turned into a PDF: {{reason}}",
       "RENDER_TIMEOUT": "The test render took longer than 10 seconds. The template can be saved, but its preview may stop.",
       "MISSING_REQUIRED": "Required content is missing: {{name}}.",

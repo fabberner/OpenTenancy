@@ -356,7 +356,7 @@ class ContractorOrderService {
 
     /** Resolves the link and runs the work inside its organization; empty for unknown or expired links. */
     private <T> Optional<T> inOrder(String token, String address, boolean write, Function<Order, T> work) {
-        if (!(write ? writes : reads).allow((write ? "order-write:" : "order:") + address)) {
+        if (!(write ? writes : reads).allow((write ? "order-write:" : "order:") + RequestLimiter.network(address))) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         }
         if (!LinkTokens.wellFormed(token)) {

@@ -33,6 +33,9 @@ public final class TemplateChecker {
     /** Longest accepted template source. */
     public static final int MAX_LENGTH = 200_000;
 
+    /** Loops inside each other; the shipped templates need three. */
+    static final int MAX_NESTED_LOOPS = 4;
+
     private static final String PATH = "[A-Za-z]\\w*+(?:\\.[A-Za-z]\\w*+)*+";
     private static final Pattern VALUE = Pattern.compile("\\s*\\$\\{\\s*(" + PATH + ")\\s*}\\s*");
     private static final Pattern CONDITION = Pattern.compile("\\s*(?:not\\s+)?\\$\\{\\s*(" + PATH + ")\\s*}\\s*");
@@ -176,7 +179,11 @@ public final class TemplateChecker {
     private record Attribute(String name, String value, int line, int column) {
     }
 
-    private record Open(String name, int line, int column, Map<String, TemplateVariable> scope) {
+    /** An open element with the variables its content sees and the number of loops around its content. */
+    private record Open(String name, int line, int column, Map<String, TemplateVariable> scope, int loops) {
+    }
+
+    private record Element(Map<String, TemplateVariable> scope, int loops) {
     }
 
     private static final class Handler extends AbstractMarkupHandler {
@@ -222,11 +229,11 @@ public final class TemplateChecker {
 
         @Override
         public void handleOpenElementEnd(char[] buffer, int nameOffset, int nameLen, int line, int col) {
-            Map<String, TemplateVariable> scope = endElement();
+            Element element = endElement();
             if (VOID_ELEMENTS.contains(elementName)) {
                 return;
             }
-            open.push(new Open(elementName, elementLine, elementColumn, scope));
+            open.push(new Open(elementName, elementLine, elementColumn, element.scope(), element.loops()));
         }
 
         @Override
@@ -292,8 +299,8 @@ public final class TemplateChecker {
             attributes.clear();
         }
 
-        /** Checks the element and its attributes; returns the variables its content sees. */
-        private Map<String, TemplateVariable> endElement() {
+        /** Checks the element and its attributes; returns what its content sees. */
+        private Element endElement() {
             if (FORBIDDEN_ELEMENTS.contains(elementName) || (isThymeleaf(elementName)
                     && !TH_BLOCK.equals(elementName))) {
                 findings.add(TemplateFinding.error(elementLine, elementColumn, Code.FORBIDDEN_ELEMENT,
@@ -301,15 +308,21 @@ public final class TemplateChecker {
             }
             Map<String, TemplateVariable> scope = new HashMap<>(open.isEmpty() ? Map.of() : open.peek().scope());
             // th:each runs before the other attributes of its element (Thymeleaf precedence).
+            int loops = open.isEmpty() ? 0 : open.peek().loops();
             for (Attribute attribute : attributes) {
                 if ("each".equals(thName(attribute.name()))) {
+                    loops++;
+                    if (loops > MAX_NESTED_LOOPS) {
+                        findings.add(TemplateFinding.error(attribute.line(), attribute.column(),
+                                Code.TOO_MANY_NESTED_LOOPS, Map.of("max", String.valueOf(MAX_NESTED_LOOPS))));
+                    }
                     each(attribute, scope);
                 }
             }
             for (Attribute attribute : attributes) {
                 attribute(attribute, scope);
             }
-            return scope;
+            return new Element(scope, loops);
         }
 
         private void close(String name, int line, int col) {

@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
+import org.opentenancy.shared.http.ResponseLimit;
 import org.opentenancy.shared.security.OutboundAddresses;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpHeaders;
@@ -21,8 +22,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.JsonNode;
@@ -43,6 +44,7 @@ class PaperlessClient {
     static final int MIN_API_VERSION = 9;
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    private static final long MAX_RESPONSE_BYTES = 50L * 1024 * 1024;
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(30);
 
     /** Where Paperless runs and how to sign in; the token is the decrypted API token. */
@@ -69,7 +71,8 @@ class PaperlessClient {
                 .followRedirects(HttpClient.Redirect.NEVER).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
         factory.setReadTimeout(READ_TIMEOUT);
-        this.http = RestClient.builder().requestFactory(factory).build();
+        this.http = RestClient.builder().requestFactory(factory)
+                .requestInterceptor(new ResponseLimit(MAX_RESPONSE_BYTES)).build();
     }
 
     /** Signs in and reads the API version; refuses servers that are not Paperless-ngx 3.x. */
@@ -229,7 +232,7 @@ class PaperlessClient {
             return id;
         } catch (RestClientResponseException e) {
             throw new PaperlessProblem(kind(e.getStatusCode()));
-        } catch (ResourceAccessException | IllegalArgumentException _) {
+        } catch (RestClientException | IllegalArgumentException _) {
             throw new PaperlessProblem(PaperlessProblem.Kind.CONNECTION);
         }
     }
@@ -319,7 +322,7 @@ class PaperlessClient {
             return response;
         } catch (RestClientResponseException e) {
             throw new PaperlessProblem(kind(e.getStatusCode()));
-        } catch (ResourceAccessException | IllegalArgumentException _) {
+        } catch (RestClientException | IllegalArgumentException _) {
             throw new PaperlessProblem(PaperlessProblem.Kind.CONNECTION);
         }
     }

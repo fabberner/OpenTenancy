@@ -185,10 +185,14 @@ class MeetingController {
     }
 
     record VoteTotals(
-            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull @DecimalMin("0") BigDecimal yes,
-            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull @DecimalMin("0") BigDecimal no,
-            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull @DecimalMin("0") BigDecimal abstain,
-            @Schema(description = "Co-ownership shares of the yes votes, needed for QUALIFIED") BigDecimal yesShares) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull @DecimalMin("0")
+            @Digits(integer = 12, fraction = 6) BigDecimal yes,
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull @DecimalMin("0")
+            @Digits(integer = 12, fraction = 6) BigDecimal no,
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull @DecimalMin("0")
+            @Digits(integer = 12, fraction = 6) BigDecimal abstain,
+            @Schema(description = "Co-ownership shares of the yes votes, needed for QUALIFIED")
+            @Digits(integer = 12, fraction = 6) BigDecimal yesShares) {
     }
 
     record ResolutionRef(

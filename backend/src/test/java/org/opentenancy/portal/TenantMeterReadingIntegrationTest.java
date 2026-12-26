@@ -174,6 +174,18 @@ class TenantMeterReadingIntegrationTest {
      * reports 0.193370 a day (factor about 1.41, usual); a correction to 0.417127 a day (factor about 3.05) needs a
      * confirmation, a correction to 0.165746 a day (factor about 1.21) does not.
      */
+    /** A few characters can stand for a number with millions of digits; it must be refused before anything adds it. */
+    @Test
+    void refusesNumbersOutOfRange() {
+        assertThat(a.post(jonas, "/api/v1/portal/meters/check", """
+                {"leaseId": %d, "meterId": %d, "readingDate": "%s", "value": 1E+999999}
+                """.formatted(a.leaseJonas, water, today))).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(report(jonas, a.leaseJonas, readings(water, "1E+999999", true, null), 1))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(report(jonas, a.leaseJonas, readings(water, "123456789012", true, null), 1))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
     @Test
     void aCorrectionThatBecomesUnusualNeedsAConfirmation() {
         long request = id(report(jonas, a.leaseJonas, readings(water, value("0.193370"), false, null), 1));

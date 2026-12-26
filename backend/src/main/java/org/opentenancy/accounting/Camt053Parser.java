@@ -1,5 +1,6 @@
 package org.opentenancy.accounting;
 
+import org.opentenancy.shared.text.Decimals;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -189,10 +190,10 @@ final class Camt053Parser {
                 batchId = text;
             } else if (path.contains("Ntry/Chrgs/") && (path.endsWith("/TtlChrgsAndTaxAmt")
                     || path.endsWith("Rcrd/Amt"))) {
-                charges = charges == null || path.endsWith("/TtlChrgsAndTaxAmt") ? new BigDecimal(text)
-                        : charges.add(new BigDecimal(text));
+                charges = charges == null || path.endsWith("/TtlChrgsAndTaxAmt") ? Decimals.parse(text)
+                        : charges.add(Decimals.parse(text));
             } else if (path.endsWith("Ntry/Amt")) {
-                amount = new BigDecimal(text);
+                amount = Decimals.parse(text);
             } else if (path.endsWith("Ntry/CdtDbtInd")) {
                 direction = "CRDT".equals(text) ? PaymentDirection.IN : PaymentDirection.OUT;
             } else if (path.endsWith("Ntry/Sts")) {
@@ -258,10 +259,10 @@ final class Camt053Parser {
                 returnReason = text;
             } else if (path.contains("TxDtls/Chrgs/") && (path.endsWith("/TtlChrgsAndTaxAmt")
                     || path.endsWith("Rcrd/Amt"))) {
-                charges = charges == null || path.endsWith("/TtlChrgsAndTaxAmt") ? new BigDecimal(text)
-                        : charges.add(new BigDecimal(text));
+                charges = charges == null || path.endsWith("/TtlChrgsAndTaxAmt") ? Decimals.parse(text)
+                        : charges.add(Decimals.parse(text));
             } else if (path.endsWith("TxDtls/AmtDtls/TxAmt/Amt") || path.endsWith("TxDtls/Amt")) {
-                amount = new BigDecimal(text);
+                amount = Decimals.parse(text);
             } else if (path.endsWith("TxDtls/Refs/AcctSvcrRef")) {
                 reference = text;
             } else if (path.endsWith("RltdPties/Dbtr/Nm") || path.endsWith("RltdPties/Dbtr/Pty/Nm")) {

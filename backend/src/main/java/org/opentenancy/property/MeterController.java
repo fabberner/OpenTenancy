@@ -184,7 +184,8 @@ class MeterController {
 
     record MeterReadingCheckRequest(
             @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull LocalDate readingDate,
-            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull @DecimalMin("0") BigDecimal value) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) @NotNull @DecimalMin("0")
+            @Digits(integer = 11, fraction = 10) BigDecimal value) {
 
         @Override
         public String toString() {

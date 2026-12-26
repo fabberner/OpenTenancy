@@ -31,6 +31,7 @@ import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import org.jooq.DSLContext;
+import org.opentenancy.shared.text.Decimals;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -534,7 +535,7 @@ class PropertyImportService {
             text = text.replace(".", "").replace(',', '.');
         }
         try {
-            return new BigDecimal(text);
+            return Decimals.parse(text);
         } catch (NumberFormatException _) {
             errors.add(new RowError(field, "Number", null));
             return null;

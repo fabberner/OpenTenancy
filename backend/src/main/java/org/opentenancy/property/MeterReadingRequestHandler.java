@@ -21,6 +21,7 @@ import org.opentenancy.shared.request.RequestResult;
 import org.opentenancy.shared.request.RequestType;
 import org.opentenancy.shared.request.RequestTypeHandler;
 import org.opentenancy.shared.request.Requester;
+import org.opentenancy.shared.text.Decimals;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -40,6 +41,9 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @Component
 class MeterReadingRequestHandler implements RequestTypeHandler {
+
+    /** Digits before the decimal point, as for readings recorded by staff. */
+    private static final int MAX_INTEGER_DIGITS = 11;
 
     static final String METER_PICTURE_TYPE = "METER";
 
@@ -233,9 +237,13 @@ class MeterReadingRequestHandler implements RequestTypeHandler {
             throw new FieldValidationException(field, "NotNull");
         }
         try {
-            BigDecimal value = node.isNumber() ? node.decimalValue() : new BigDecimal(node.asString().strip());
+            BigDecimal value = Decimals.bounded(node.isNumber() ? node.decimalValue()
+                    : new BigDecimal(node.asString().strip()));
             if (value.signum() < 0) {
                 throw new FieldValidationException(field, "PositiveOrZero");
+            }
+            if (value.precision() - value.scale() > MAX_INTEGER_DIGITS) {
+                throw new FieldValidationException(field, "Number");
             }
             return value;
         } catch (NumberFormatException _) {

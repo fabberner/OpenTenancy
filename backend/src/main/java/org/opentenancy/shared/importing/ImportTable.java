@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 
 import org.opentenancy.shared.api.FieldValidationException;
+import org.opentenancy.shared.text.Decimals;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
 import org.apache.commons.csv.CSVRecord;
@@ -87,6 +88,7 @@ public record ImportTable(List<String> headers, List<List<String>> rows) {
 
     public static ImportTable readExcel(byte[] content) {
         List<List<String>> lines = new ArrayList<>();
+        checkExcel(content);
         try (InputStream in = new ByteArrayInputStream(content);
                 ReadableWorkbook workbook = new ReadableWorkbook(in);
                 var stream = workbook.getFirstSheet().openStream()) {
@@ -110,6 +112,14 @@ public record ImportTable(List<String> headers, List<List<String>> rows) {
         return of(lines);
     }
 
+    private static void checkExcel(byte[] content) {
+        try {
+            ExcelLimits.check(content);
+        } catch (IOException | IllegalArgumentException _) {
+            throw new FieldValidationException(FILE, "UnreadableFile");
+        }
+    }
+
     /** Cell text; whole numbers without decimals, so that postal codes and dates (as serial numbers) survive. */
     private static String text(Cell cell) {
         if (cell == null || cell.getType() == CellType.EMPTY) {
@@ -117,6 +127,9 @@ public record ImportTable(List<String> headers, List<List<String>> rows) {
         }
         if (cell.getType() == CellType.NUMBER) {
             BigDecimal number = cell.asNumber().stripTrailingZeros();
+            if (!Decimals.inRange(number)) {
+                return number.toString();
+            }
             return number.scale() <= 0 ? number.toBigInteger().toString() : number.toPlainString();
         }
         return cell.getText() == null ? "" : cell.getText().strip();
@@ -193,6 +206,7 @@ public record ImportTable(List<String> headers, List<List<String>> rows) {
     /** Every sheet of an Excel workbook by its name (empty sheets have no headers); at most MAX_ROWS rows each. */
     public static java.util.Map<String, ImportTable> readSheets(byte[] content) {
         java.util.Map<String, ImportTable> sheets = new java.util.LinkedHashMap<>();
+        checkExcel(content);
         try (InputStream in = new ByteArrayInputStream(content); ReadableWorkbook workbook = new ReadableWorkbook(in)) {
             for (var sheet : workbook.getSheets().toList()) {
                 List<List<String>> lines = new ArrayList<>();
