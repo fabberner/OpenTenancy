@@ -13,6 +13,9 @@ export class PropertyOptions {
       this.api.invoke(listProperties, { size: 100, sort: 'name', includeArchived: true }),
   });
 
+  /** For dialogs that get the properties when they open. */
+  readonly hasValue = computed(() => this.source.hasValue());
+
   readonly options = computed<readonly FilterOption[]>(() =>
     this.source.hasValue()
       ? (this.source.value()?.items ?? []).map((p) => ({ value: String(p.id), label: p.name }))

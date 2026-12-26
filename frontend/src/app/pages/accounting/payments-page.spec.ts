@@ -121,6 +121,26 @@ describe('PaymentsPage', () => {
     });
   });
 
+  it('offers the import only once the accounts are loaded', async () => {
+    let answer!: (accounts: unknown[]) => void;
+    const others = api.invoke.getMockImplementation() as (fn: unknown) => unknown;
+    api.invoke.mockImplementation((fn: unknown) =>
+      fn === listManagedBankAccounts ? new Promise((resolve) => (answer = resolve)) : others(fn),
+    );
+    const fixture = TestBed.createComponent(PaymentsPage);
+    const button = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-testid="import-open"]',
+      )!;
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    expect(button().disabled).toBe(true);
+
+    answer([]);
+    await fixture.whenStable();
+    expect(button().disabled).toBe(false);
+  });
+
   it('assigns and ignores open payments', async () => {
     dialog.open.mockReturnValue({ afterClosed: () => of(open) });
     const { fixture, byTestId } = await render();

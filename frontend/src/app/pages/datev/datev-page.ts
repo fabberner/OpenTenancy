@@ -96,7 +96,7 @@ export class DatevPage {
   private readonly feedback = inject(SaveFeedback);
 
   protected readonly clients = resource({ loader: () => this.api.invoke(listDatevClients) });
-  private readonly properties = resource({
+  protected readonly properties = resource({
     loader: async () =>
       (await this.api.invoke(listProperties, { size: PROPERTY_CHOICES, sort: 'name' })).items.map(
         ({ id, name }) => ({ id, name }),

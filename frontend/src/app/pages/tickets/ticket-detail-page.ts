@@ -164,7 +164,7 @@ export class TicketDetailPage {
         })
       ).items,
   });
-  private readonly costTypes = resource({ loader: () => this.api.invoke(listCostTypes) });
+  protected readonly costTypes = resource({ loader: () => this.api.invoke(listCostTypes) });
 
   protected readonly busy = signal(false);
   /** Tickets of archived properties are read-only. */

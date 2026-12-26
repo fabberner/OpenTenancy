@@ -22,7 +22,13 @@ import { SectionHeader } from '../../core/layout/section-header';
       <ot-section-header>
         <h2>{{ t('meters.title') }}</h2>
         @if (canRecord() && meters.hasValue() && meters.value().length) {
-          <button matButton type="button" data-testid="lease-readings-add" (click)="record()">
+          <button
+            matButton
+            type="button"
+            data-testid="lease-readings-add"
+            [disabled]="!meters.hasValue()"
+            (click)="record()"
+          >
             <mat-icon>speed</mat-icon>
             {{ t('meters.lease.record') }}
           </button>

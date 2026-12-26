@@ -249,7 +249,13 @@
       <ot-section-header>
         <h2>{{ t('tickets.bills') }}</h2>
         @if (canRecordBill()) {
-          <button matButton type="button" data-testid="ticket-bill-add" (click)="recordBill(k)">
+          <button
+            matButton
+            type="button"
+            data-testid="ticket-bill-add"
+            [disabled]="!costTypes.hasValue()"
+            (click)="recordBill(k)"
+          >
             <mat-icon>receipt_long</mat-icon>
             {{ t('tickets.recordBill') }}
           </button>
