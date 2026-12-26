@@ -31,6 +31,7 @@ erDiagram
         bigint paperless_document_id
         bigint service_contract_id FK
         boolean e_invoice "not null"
+        boolean personal "not null"
     }
     document_text {
         bigint document_id PK,FK "not null"

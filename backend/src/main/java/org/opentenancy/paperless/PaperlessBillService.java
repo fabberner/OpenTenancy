@@ -104,7 +104,7 @@ class PaperlessBillService {
     Proposal proposal(long id) {
         Connection connection = connections.require();
         Endpoint endpoint = connections.endpoint(connection);
-        JsonNode document = PaperlessConnectionService.run(() -> client.document(endpoint, id));
+        JsonNode document = inboxService.requireInInbox(connection, endpoint, id);
         Settings settings = connection.settings();
         Map<Long, JsonNode> fields = PaperlessConnectionService.run(() -> client.objects(endpoint, "custom_fields"));
         String invoiceNumber = null;
@@ -193,7 +193,7 @@ class PaperlessBillService {
         Endpoint endpoint = connections.endpoint(connection);
         var bill = dsl.select(BILL.DOCUMENT_ID, BILL.VENDOR_CONTACT_ID).from(BILL).where(BILL.ID.eq(billId))
                 .fetchOptional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        JsonNode document = PaperlessConnectionService.run(() -> client.document(endpoint, id));
+        JsonNode document = inboxService.requireInInbox(connection, endpoint, id);
         Optional<Filing> before = inbox.filing(id);
         String title = PaperlessInboxService.text(document, "title");
         Long documentId = bill.value1();

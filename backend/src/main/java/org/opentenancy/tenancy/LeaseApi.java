@@ -350,11 +350,11 @@ final class LeaseApi {
             Jurisdiction jurisdiction,
             @Schema(requiredMode = RequiredMode.REQUIRED) int version) {
 
-        static LeaseResponse of(LeaseDetails d, LocalDate today) {
+        static LeaseResponse of(LeaseDetails d, LocalDate today, boolean withIbans) {
             Lease l = d.lease();
             LeaseData data = l.data();
             RentTerm current = d.currentTerm(today);
-            DepositResponse deposit = d.deposit() == null ? null : depositResponse(d);
+            DepositResponse deposit = d.deposit() == null ? null : depositResponse(d, withIbans);
             return new LeaseResponse(l.id(), l.reference(), l.propertyId(), l.propertyName(), l.propertyArchived(),
                     data.usage(), data.contractDate(), data.startDate(), data.endDate(), data.noticePeriodMonths(),
                     data.handoverOfKeysDate(), data.moveInDate(), data.moveOutDate(), data.keyReturnDate(),
@@ -371,9 +371,9 @@ final class LeaseApi {
                     l.version());
         }
 
-        private static DepositResponse depositResponse(LeaseDetails d) {
+        private static DepositResponse depositResponse(LeaseDetails d, boolean withIbans) {
             Deposit x = d.deposit().deposit();
-            return new DepositResponse(x.type(), x.amount(), x.institute(), x.accountIban(), x.receivedDate(),
+            return new DepositResponse(x.type(), x.amount(), x.institute(), Iban.shown(x.accountIban(), withIbans), x.receivedDate(),
                     x.returnedDate(), x.returnedAmount(), x.instalments(), d.deposit().version());
         }
 

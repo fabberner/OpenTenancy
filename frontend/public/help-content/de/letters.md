@@ -4,7 +4,7 @@ Briefe entstehen aus Vorlagen mit Platzhaltern, die die Anwendung ausfüllt – 
 
 ## Wer darf das? {#permissions}
 
-- **Administratoren**, **Objektbetreuer**, **Sachbearbeiter** und **Buchhaltung** schreiben Briefe und senden E-Mails.
+- **Administratoren**, **Objektbetreuer**, **Sachbearbeiter** und **Buchhaltung** schreiben Briefe und senden E-Mails. Ein Brief mit Zugangscode für das Portal braucht das Recht, zum Portal einzuladen (Administratoren, Objektbetreuer, Sachbearbeiter); andere sehen weder den Code noch den Brief als PDF.
 - Vorlagen ändern **Administratoren** und **Objektbetreuer**.
 - Absendername und Antwortadresse legen Administratoren in den [Einstellungen der Organisation](organization-settings.md#settings) fest.
 

@@ -58,7 +58,7 @@ public class TestJwtConfiguration {
                 builder.claim("name", name);
             }
             if (email != null) {
-                builder.claim("email", email);
+                builder.claim("email", email).claim("email_verified", true);
             }
             JwtClaimsSet claims = builder.build();
             JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).build();

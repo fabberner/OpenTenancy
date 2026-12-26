@@ -126,8 +126,8 @@ class ListingIntegrationTest {
         // The same answer for an unknown link.
         assertThat(apply("y".repeat(43), "Mia", "mia@example.org", true, "")).hasStatus(HttpStatus.ACCEPTED);
         assertThat(database.asOwner().fetchCount(APPLICANT, APPLICANT.TENANT_ID.eq(tenant))).isEqualTo(1);
-        // A second enquiry with the same email updates the application.
-        assertThat(apply(token, "Mia", "MIA@example.org", true, "")).hasStatus(HttpStatus.ACCEPTED);
+        // A second enquiry with the same email changes nothing: anybody could enter it.
+        assertThat(apply(token, "Fremd", "MIA@example.org", true, "")).hasStatus(HttpStatus.ACCEPTED);
         assertThat(database.asOwner().fetchCount(APPLICANT, APPLICANT.TENANT_ID.eq(tenant))).isEqualTo(1);
         assertThat(get(reader, "/api/v1/listings/" + listing + "/applicants")).bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$[0].firstName").isEqualTo("Mia");

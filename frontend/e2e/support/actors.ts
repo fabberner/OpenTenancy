@@ -2,6 +2,7 @@ import { Browser, Page, expect } from '@playwright/test';
 
 import { noTourState } from './no-tour';
 import { USERS, login } from './login';
+import { register } from './register';
 
 /**
  * The people of an E2E scenario (requirement 162): every user works in a browser context of their own, as on their
@@ -50,15 +51,7 @@ export async function registerPortalUser(
   const page = await newPage(browser);
   await page.goto('/portal/join');
   await expect(page).toHaveURL(/\/realms\/opentenancy\/protocol\/openid-connect\/auth/);
-  await page.locator('#kc-registration a').click();
-  await page.locator('#username').fill(user.username);
-  await page.locator('#email').fill(`${user.username}@example.com`);
-  await page.locator('#firstName').fill(user.firstName);
-  await page.locator('#lastName').fill(user.lastName);
-  await page.locator('#password').fill('password');
-  await page.locator('#password-confirm').fill('password');
-  // Enter submits the Keycloak form in every browser (see login.ts).
-  await page.locator('#password-confirm').press('Enter');
+  await register(page, { ...user, email: `${user.username}@example.com` });
 
   await page.getByTestId('portal-join-code').fill(code);
   await page.getByTestId('portal-join-check').click();

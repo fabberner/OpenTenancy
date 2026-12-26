@@ -9,6 +9,8 @@
     "language": "Language",
     "twoFactor": "Two-factor sign-in",
     "logout": "Log out",
+    "logoutUnsentTitle": "Log out and remove site inspections?",
+    "logoutUnsent": "{{count}} site inspection(s) on this device have entries or photos that were not sent yet. They are lost when you log out. Open them with a connection first to send them.",
     "userMenu": "Your menu"
   },
   "language": {
@@ -179,9 +181,11 @@
         "HANDOVER_NOT_COMPLETED": "Only completed protocols can be sent or turned into tickets.",
         "HANDOVER_EXISTS": "The lease already has a completed protocol of this kind.",
         "HANDOVER_INCOMPLETE": "Meter readings or signatures are missing or do not fit; see “Before completing”.",
+        "STATEMENT_INCOMPLETE": "The completeness check has errors that are neither fixed nor accepted with a note.",
         "LAST_ADMIN": "The organization needs at least one active administrator.",
         "CANNOT_DEACTIVATE_SELF": "You cannot deactivate yourself.",
         "INVITATION_INVALID": "The invitation is no longer valid.",
+        "INVITATION_OTHER_EMAIL": "This invitation was sent to another email address. Log out and log in with the invited address.",
         "ALREADY_MEMBER": "This login already belongs to an organization.",
         "USER_EXISTS": "A user or an open invitation with this email address exists already.",
         "OWNER_STATEMENT_OVERLAP": "The property already has an owner statement for (part of) this period.",
@@ -3119,6 +3123,7 @@
       "roles": "Your roles:",
       "accept": "Join",
       "invalid": "This invitation is no longer valid. Ask for a new invitation.",
+      "otherEmail": "This invitation was sent to another email address. Log out and log in with the invited address.",
       "alreadyMember": "You are already a member of an organization. Log in with another account to accept this invitation."
     },
     "search": "Search name or email",
@@ -3950,6 +3955,7 @@
       "STATEMENT_RUN_NOT_FINAL": "The run is not final yet",
       "STATEMENT_RUN_FINAL": "The run is already final",
       "STATEMENT_NOT_DRAFT": "Already sent",
+      "STATEMENT_INCOMPLETE": "The completeness check has errors",
       "CONCURRENT_MODIFICATION": "Changed by someone else meanwhile",
       "NO_EMAIL_ADDRESS": "No email address",
       "Unique": "Already exists"
@@ -7761,7 +7767,7 @@
       "baseUrlHint": "As you open it in the browser, e.g. https://paperless.example.org",
       "token": "API token",
       "tokenHint": "In Paperless-ngx in the profile under “API Auth Token”",
-      "tokenKept": "Leave empty to keep the stored token",
+      "tokenKept": "Empty keeps the stored token; a new address needs it again",
       "names": "Tags and custom fields",
       "namesHint": "The names used in Paperless-ngx. The defaults fit most installations; tags that do not exist yet are created on first use.",
       "inboxTag": "Tag for the document inbox",

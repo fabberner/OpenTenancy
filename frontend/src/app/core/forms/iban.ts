@@ -23,7 +23,10 @@ export const ibanValidator: ValidatorFn = (control) => {
   return value.trim() === '' || isValidIban(value) ? null : { iban: true };
 };
 
-/** Groups of four for display: DE89 3704 0044 0532 0130 00. */
+/** Groups of four for display: DE89 3704 0044 0532 0130 00; a shortened one (…3000) stays as it is. */
 export function formatIban(value: string | null | undefined): string {
+  if (value?.startsWith('…')) {
+    return value;
+  }
   return value ? normalizeIban(value).replaceAll(/(.{4})(?=.)/g, '$1 ') : '';
 }

@@ -61,7 +61,7 @@ public class DocumentArchive {
 
     /** What a stored file is, for reading e-invoices (requirement 182). The name can contain personal data. */
     public record StoredFile(String fileName, String mimeType, boolean eInvoice, Long propertyId, Long unitId,
-            Long ticketId, Long leaseId, Long contactId) {
+            Long ticketId, Long leaseId, Long contactId, boolean restricted) {
 
         @Override
         public String toString() {
@@ -78,7 +78,7 @@ public class DocumentArchive {
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return new StoredFile(document.fileName(), document.mimeType(), document.eInvoice(),
                 document.target().propertyId(), document.target().unitId(), document.target().ticketId(),
-                document.target().leaseId(), document.target().contactId());
+                document.target().leaseId(), document.target().contactId(), document.restricted());
     }
 
     /** A file to attach to an email. The name can contain personal data. */
@@ -176,6 +176,11 @@ public class DocumentArchive {
     /** Deletes a generated document, e.g. the newest version of house rules (requirement 079). */
     public void delete(long documentId) {
         documents.delete(documentId, documents.get(documentId, true).version());
+    }
+
+    /** Shows the document only to users who may see personal data, e.g. a letter with an access code. */
+    public void restrict(long documentId) {
+        repository.restrict(documentId);
     }
 
     /** A file of a note as the note lists it; the name can contain personal data. */

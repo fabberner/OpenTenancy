@@ -90,6 +90,11 @@ class StatementIntegrationTest {
                 .contains("PLAUSIBILITY_NO_PREVIOUS");
         // Nothing was stored: the run is not calculated.
         assertThat(get(accountant, runs(run))).bodyJson().extractingPath("$.calculatedAt").isNull();
+        // The server checks it as well, not only the steps of the page.
+        int version = JsonPath.read(body(get(accountant, runs(run))), "$.version");
+        assertThat(post(accountant, runs(run) + "/finalization", "{\"version\": %d}".formatted(version)))
+                .hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code").isEqualTo("STATEMENT_INCOMPLETE");
+        assertThat(get(accountant, runs(run))).bodyJson().extractingPath("$.status").isEqualTo("DRAFT");
 
         String subject = blocking.getFirst();
         assertThat(put(accountant, runs(run) + "/checks/" + subject, "{}")).hasStatus(HttpStatus.BAD_REQUEST);

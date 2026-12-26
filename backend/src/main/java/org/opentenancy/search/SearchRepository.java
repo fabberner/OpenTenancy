@@ -182,7 +182,7 @@ class SearchRepository {
                 .like(contains(text));
         Condition match = byName.or(DocumentFullText.matches(DOCUMENT.ID, text));
         if (!personalData) {
-            match = match.and(DOCUMENT.CONTACT_ID.isNull());
+            match = match.and(DOCUMENT.CONTACT_ID.isNull()).and(DOCUMENT.PERSONAL.isFalse());
         }
         Field<Boolean> named = DSL.field(byName);
         Group group = group(SearchKind.DOCUMENT, dsl.select(DOCUMENT.ID, DOCUMENT.FILE_NAME, DOCUMENT.DESCRIPTION,

@@ -4,7 +4,13 @@
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": true,
-  "verifyEmail": false,
+  "verifyEmail": true,
+  "smtpServer": {
+    "host": "mail",
+    "port": "1025",
+    "from": "login@opentenancy.localhost",
+    "fromDisplayName": "OpenTenancy"
+  },
   "resetPasswordAllowed": false,
   "rememberMe": false,
   "loginWithEmailAllowed": true,

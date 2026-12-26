@@ -16,6 +16,7 @@ describe('IBAN', () => {
   it('normalizes and formats in groups of four', () => {
     expect(normalizeIban(' de89 3704 0044 0532 0130 00 ')).toBe('DE89370400440532013000');
     expect(formatIban('DE89370400440532013000')).toBe('DE89 3704 0044 0532 0130 00');
+    expect(formatIban('…3000')).toBe('…3000');
     expect(formatIban(undefined)).toBe('');
   });
 

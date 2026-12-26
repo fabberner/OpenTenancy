@@ -141,7 +141,7 @@ class InvitationService {
     }
 
     /** The accepting login: Keycloak subject plus name and email from the token (personal data). */
-    record Login(String subject, String displayName, String email) {
+    record Login(String subject, String displayName, String email, boolean emailVerified) {
 
         @Override
         public String toString() {
@@ -149,7 +149,10 @@ class InvitationService {
         }
     }
 
-    /** Creates the user in the invitation's organization with the invited roles. */
+    /**
+     * Creates the user in the invitation's organization with the invited roles. The login must have the invited email
+     * address, verified by Keycloak: whoever got hold of the link alone cannot join.
+     */
     Preview accept(String token, Login login) {
         Found found = usable(token);
         if (users.resolve(login.subject()).isPresent()) {
@@ -162,6 +165,10 @@ class InvitationService {
         }
         return TenantContext.callWithTenant(found.tenantId(), () -> transactions.execute(status -> {
             Invitation invitation = invitations.find(found.invitationId()).orElseThrow(InvitationService::invalid);
+            if (!login.emailVerified() || login.email() == null || !login.email().equalsIgnoreCase(invitation.email())) {
+                throw new ConflictException(ProblemCodes.INVITATION_OTHER_EMAIL,
+                        "The invitation belongs to another email address. Log in with the invited address.");
+            }
             long userId = users.insert(login.subject(), login.displayName(), login.email());
             users.replaceRoles(userId, invitation.roles());
             if (!invitations.accept(invitation.id(), userId, clock.instant())) {

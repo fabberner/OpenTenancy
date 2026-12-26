@@ -35,7 +35,7 @@ The public page can only be reached when your installation can be reached from t
 
 ![The public listing page](reletting-public.png)
 
-On the public page people enter name, email, optionally phone, a preferred viewing time and a message, and agree to the privacy notice. They get an email with their personal link. A second enquiry with the same email updates the first one. A hidden field and a limit per connection keep automatic spam out, without external services.
+On the public page people enter name, email, optionally phone, a preferred viewing time and a message, and agree to the privacy notice. They get an email with their personal link. After a second enquiry with the same email the personal link is sent again; the first enquiry stays as it is. A hidden field and a limit per connection keep automatic spam out, without external services.
 
 Applicants who call or write to you are entered with **Add applicant**; they get the link by email, or you pass it on with **Copy personal link**.
 

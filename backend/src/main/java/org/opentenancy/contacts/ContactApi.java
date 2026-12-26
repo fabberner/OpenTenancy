@@ -144,13 +144,19 @@ final class ContactApi {
 
     record BankAccountResponse(
             @Schema(requiredMode = RequiredMode.REQUIRED) long id,
-            @Schema(requiredMode = RequiredMode.REQUIRED, description = "Without spaces") String iban,
+            @Schema(requiredMode = RequiredMode.REQUIRED, description = "Without spaces; only the last four "
+                    + "characters without PERSONAL_DATA_READ and ACCOUNTING_WRITE") String iban,
             String bic,
             String accountHolder,
             @Schema(requiredMode = RequiredMode.REQUIRED) int version) {
 
         static BankAccountResponse of(BankAccount b) {
-            return new BankAccountResponse(b.id(), b.iban(), b.bic(), b.accountHolder(), b.version());
+            return of(b, true);
+        }
+
+        static BankAccountResponse of(BankAccount b, boolean complete) {
+            return new BankAccountResponse(b.id(), Iban.shown(b.iban(), complete), complete ? b.bic() : null,
+                    b.accountHolder(), b.version());
         }
     }
 
@@ -178,7 +184,8 @@ final class ContactApi {
             @Schema(requiredMode = RequiredMode.REQUIRED) List<AddressResponse> addresses,
             @Schema(requiredMode = RequiredMode.REQUIRED) List<BankAccountResponse> bankAccounts) {
 
-        static ContactResponse of(ContactService.ContactDetails details, boolean withPersonalDetails) {
+        static ContactResponse of(ContactService.ContactDetails details, boolean withPersonalDetails,
+                boolean withIbans) {
             Contact contact = details.contact();
             ContactData d = contact.data();
             PersonalDetails personal = withPersonalDetails && d.kind() == ContactKind.PERSON
@@ -188,7 +195,7 @@ final class ContactApi {
                     d.phoneMobile(), personal, d.description(), d.serviceProvider(), d.trades(), d.emergencyPhone(),
                     d.correspondenceLanguage(), d.vatId(), contact.version(),
                     details.addresses().stream().map(AddressResponse::of).toList(),
-                    details.bankAccounts().stream().map(BankAccountResponse::of).toList());
+                    details.bankAccounts().stream().map(b -> BankAccountResponse.of(b, withIbans)).toList());
         }
 
         @Override

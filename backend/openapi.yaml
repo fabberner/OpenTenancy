@@ -30090,7 +30090,8 @@ components:
           format: int64
         iban:
           type: string
-          description: Without spaces
+          description: Without spaces; only the last four characters without PERSONAL_DATA_READ
+            and ACCOUNTING_WRITE
         bic:
           type: string
         accountHolder:
@@ -31551,7 +31552,8 @@ components:
           format: date-time
         link:
           type: string
-          description: The link; empty when the installation cannot decrypt it
+          description: The link; empty without TASK_WRITE and when the installation
+            cannot decrypt it
         slots:
           type: array
           items:
@@ -37248,8 +37250,8 @@ components:
           description: The confirmed PDF with the proof page
         link:
           type: string
-          description: The link while it is open; empty when the installation cannot
-            decrypt it
+          description: "The link while it is open; empty when the installation cannot\
+            \ decrypt it, and for users who may not send documents for confirmation"
       required:
       - contactId
       - contactName

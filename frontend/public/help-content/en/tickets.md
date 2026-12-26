@@ -93,7 +93,7 @@ Record the contractor's invoice as a bill and link it to the ticket (**Record bi
 - Tickets of archived properties cannot be changed.
 - Descriptions and comments may contain personal data; they never appear in log files.
 - The defects of a move-out protocol can become tickets with one click.
-- A contractor link is valid until 30 days after the ticket is done; a cancelled ticket stops it at once. A forwarded link gives access to this one order until then.
+- A contractor link is valid until 30 days after the ticket is done; a cancelled ticket stops it at once. A forwarded link gives access to this one order until then. If you order another contractor, the link of the previous one stops working.
 
 <!-- requirement 018, requirement 020 -->
 

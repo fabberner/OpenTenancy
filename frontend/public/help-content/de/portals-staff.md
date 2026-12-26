@@ -53,6 +53,7 @@ Mieter ändern ihre Telefonnummern und ihre E-Mail-Adresse für Benachrichtigung
 ## Gut zu wissen {#good-to-know}
 
 - Benachrichtigungs-E-Mails enthalten nur einen Link, keinen Inhalt; Portalnutzer können sie abschalten.
+- Ehemalige Mieter sehen, was bis zum Ende ihres Mietvertrags für die Liegenschaft oder Einheit freigegeben wurde; Dokumente des Mietvertrags selbst bleiben sichtbar. Eigentümer sehen Dokumente ihrer Einheit, die ab ihrem ersten Tag freigegeben wurden.
 - Das Portal zeigt nie andere Mieter oder Eigentümer – außer wo das WEG-Recht es verlangt (Anwesenheit und Abstimmungen im Protokoll, Beschlusssammlung) für Eigentümer derselben Gemeinschaft.
 - Mitglieder des Verwaltungsbeirats sehen zusätzlich die Rechnungen ihrer Gemeinschaft.
 - Eigentümer vermieteter Einheiten sehen die Seite „Entwicklung“ mit Diagrammen ihrer Einheiten – die Beträge ihrer Eigentümerabrechnungen, Leerstand und Kosten, ohne Namen von Mietern. Abschalten lässt sie sich in den [Einstellungen der Organisation](organization-settings.md#settings).

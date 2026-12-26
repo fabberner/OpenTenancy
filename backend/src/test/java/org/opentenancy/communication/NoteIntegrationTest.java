@@ -276,6 +276,22 @@ class NoteIntegrationTest {
                 .containsExactly("heizung.eml", "Foto.pdf");
         assertThat(JsonPath.<String>read(note, "$.emailFrom")).isEqualTo("jonas@example.com");
 
+        // The files of a note at a lease are as personal as the note.
+        long atLease = id(post(manager, "/api/v1/notes", """
+                {"kind": "EMAIL", "direction": "IN", "subject": "Heizung kalt", "links": [{"leaseId": %d}]}
+                """.formatted(lease)));
+        assertThat(upload("/api/v1/notes/" + atLease + "/eml")).hasStatusOk();
+        int file = JsonPath.read(body(get(manager, "/api/v1/notes/" + atLease)), "$.files[0].documentId");
+        TestUser accountant = database.createUser(tenant, "ACCOUNTANT");
+        assertThat(get(manager, "/api/v1/documents/" + file + "/content")).hasStatusOk();
+        assertThat(get(accountant, "/api/v1/documents/" + file + "/content")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get(accountant, "/api/v1/documents/" + file + "/text")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get(accountant, "/api/v1/leases/" + lease + "/documents")).bodyJson()
+                .extractingPath("$.totalItems").isEqualTo(0);
+        assertThat(body(get(accountant, "/api/v1/documents"))).doesNotContain("heizung.eml");
+        assertThat(body(get(accountant, "/api/v1/search?q=heizung.eml"))).doesNotContain("heizung.eml\"");
+        assertThat(delete(manager, "/api/v1/notes/" + atLease + "?version=0")).hasStatus(HttpStatus.NO_CONTENT);
+
         // Deleting the note deletes its files.
         assertThat(delete(manager, "/api/v1/notes/" + id + "?version=0")).hasStatus(HttpStatus.NO_CONTENT);
         assertThat(database.asOwner().fetchCount(DOCUMENT, DOCUMENT.TENANT_ID.eq(tenant),

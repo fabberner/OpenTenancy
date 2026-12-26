@@ -10,10 +10,12 @@ import java.util.Objects;
 
 import org.opentenancy.accounting.PaymentRepository.Filter;
 import org.opentenancy.accounting.PaymentRepository.Payment;
+import org.opentenancy.organization.UserAuthentication;
 import org.opentenancy.shared.api.ApiPaths;
 import org.opentenancy.shared.api.FieldValidationException;
 import org.opentenancy.shared.api.PageQuery;
 import org.opentenancy.shared.api.PageResponse;
+import org.opentenancy.shared.banking.Iban;
 import org.opentenancy.shared.security.Permissions;
 import org.opentenancy.tenancy.LeaseBillingQuery;
 import org.opentenancy.tenancy.LeasePayer;
@@ -108,10 +110,10 @@ class PaymentController {
             @Schema(description = "A split payment (status SPLIT): its parts") List<SplitPartResponse> parts) {
 
         static PaymentResponse of(Payment p, LeasePayer lease, PaymentRepository.UnitAccountLabel account,
-                SplitInfo split) {
+                SplitInfo split, boolean withIbans) {
             boolean assigned = p.leaseId() != null || p.unitAccountId() != null;
             return new PaymentResponse(p.id(), p.bankAccountId(), p.bankAccountName(), p.bookingDate(), p.valueDate(),
-                    p.amount(), p.direction(), p.counterpartyName(), p.counterpartyIban(), p.purpose(), p.source(),
+                    p.amount(), p.direction(), p.counterpartyName(), Iban.shown(p.counterpartyIban(), withIbans), p.purpose(), p.source(),
                     p.status(), p.leaseId(), lease == null ? null : lease.reference(),
                     lease == null ? null : lease.tenantNames(), p.unitAccountId(),
                     account == null ? null : account.reference(), p.allocated(),
@@ -203,20 +205,22 @@ class PaymentController {
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to,
             @Parameter(description = "Payments of the property: assigned to it, or open on an account for it")
-            @RequestParam(required = false) Long propertyId) {
+            @RequestParam(required = false) Long propertyId, UserAuthentication authentication) {
         PageResponse<Payment> page = service.list(
                 new Filter(status, direction, bankAccountId, null, null, from, to, propertyId), query);
-        return withLeases(page);
+        return withLeases(page, authentication.user().seesIbans());
     }
 
     @GetMapping("/leases/{leaseId}/payments")
     @Operation(operationId = "listLeasePayments", summary = "Payments assigned to the lease, newest first")
     @Transactional(readOnly = true)
-    PageResponse<PaymentResponse> listByLease(@PathVariable long leaseId, @Valid @ParameterObject PageQuery query) {
+    PageResponse<PaymentResponse> listByLease(@PathVariable long leaseId, @Valid @ParameterObject PageQuery query,
+            UserAuthentication authentication) {
         if (!leases.exists(leaseId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return withLeases(service.list(new Filter(null, null, null, leaseId), query));
+        return withLeases(service.list(new Filter(null, null, null, leaseId), query),
+                authentication.user().seesIbans());
     }
 
     @GetMapping("/payments/{id}/suggestions")
@@ -304,10 +308,10 @@ class PaymentController {
     }
 
     private PaymentResponse response(Payment payment) {
-        return withLeases(new PageResponse<>(List.of(payment), 0, 1, 1)).items().getFirst();
+        return withLeases(new PageResponse<>(List.of(payment), 0, 1, 1), true).items().getFirst();
     }
 
-    private PageResponse<PaymentResponse> withLeases(PageResponse<Payment> page) {
+    private PageResponse<PaymentResponse> withLeases(PageResponse<Payment> page, boolean withIbans) {
         Map<Long, List<Payment>> parts = service.parts(page.items().stream()
                 .filter(p -> p.status() == PaymentStatus.SPLIT).map(Payment::id).toList());
         Map<Long, BigDecimal> originals = service.amounts(page.items().stream().map(Payment::splitFromPaymentId)
@@ -329,7 +333,7 @@ class PaymentController {
                 split = new SplitInfo(originals.get(p.splitFromPaymentId()), null);
             }
             return PaymentResponse.of(p, p.leaseId() == null ? null : payers.get(p.leaseId()),
-                    p.unitAccountId() == null ? null : accounts.get(p.unitAccountId()), split);
+                    p.unitAccountId() == null ? null : accounts.get(p.unitAccountId()), split, withIbans);
         });
     }
 

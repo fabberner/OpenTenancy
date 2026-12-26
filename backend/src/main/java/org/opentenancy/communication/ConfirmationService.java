@@ -155,10 +155,13 @@ class ConfirmationService {
 
     // Staff
 
-    /** Sends the document to each recipient with a personal link (decision 531). */
-    StaffRequest send(SendCommand command) {
+    /**
+     * Sends the document to each recipient with a personal link (decision 531). Documents only for users who may see
+     * personal data need {@code maySeePersonalData}: the link shows the file.
+     */
+    StaffRequest send(SendCommand command, boolean maySeePersonalData) {
         return transactions.execute(status -> {
-            Target target = target(command);
+            Target target = target(command, maySeePersonalData);
             long requestId = confirmations.insertRequest(command.kind(), target.documentId(), target.hash(),
                     target.title(), command.leaseId(), command.contactId(), command.subjectId(),
                     blankToNull(command.message(), "message", 2000));
@@ -300,11 +303,12 @@ class ConfirmationService {
         });
     }
 
-    /** The document to confirm, while the link is valid. */
+    /** The document to confirm, while the link is open or after the answer. */
     Optional<DocumentArchive.Attachment> document(String token, String address) {
         return inLink(token, address, false, recipient -> {
             Request request = confirmations.request(recipient.requestId()).orElseThrow();
-            return documents.attachment(request.documentId());
+            Closed closed = closed(request, recipient);
+            return closed == null || closed == Closed.ANSWERED ? documents.attachment(request.documentId()) : null;
         });
     }
 
@@ -366,7 +370,7 @@ class ConfirmationService {
     }
 
     /** Checks kind, document and recipients of a new request. */
-    private Target target(SendCommand command) {
+    private Target target(SendCommand command, boolean maySeePersonalData) {
         if ((command.leaseId() == null) == (command.contactId() == null)) {
             throw new FieldValidationException("leaseId", "LeaseOrContact");
         }
@@ -402,6 +406,9 @@ class ConfirmationService {
             }
             documentId = command.documentId();
             StoredFile file = documents.describe(documentId);
+            if (file.restricted() && !maySeePersonalData) {
+                throw notFound();
+            }
             if (!"application/pdf".equals(file.mimeType())) {
                 throw new FieldValidationException("documentId", "Pdf");
             }

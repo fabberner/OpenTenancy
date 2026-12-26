@@ -4,6 +4,8 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.opentenancy.communication.LetterRepository.Channel;
 import org.opentenancy.communication.LetterRepository.Filter;
@@ -14,10 +16,12 @@ import org.opentenancy.communication.LetterService.SerialResult;
 import org.opentenancy.communication.LetterService.Target;
 import org.opentenancy.communication.LetterService.Written;
 import org.opentenancy.communication.TemplateRenderer.Paragraph;
+import org.opentenancy.organization.UserAuthentication;
 import org.opentenancy.shared.api.ApiPaths;
 import org.opentenancy.shared.api.PageQuery;
 import org.opentenancy.shared.api.PageResponse;
 import org.opentenancy.shared.language.Language;
+import org.opentenancy.shared.security.Permission;
 import org.opentenancy.shared.security.Permissions;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -36,6 +40,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -170,9 +175,10 @@ class LetterController {
             @Schema(description = "Language of the letter: de or en") String language,
             @Schema(description = "The German version of an English letter") Long germanCopyDocumentId) {
 
-        static LetterResponse of(Letter l) {
+        static LetterResponse of(Letter l, UserAuthentication authentication) {
             return new LetterResponse(l.id(), l.templateId(), l.templateName(), l.leaseId(), l.leaseReference(),
-                    l.contactId(), l.contactName(), l.ticketId(), l.rentIncreaseId(), l.subject(), l.channel(),
+                    l.contactId(), l.contactName(), l.ticketId(), l.rentIncreaseId(),
+                    AccessCodeText.shown(l.subject(), authentication), l.channel(),
                     l.documentId(), l.emailId(), l.emailStatus(), l.createdAt(), l.authorName(), l.language(),
                     l.germanCopyDocumentId());
         }
@@ -190,8 +196,9 @@ class LetterController {
             @Schema(requiredMode = RequiredMode.REQUIRED, description = "Tenants who got no email")
             List<String> withoutEmail) {
 
-        static LetterWrittenResponse of(Written w) {
-            return new LetterWrittenResponse(LetterResponse.of(w.letter()), w.missing(), w.withoutEmail());
+        static LetterWrittenResponse of(Written w, UserAuthentication authentication) {
+            return new LetterWrittenResponse(LetterResponse.of(w.letter(), authentication), w.missing(),
+                    w.withoutEmail());
         }
 
         @Override
@@ -231,17 +238,18 @@ class LetterController {
             @RequestParam(required = false) LocalDate to,
             @RequestParam(required = false)
             @Schema(description = "Only email letters with this delivery status; post letters have none")
-            EmailStatus emailStatus) {
+            EmailStatus emailStatus,
+            UserAuthentication authentication) {
         return service.list(
                 new Filter(leaseId, contactId, ticketId, rentIncreaseId, channel, propertyId, from, to, emailStatus),
                 query)
-                .map(LetterResponse::of);
+                .map(l -> LetterResponse.of(l, authentication));
     }
 
     @GetMapping("/letters/{id}")
     @Operation(operationId = "getLetter", summary = "One letter")
-    LetterResponse get(@PathVariable long id) {
-        return LetterResponse.of(service.get(id));
+    LetterResponse get(@PathVariable long id, UserAuthentication authentication) {
+        return LetterResponse.of(service.get(id), authentication);
     }
 
     @PostMapping("/letters/preview")
@@ -257,28 +265,33 @@ class LetterController {
     @PreAuthorize(Permissions.LETTER_WRITE)
     @Operation(operationId = "writeLetter",
             summary = "Write a letter as PDF (archived with the lease, contact or ticket) or send it by email")
-    ResponseEntity<LetterWrittenResponse> write(@Valid @RequestBody LetterRequest request) {
+    ResponseEntity<LetterWrittenResponse> write(@Valid @RequestBody LetterRequest request,
+            UserAuthentication authentication) {
+        requireMayIssueCodes(request.draft().subject(), request.draft().body(), authentication);
         Written written = service.write(request.draft().target(), request.draft().draft(), request.channel(),
                 Language.of(request.draft().language()).orElse(null), Boolean.TRUE.equals(request.attachGermanCopy()));
         return ResponseEntity.created(URI.create(ApiPaths.BASE + "/letters/" + written.letter().id()))
-                .body(LetterWrittenResponse.of(written));
+                .body(LetterWrittenResponse.of(written, authentication));
     }
 
     @PostMapping("/contacts/{contactId}/portal/access-letter")
     @PreAuthorize(Permissions.PORTAL_INVITE)
     @Operation(operationId = "writePortalAccessLetter",
             summary = "Write the access code letter of the portal for a tenant or owner, filed with the contact")
-    ResponseEntity<LetterWrittenResponse> writePortalAccess(@PathVariable long contactId) {
+    ResponseEntity<LetterWrittenResponse> writePortalAccess(@PathVariable long contactId,
+            UserAuthentication authentication) {
         Written written = service.writePortalAccess(contactId);
         return ResponseEntity.created(URI.create(ApiPaths.BASE + "/letters/" + written.letter().id()))
-                .body(LetterWrittenResponse.of(written));
+                .body(LetterWrittenResponse.of(written, authentication));
     }
 
     @PostMapping("/properties/{propertyId}/serial-letters")
     @PreAuthorize(Permissions.LETTER_WRITE)
     @Operation(operationId = "writeSerialLetters",
             summary = "One letter per current lease of the property, as PDF or email")
-    SerialLetterResponse serial(@PathVariable long propertyId, @Valid @RequestBody SerialLetterRequest request) {
+    SerialLetterResponse serial(@PathVariable long propertyId, @Valid @RequestBody SerialLetterRequest request,
+            UserAuthentication authentication) {
+        requireMayIssueCodes(request.subject(), request.body(), authentication);
         return SerialLetterResponse.of(service.serial(propertyId, request.leaseIds(),
                 new Draft(request.templateId(), request.subject(), request.body()), request.channel()));
     }
@@ -287,11 +300,21 @@ class LetterController {
     @Operation(operationId = "downloadLetters", summary = "The PDFs of several letters as one file for printing",
             responses = @ApiResponse(responseCode = "200", content = @Content(
                     mediaType = MediaType.APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary"))))
-    ResponseEntity<byte[]> pdf(@RequestParam @NotEmpty @Size(max = 500) List<Long> ids) {
+    ResponseEntity<byte[]> pdf(@RequestParam @NotEmpty @Size(max = 500) List<Long> ids,
+            UserAuthentication authentication) {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename("Briefe.pdf").build().toString())
-                .body(service.merged(ids));
+                .body(service.merged(ids, authentication.user().has(Permission.PORTAL_INVITE)));
+    }
+
+    /** Writing a letter with an access code creates the code, so it needs the same permission as an invitation. */
+    private static void requireMayIssueCodes(String subject, String body, UserAuthentication authentication) {
+        boolean code = Stream.of(subject, body).filter(Objects::nonNull)
+                .anyMatch(text -> TemplateRenderer.placeholders(text).contains(Placeholders.PORTAL_ACCESS_CODE));
+        if (code && !authentication.user().has(Permission.PORTAL_INVITE)) {
+            throw new AccessDeniedException("Missing permission " + Permission.PORTAL_INVITE);
+        }
     }
 }

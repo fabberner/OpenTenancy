@@ -43,7 +43,7 @@ Vor dem Berechnen prüft der Schritt den Lauf und listet in fünf Gruppen, was f
 
 Fehler müssen behoben werden – die Prüfung läuft bei jedem Aufruf neu – oder akzeptiert: **Mit Notiz akzeptieren** fragt, warum die Abrechnung trotzdem berechnet werden kann; die Notiz erscheint in Schritt 4 unter **Vor dem Berechnen akzeptiert** und im Verlauf des Laufs. **Weiter** ist möglich, sobald kein Fehler mehr offen ist; Warnungen und Hinweise dürfen bleiben.
 
-Ein akzeptierter fehlender Zählerstand wird wie bisher nach Tagen aus den nächsten Ständen geschätzt; bei einem akzeptierten fehlenden Brennstoffbestand werden die Brennstoffrechnungen des Zeitraums als Verbrauch verwendet (siehe [Heizkosten](heating-costs.md#costs)).
+Ein akzeptierter fehlender Zählerstand wird wie bisher nach Tagen aus den nächsten Ständen geschätzt; bei einem akzeptierten fehlenden Brennstoffbestand werden die Brennstoffrechnungen des Zeitraums als Verbrauch verwendet (siehe [Heizkosten](heating-costs.md#costs)). Auch das Abschließen – ebenso als Massenlauf – verlangt eine Prüfung ohne offene Fehler.
 
 <!-- requirement 148, decision 388; requirement 213, decisions 603, 604 -->
 

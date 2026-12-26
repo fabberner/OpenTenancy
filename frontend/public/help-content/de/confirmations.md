@@ -10,7 +10,7 @@ Wer das Dokument erstellen darf, darf es auch zur Bestätigung senden:
 - Zustimmung zur Mieterhöhung und jedes andere Dokument: alle, die Briefe schreiben dürfen,
 - SEPA-Mandate: **Administratoren**, **Verwalter** und **Buchhalter**.
 
-Alle sehen die Bestätigungen eines Mietvertrags oder Kontakts. Empfänger brauchen keine Anmeldung.
+Alle sehen die Bestätigungen eines Mietvertrags oder Kontakts. Empfänger brauchen keine Anmeldung. Links kopieren kann nur, wer zur Bestätigung senden darf; Dokumente von Kontakten senden nur Administratoren, Objektbetreuer und Sachbearbeiter.
 
 <!-- requirement 185 -->
 
@@ -69,7 +69,7 @@ Die Karte zeigt den Status je Empfänger: **Gesendet**, **Geöffnet**, **Bestät
 - Links gelten 14 Tage. Nach 7 Tagen bekommen Empfänger, denen der Link per E-Mail ging, eine Erinnerung.
 - Läuft ein Link ohne Antwort ab, erhalten Sie eine [Benachrichtigung](notifications.md#occasions). Senden Sie dann einen neuen Link, oder holen Sie die Unterschrift auf Papier ein. <!-- requirement 211, decision 598 -->
 - **Neuen Link senden** schickt einem Empfänger einen neuen Link; der alte funktioniert nicht mehr und die 14 Tage beginnen neu.
-- **Zurückziehen** beendet alle offenen Links einer Anfrage; bereits erteilte Bestätigungen bleiben.
+- **Zurückziehen** beendet alle offenen Links einer Anfrage; bereits erteilte Bestätigungen bleiben. Die Seite zeigt das Dokument dann nicht mehr.
 
 <!-- decision 534 -->
 

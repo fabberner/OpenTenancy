@@ -399,7 +399,7 @@ class ListingRepository {
                 .returning(APPLICANT.ID).fetchOne(APPLICANT.ID);
     }
 
-    /** A second enquiry with the same email updates the first one and gets a new link. */
+    /** Replaces the link and the enquiry, when the stored link can no longer be decrypted. */
     void updateEnquiry(long applicantId, String tokenHash, String tokenSecret, Enquiry e) {
         dsl.update(APPLICANT).set(APPLICANT.TOKEN_HASH, tokenHash).set(APPLICANT.TOKEN_SECRET, tokenSecret)
                 .set(APPLICANT.FIRST_NAME, e.firstName())

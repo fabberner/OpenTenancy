@@ -202,19 +202,24 @@ final class StatementBulkActions {
         @Override
         public BulkOutcome preview(BulkParameters parameters, long runId) {
             Run run = runs.get(runId);
-            String skip = skip(run, RunStatus.DRAFT);
+            String skip = skipFinalizing(run);
             return skip != null ? BulkOutcome.skipped(skip) : BulkOutcome.ready(counts(run));
         }
 
         @Override
         public BulkOutcome execute(BulkParameters parameters, long runId) {
             Run run = runs.get(runId);
-            String skip = skip(run, RunStatus.DRAFT);
+            String skip = skipFinalizing(run);
             if (skip != null) {
                 return BulkOutcome.skipped(skip);
             }
             Run finalized = runs.finalizeRun(runId, run.version());
             return BulkOutcome.done(runId, counts(finalized));
+        }
+
+        private String skipFinalizing(Run run) {
+            String skip = skip(run, RunStatus.DRAFT);
+            return skip == null && runs.incomplete(run.id()) ? ProblemCodes.STATEMENT_INCOMPLETE : skip;
         }
 
         private static Map<String, String> counts(Run run) {

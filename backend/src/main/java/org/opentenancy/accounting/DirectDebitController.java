@@ -21,7 +21,7 @@ import org.opentenancy.shared.api.ApiPaths;
 import org.opentenancy.shared.api.FieldValidationException;
 import org.opentenancy.shared.api.PageQuery;
 import org.opentenancy.shared.api.PageResponse;
-import org.opentenancy.shared.security.Permission;
+import org.opentenancy.shared.banking.Iban;
 import org.opentenancy.shared.security.Permissions;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -116,7 +116,7 @@ class DirectDebitController {
             @Schema(requiredMode = RequiredMode.REQUIRED) int version) {
 
         static SepaMandateResponse of(Mandate m, boolean personal) {
-            String iban = personal ? m.data().iban() : "…" + m.data().iban().substring(m.data().iban().length() - 4);
+            String iban = Iban.shown(m.data().iban(), personal);
             return new SepaMandateResponse(m.id(), m.debtor().leaseId(), m.debtor().unitAccountId(),
                     m.data().debtorName(), iban, personal ? m.data().bic() : null, m.reference(), m.data().signedOn(),
                     m.status(), m.revokedOn(), m.lastUsedOn(), m.lastReturnReason(), m.documentId(),
@@ -375,6 +375,7 @@ class DirectDebitController {
     }
 
     @GetMapping(path = RUNS + "/{id}/file", produces = MediaType.APPLICATION_XML_VALUE)
+    @PreAuthorize("hasAnyAuthority('ACCOUNTING_WRITE', 'PERSONAL_DATA_READ')")
     @Operation(operationId = "downloadDirectDebitFile", summary = "The pain.008 file of a created run",
             responses = @ApiResponse(responseCode = "200", content = @Content(
                     mediaType = MediaType.APPLICATION_XML_VALUE, schema = @Schema(type = "string", format = "binary"))))
@@ -407,7 +408,6 @@ class DirectDebitController {
 
     /** The full account details: for roles that see personal data or book payments (they see IBANs anyway). */
     private static boolean personal(UserAuthentication authentication) {
-        return authentication != null && (authentication.user().has(Permission.PERSONAL_DATA_READ)
-                || authentication.user().has(Permission.ACCOUNTING_WRITE));
+        return authentication != null && authentication.user().seesIbans();
     }
 }

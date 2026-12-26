@@ -139,6 +139,8 @@ class DirectDebitIntegrationTest {
         assertThat(put(accountant, "/api/v1/direct-debit-runs/" + runId + "/lines/" + lineId,
                 "{\"included\": false, \"version\": 0}")).hasStatus(HttpStatus.CONFLICT);
         assertThat(get(accountant, "/api/v1/direct-debit-runs/" + runId + "/file")).hasStatusOk();
+        // The file has the full IBANs, readers do not get it.
+        assertThat(get(reader, "/api/v1/direct-debit-runs/" + runId + "/file")).hasStatus(HttpStatus.FORBIDDEN);
 
         // The collection in the statement pays the month.
         assertThat(importFile(statement("""

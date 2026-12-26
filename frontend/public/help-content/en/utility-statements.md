@@ -43,7 +43,7 @@ Before calculating, the step checks the run and lists what is missing or unusual
 
 Errors must be fixed – the check runs again with every visit – or accepted: **Accept with note** asks why the statement can be calculated anyway; the note appears in step 4 under **Accepted before calculating** and in the history of the run. **Continue** is possible once no error is open; warnings and hints may stay.
 
-An accepted missing reading is estimated by days from the nearest readings, as before; an accepted missing fuel stock means the fuel bills of the period are used as consumption (see [Heating costs](heating-costs.md#costs)).
+An accepted missing reading is estimated by days from the nearest readings, as before; an accepted missing fuel stock means the fuel bills of the period are used as consumption (see [Heating costs](heating-costs.md#costs)). Finalizing – also in a bulk run – needs a check without open errors.
 
 <!-- requirement 148, decision 388; requirement 213, decisions 603, 604 -->
 

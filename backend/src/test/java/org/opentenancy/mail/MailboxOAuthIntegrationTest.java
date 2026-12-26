@@ -69,6 +69,9 @@ class MailboxOAuthIntegrationTest {
     @Autowired
     private TestTokens tokens;
 
+    /** The address the provider names for the next sign-in. */
+    private static volatile String signedIn = ADDRESS;
+
     private GreenMail server;
     private TestUser clerk;
 
@@ -85,6 +88,7 @@ class MailboxOAuthIntegrationTest {
 
     @AfterEach
     void stop() {
+        signedIn = ADDRESS;
         server.stop();
     }
 
@@ -135,6 +139,18 @@ class MailboxOAuthIntegrationTest {
         assertThat(TOKEN_REQUESTS.getLast()).contains("grant_type=refresh_token")
                 .contains("refresh_token=refresh-token-1");
 
+        // Signing in again with another mailbox leaves this one as it is.
+        signedIn = "other@example.com";
+        String again = parameter(JsonPath.read(body(post(URI + "/oauth/start", """
+                {"provider": "GOOGLE", "displayName": "Verwaltung", "mailboxId": %d}
+                """.formatted(id))), "$.url"), "state");
+        String stored = database.asOwner().select(MAILBOX.SECRET).from(MAILBOX).where(MAILBOX.ID.eq(id))
+                .fetchOne(MAILBOX.SECRET);
+        assertThat(mvc.get().uri(URI + "/oauth/callback?code=code-2&state=" + again).exchange().getResponse()
+                .getHeader(HttpHeaders.LOCATION)).startsWith("https://ot.example/inbox?oauth=").contains("failed");
+        assertThat(database.asOwner().select(MAILBOX.SECRET).from(MAILBOX).where(MAILBOX.ID.eq(id))
+                .fetchOne(MAILBOX.SECRET)).isEqualTo(stored);
+
         // A state is used once.
         assertThat(mvc.get().uri(URI + "/oauth/callback?code=code-1&state=" + state).exchange().getResponse()
                 .getHeader(HttpHeaders.LOCATION)).isEqualTo("https://ot.example/inbox?oauth=failed");
@@ -151,7 +167,7 @@ class MailboxOAuthIntegrationTest {
                 }
                 TOKEN_REQUESTS.add(form);
                 String claims = Base64.getUrlEncoder().withoutPadding().encodeToString(
-                        ("{\"email\": \"" + ADDRESS + "\"}").getBytes(StandardCharsets.UTF_8));
+                        ("{\"email\": \"" + signedIn + "\"}").getBytes(StandardCharsets.UTF_8));
                 byte[] answer = ("""
                         {"access_token": "%s", "refresh_token": "refresh-token-1", "expires_in": 3600,
                          "id_token": "e30.%s.sig", "token_type": "Bearer"}

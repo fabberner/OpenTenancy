@@ -278,6 +278,12 @@ class StatementService {
         return StatementCompleteness.findings(warnings(runId, prepared, result, shares), statements.acks(runId));
     }
 
+    /** Whether errors of the completeness check stop the run (requirement 148). */
+    @Transactional(readOnly = true)
+    boolean incomplete(long runId) {
+        return completeness(runId).stream().anyMatch(StatementCompleteness.Finding::blocking);
+    }
+
     /** The user went on in the flow of the run (requirement 147); only drafts move forward. */
     Run advanceStep(long runId, int step) {
         requireDraft(runId);
@@ -306,7 +312,7 @@ class StatementService {
 
     /** Marks a plausibility warning of the run as checked, with an optional note (kept in the audit log). */
     void acknowledge(long runId, String subject, String note) {
-        Run run = get(runId);
+        Run run = requireDraft(runId);
         if (subject.startsWith(StatementCompleteness.SUBJECT_PREFIX)) {
             // Requirement 148: an error of the completeness check is accepted only with a note.
             if (completeness(runId).stream().noneMatch(f -> subject.equals(f.subject())
@@ -323,7 +329,7 @@ class StatementService {
     }
 
     void unacknowledge(long runId, String subject) {
-        get(runId);
+        requireDraft(runId);
         if (!statements.unacknowledge(runId, subject)) {
             throw notFound();
         }
@@ -419,6 +425,10 @@ class StatementService {
             throw new ConcurrentModificationException();
         }
         Run run = calculate(runId);
+        if (incomplete(runId)) {
+            throw new ConflictException(ProblemCodes.STATEMENT_INCOMPLETE,
+                    "The completeness check has errors that are neither fixed nor accepted.");
+        }
         if (!statements.setStatus(runId, run.version(), RunStatus.FINAL)) {
             throw new ConcurrentModificationException();
         }

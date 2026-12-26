@@ -59,13 +59,17 @@ public class PaperlessConnectionService {
         return connections.find();
     }
 
-    /** Tries address and token before saving; with an empty token the stored one is used. */
+    /**
+     * Tries address and token before saving; with an empty token the stored one is used, but only for the address it
+     * was entered for.
+     */
     @Transactional(readOnly = true)
     CheckResult test(String baseUrl, String token, Settings settings) {
         String url = normalize(baseUrl);
         outbound.requireAllowed(URI.create(url).getHost());
         String usedToken = token == null || token.isBlank()
-                ? connections.find().map(c -> secrets.decrypt(c.tokenSecret())).orElse(null)
+                ? connections.find().filter(c -> c.baseUrl().equalsIgnoreCase(url))
+                        .map(c -> secrets.decrypt(c.tokenSecret())).orElse(null)
                 : token.strip();
         if (usedToken == null) {
             throw new FieldValidationException("token", "NotBlank");
@@ -79,10 +83,10 @@ public class PaperlessConnectionService {
         outbound.requireAllowed(URI.create(url).getHost());
         Optional<Connection> existing = connections.find();
         String secret = token == null || token.isBlank() ? null : encrypt(token.strip());
+        if (secret == null && existing.filter(c -> c.baseUrl().equalsIgnoreCase(url)).isEmpty()) {
+            throw new FieldValidationException("token", "NotBlank");
+        }
         if (existing.isEmpty()) {
-            if (secret == null) {
-                throw new FieldValidationException("token", "NotBlank");
-            }
             connections.insert(url, secret, settings);
         } else if (!connections.update(existing.get().id(), version == null ? -1 : version, url, secret,
                 settings)) {

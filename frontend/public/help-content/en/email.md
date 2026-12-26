@@ -27,7 +27,7 @@ OpenTenancy connects your email mailboxes: a shared mailbox of the management (f
 
 If the operator of the installation registered OpenTenancy at Microsoft or Google, the window **Connect mailbox** shows **Sign in with Microsoft 365** and **Sign in with Google**. A click leads to the provider's login; after you agreed, you come back to the inbox with the mailbox connected – no app password is needed and none is stored. Administrators tick **Shared mailbox of the organization** first to connect the shared mailbox this way.
 
-If the sign-in expires or the access was revoked at the provider, the inbox says so; **Sign in again** in the mailbox settings renews it.
+If the sign-in expires or the access was revoked at the provider, the inbox says so; **Sign in again** in the mailbox settings renews it. Sign in with the same mailbox as before; for another one connect a new mailbox.
 
 <!-- requirement 161, decision 414 -->
 

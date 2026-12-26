@@ -148,14 +148,36 @@ public class PaperlessInboxService {
                 .map(tag -> client.countTagged(endpoint, tag, exportTag(endpoint))).orElse(0));
     }
 
+    /**
+     * The document, if it is in the inbox: the connection's token may read all of Paperless-ngx, so other documents
+     * are not found. Read anew each time, because the tags change there.
+     */
+    JsonNode requireInInbox(Connection connection, Endpoint endpoint, long id) {
+        return PaperlessConnectionService.run(() -> {
+            JsonNode document = client.document(endpoint, id);
+            Set<Long> tags = new HashSet<>();
+            document.path("tags").forEach(tag -> tags.add(tag.asLong()));
+            boolean inbox = client.tagId(endpoint, connection.settings().inboxTag()).filter(tags::contains).isPresent();
+            Long exported = exportTag(endpoint);
+            if (!inbox || (exported != null && tags.contains(exported))) {
+                throw new ConflictException(ProblemCodes.PAPERLESS_NOT_FOUND, "The document is not in the inbox.");
+            }
+            return document;
+        });
+    }
+
     /** The file of a document, for the preview. */
     Download file(long id) {
-        Endpoint endpoint = connections.endpoint(connections.require());
+        Connection connection = connections.require();
+        Endpoint endpoint = connections.endpoint(connection);
+        requireInInbox(connection, endpoint, id);
         return PaperlessConnectionService.run(() -> client.download(endpoint, id));
     }
 
     Download thumbnail(long id) {
-        Endpoint endpoint = connections.endpoint(connections.require());
+        Connection connection = connections.require();
+        Endpoint endpoint = connections.endpoint(connection);
+        requireInInbox(connection, endpoint, id);
         return PaperlessConnectionService.run(() -> client.thumbnail(endpoint, id));
     }
 
@@ -171,7 +193,7 @@ public class PaperlessInboxService {
         if (!confirmed && before.filter(f -> f.outcome() == Outcome.FILED && f.documentId() != null).isPresent()) {
             throw new ConflictException(ProblemCodes.PAPERLESS_ALREADY_FILED, "The document was filed before.");
         }
-        JsonNode document = PaperlessConnectionService.run(() -> client.document(endpoint, id));
+        JsonNode document = requireInInbox(connection, endpoint, id);
         Download download = PaperlessConnectionService.run(() -> client.download(endpoint, id));
         if (!confirmed && archive.sameContent(download.content()).isPresent()) {
             throw new ConflictException(ProblemCodes.PAPERLESS_SAME_CONTENT, "The file is stored already.");
@@ -203,7 +225,7 @@ public class PaperlessInboxService {
     boolean ignore(long id) {
         Connection connection = connections.require();
         Endpoint endpoint = connections.endpoint(connection);
-        JsonNode document = PaperlessConnectionService.run(() -> client.document(endpoint, id));
+        JsonNode document = requireInInbox(connection, endpoint, id);
         transactions.executeWithoutResult(_ -> {
             if (inbox.filing(id).isPresent()) {
                 inbox.update(id, Outcome.IGNORED, shorten(text(document, "title")), null, null);

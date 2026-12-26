@@ -16,6 +16,18 @@ export const reloadApp = {
   },
 };
 
+/** The text for a refused acceptance (`users.invitation.*`). */
+function refusal(code: string | undefined): 'alreadyMember' | 'otherEmail' | 'invalid' {
+  switch (code) {
+    case 'ALREADY_MEMBER':
+      return 'alreadyMember';
+    case 'INVITATION_OTHER_EMAIL':
+      return 'otherEmail';
+    default:
+      return 'invalid';
+  }
+}
+
 /**
  * Landing page of the invitation link (requirement 022): after login or registration the invited person sees the
  * organization and the roles and joins with one click. The token comes from the query string of the link.
@@ -102,8 +114,7 @@ export class InvitationPage {
       await this.api.invoke(acceptInvitation, { body: { token: this.token()! } });
       reloadApp.to('/');
     } catch (error) {
-      const code = problemOf(error)?.code;
-      this.error.set(code === 'ALREADY_MEMBER' ? 'alreadyMember' : 'invalid');
+      this.error.set(refusal(problemOf(error)?.code));
       this.accepting.set(false);
     }
   }

@@ -46,7 +46,7 @@ describe('App shell', () => {
       'Alice Admin',
     );
     (element.querySelector('[data-testid="logout"]') as HTMLElement).click();
-    expect(auth.logout).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(auth.logout).toHaveBeenCalledOnce());
   });
 
   it('says why after an automatic logout, once (requirement 149)', async () => {

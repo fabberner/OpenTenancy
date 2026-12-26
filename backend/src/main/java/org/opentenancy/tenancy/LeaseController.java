@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.List;
 
+import org.opentenancy.organization.UserAuthentication;
 import org.opentenancy.shared.api.ApiPaths;
 import org.opentenancy.shared.api.PageQuery;
 import org.opentenancy.shared.api.PageResponse;
@@ -115,8 +116,8 @@ class LeaseController {
 
     @GetMapping(LEASE)
     @Operation(operationId = "getLease", summary = "A lease with units, parties, rent, deposit and occupancy")
-    LeaseResponse get(@PathVariable long id) {
-        return response(service.get(id));
+    LeaseResponse get(@PathVariable long id, UserAuthentication authentication) {
+        return LeaseResponse.of(service.get(id), service.today(), authentication.user().seesIbans());
     }
 
     @PostMapping("/leases")
@@ -230,6 +231,6 @@ class LeaseController {
     }
 
     private LeaseResponse response(LeaseDetails details) {
-        return LeaseResponse.of(details, service.today());
+        return LeaseResponse.of(details, service.today(), true);
     }
 }

@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.opentenancy.condominium.PortalCommunityQuery;
 import org.opentenancy.condominium.PortalCommunityQuery.PortalCommunity;
@@ -14,8 +15,8 @@ import org.opentenancy.property.PortalOwnershipQuery;
 import org.opentenancy.property.PortalOwnershipQuery.PortalOwnership;
 
 import org.opentenancy.documents.PortalDocumentScope;
+import org.opentenancy.shared.time.BusinessDays;
 import org.opentenancy.tenancy.PortalLeaseQuery;
-import org.opentenancy.tenancy.PortalLeaseQuery.PortalLease;
 import org.opentenancy.tenancy.PortalLeaseQuery.PortalUnit;
 import org.opentenancy.tickets.PortalTickets;
 import org.springframework.http.HttpStatus;
@@ -99,20 +100,21 @@ class PortalScope {
 
     /** Documents of the leases, the contact, the reported tickets and the leases' properties and units. */
     PortalDocumentScope documents(Scope scope) {
-        List<PortalLease> own = leases.leases(scope.leaseIds());
-        Set<Long> propertyIds = new HashSet<>();
-        Set<Long> unitIds = new HashSet<>();
-        for (PortalLease lease : own) {
-            propertyIds.add(lease.propertyId());
-            lease.units().stream().map(PortalUnit::unitId).forEach(unitIds::add);
-        }
+        LocalDate today = BusinessDays.today();
+        List<PortalDocumentScope.Rented> rented = leases.leases(scope.leaseIds()).stream()
+                .map(lease -> new PortalDocumentScope.Rented(lease.propertyId(),
+                        lease.units().stream().map(PortalUnit::unitId).collect(Collectors.toSet()),
+                        lease.endDate() != null && lease.endDate().isBefore(today) ? lease.endDate() : null))
+                .toList();
         List<PortalDocumentScope.Owned> owned = scope.ownerships().stream()
-                .map(o -> new PortalDocumentScope.Owned(o.propertyId(), o.unitId(), o.validTo())).toList();
+                .filter(o -> o.validFrom() == null || !o.validFrom().isAfter(today))
+                .map(o -> new PortalDocumentScope.Owned(o.propertyId(), o.unitId(), o.validFrom(), o.validTo()))
+                .toList();
         Set<Long> board = new HashSet<>();
         communities(scope).stream().filter(c -> communities.boardMember(c.id(), scope.contactId()))
                 .forEach(c -> board.add(c.propertyId()));
         return new PortalDocumentScope(scope.leaseIds(), scope.contactId(), tickets.idsReportedBy(scope.contactId()),
-                propertyIds, unitIds, owned, board);
+                rented, owned, board);
     }
 
     static ResponseStatusException notFound() {

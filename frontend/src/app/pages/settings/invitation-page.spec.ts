@@ -57,6 +57,22 @@ describe('InvitationPage', () => {
     expect(byTestId('invitation-accept')).toBeNull();
   });
 
+  it('asks to log in with the invited address', async () => {
+    const { fixture, byTestId } = await render('abc', () =>
+      Promise.reject(
+        new HttpErrorResponse({
+          status: 409,
+          error: { status: 409, code: 'INVITATION_OTHER_EMAIL' },
+        }),
+      ),
+    );
+
+    byTestId('invitation-accept')!.click();
+    await fixture.whenStable();
+
+    expect(byTestId('invitation-error')?.textContent).toContain('another email address');
+  });
+
   it('reports a missing token as invalid', async () => {
     const { byTestId } = await render(undefined, () => Promise.resolve({}));
 

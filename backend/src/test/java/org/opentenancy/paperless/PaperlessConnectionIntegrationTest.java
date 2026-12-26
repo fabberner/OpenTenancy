@@ -90,6 +90,13 @@ class PaperlessConnectionIntegrationTest {
         int version = JsonPath.read(saved, "$.version");
         String changed = body(put(admin, URI + "/connection", request(paperless.url(), "", version)));
         assertThat(JsonPath.<String>read(changed, "$.inboxTag")).isEqualTo("opentenancy");
+        // The stored token goes only to the address it was entered for.
+        String elsewhere = "http://127.0.0.1:1";
+        int unchanged = JsonPath.read(changed, "$.version");
+        assertThat(post(admin, URI + "/connection/test", request(elsewhere, "", null)))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(put(admin, URI + "/connection", request(elsewhere, "", unchanged)))
+                .hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(post(admin, URI + "/connection/check", null)).hasStatusOk();
         String checked = body(get(admin, URI + "/connection"));
         assertThat(JsonPath.<Integer>read(checked, "$.apiVersion")).isEqualTo(10);

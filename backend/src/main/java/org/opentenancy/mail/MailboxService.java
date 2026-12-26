@@ -128,10 +128,10 @@ class MailboxService {
                     "The servers changed; enter the password again.");
         }
         if (existing.authKind() != AuthKind.PASSWORD) {
-            // A signed-in mailbox keeps its sign-in; only name and servers change (requirement 161).
+            // A signed-in mailbox keeps its sign-in and the servers of its provider, which get its access token.
             kept = new Settings(settings.address(), settings.displayName(), existing.authKind(),
-                    settings.imapHost(), settings.imapPort(), settings.imapSecurity(), settings.smtpHost(),
-                    settings.smtpPort(), settings.smtpSecurity(), existing.username());
+                    existing.imapHost(), existing.imapPort(), existing.imapSecurity(), existing.smtpHost(),
+                    existing.smtpPort(), existing.smtpSecurity(), existing.username());
             secret = null;
         }
         if (!mailboxes.update(id, version, kept, secret)) {
@@ -254,13 +254,23 @@ class MailboxService {
         }
         boolean forShared = shared;
         if (mailboxId != null) {
-            forShared = managed(user, mailboxId).shared();
+            Mailbox existing = managed(user, mailboxId);
+            requireProvider(existing, provider);
+            forShared = existing.shared();
         } else if (shared && !user.permissions().contains(Permission.ORGANIZATION_ADMIN)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         boolean chosenShared = forShared;
         return run(() -> oauth.start(provider, user.tenantId(), user.userId(), chosenShared, displayName,
                 mailboxId));
+    }
+
+    /** A mailbox is signed in again only with the provider it was connected with. */
+    private static void requireProvider(Mailbox mailbox, MailOAuth.Provider provider) {
+        if (mailbox.authKind() != provider.authKind) {
+            throw new ConflictException(ProblemCodes.MAIL_AUTHENTICATION,
+                    "The mailbox is not connected with this provider.");
+        }
     }
 
     /**
@@ -277,10 +287,16 @@ class MailboxService {
                 : mailboxes.findOwned(started.shared() ? null : started.userId(), tokens.address())
                         .filter(m -> m.authKind() == provider.authKind).map(Mailbox::id).orElse(null);
         if (existing != null) {
+            Mailbox mailbox = mailboxes.find(existing).orElseThrow();
+            requireProvider(mailbox, provider);
+            if (!mailbox.username().equalsIgnoreCase(tokens.address())) {
+                throw new ConflictException(ProblemCodes.MAIL_AUTHENTICATION,
+                        "The sign-in belongs to another mailbox.");
+            }
             mailboxes.secret(existing, secret);
             mailboxes.checked(existing, clock.instant(), null);
             oauth.forget(existing);
-            announce(existing, started, provider);
+            announce(existing, tokens.address(), started, provider);
             return existing;
         }
         if (tokens.address() == null) {
@@ -291,7 +307,7 @@ class MailboxService {
                 provider.smtpSecurity, tokens.address());
         long id = mailboxes.insert(started.shared() ? null : started.userId(), settings, secret);
         mailboxes.checked(id, clock.instant(), null);
-        announce(id, started, provider);
+        announce(id, tokens.address(), started, provider);
         return id;
     }
 
@@ -300,16 +316,15 @@ class MailboxService {
      * user of which organization connected it and can revoke the access with the provider. The sign-in itself is in
      * the audit log through the mailbox row.
      */
-    private void announce(long mailboxId, MailOAuth.Pending started, MailOAuth.Provider provider) {
-        Mailbox mailbox = mailboxes.find(mailboxId).orElseThrow();
+    private void announce(long mailboxId, String address, MailOAuth.Pending started, MailOAuth.Provider provider) {
         Optional<StaffMember> user = staff.active(started.userId());
         Language language = user.flatMap(u -> Language.of(u.language())).orElse(Language.DE);
         Locale locale = language.locale();
         String providerName = messages.getMessage("mailbox.connected.provider." + provider.name(), null, locale);
         String subject = messages.getMessage("mailbox.connected.subject", null, locale);
-        String text = messages.getMessage("mailbox.connected.text", new Object[] {mailbox.address(),
+        String text = messages.getMessage("mailbox.connected.text", new Object[] {address,
                 user.map(StaffMember::email).orElse("-"), providerName}, locale);
-        DocumentLanguage.run(language, () -> emails.toAddress(EmailSource.MAILBOX, mailboxId, mailbox.address(),
+        DocumentLanguage.run(language, () -> emails.toAddress(EmailSource.MAILBOX, mailboxId, address,
                 subject, text));
     }
 

@@ -10,7 +10,7 @@ Who may create the document may send it for confirmation:
 - consent to a rent increase and any other document: everybody who may write letters,
 - SEPA mandates: **administrators**, **property managers** and **accountants**.
 
-Everybody sees the confirmations of a lease or contact. Recipients need no login.
+Everybody sees the confirmations of a lease or contact. Recipients need no login. Links can be copied only by those who may send for confirmation; documents of contacts are sent only by administrators, property managers and clerks.
 
 <!-- requirement 185 -->
 
@@ -69,7 +69,7 @@ The card shows the status per recipient: **Sent**, **Opened**, **Confirmed**, **
 - Links are valid for 14 days. After 7 days, recipients who were sent the link by email get a reminder.
 - If a link expires without an answer, you get a [notification](notifications.md#occasions). Then send a new link or get the signature on paper. <!-- requirement 211, decision 598 -->
 - **Send a new link** sends a new link to one recipient; the old one stops working and the 14 days start again.
-- **Withdraw** stops all open links of a request; confirmations already given stay.
+- **Withdraw** stops all open links of a request; confirmations already given stay. The page then no longer shows the document.
 
 <!-- decision 534 -->
 

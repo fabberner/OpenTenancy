@@ -18,7 +18,9 @@ import org.opentenancy.accounting.DepositService.Account;
 import org.opentenancy.accounting.DepositService.Row;
 import org.opentenancy.accounting.DepositService.SettlementInput;
 import org.opentenancy.accounting.DepositService.Status;
+import org.opentenancy.organization.UserAuthentication;
 import org.opentenancy.shared.api.ApiPaths;
+import org.opentenancy.shared.banking.Iban;
 import org.opentenancy.shared.banking.ValidIban;
 import org.opentenancy.shared.export.ExportFormat;
 import org.opentenancy.shared.export.ExportLog;
@@ -261,6 +263,10 @@ class DepositController {
             @Schema(requiredMode = RequiredMode.REQUIRED) List<String> tenantIbans) {
 
         static DepositAccountResponse of(Account a) {
+            return of(a, true);
+        }
+
+        static DepositAccountResponse of(Account a, boolean withIbans) {
             DepositSettlementResponse settlement = null;
             if (a.settlement() != null) {
                 var s = a.settlement();
@@ -275,7 +281,7 @@ class DepositController {
                 settlement = new DepositSettlementResponse(s.status(), deductions, c.deductions(),
                         draft ? c.offset() : s.offsetAmount(), draft ? c.retention() : s.retentionAmount(),
                         s.retentionReason(), draft ? c.payout() : s.payoutAmount(), c.remainingClaim(),
-                        s.payoutIban(), s.guaranteeReturnedDate(), s.guaranteeClaimAmount(), s.letterDocumentId(),
+                        Iban.shown(s.payoutIban(), withIbans), s.guaranteeReturnedDate(), s.guaranteeClaimAmount(), s.letterDocumentId(),
                         s.finalizedAt(), s.releaseOffsetAmount(), s.releasePayoutAmount(),
                         s.releaseLetterDocumentId(), s.releasedAt(), s.version());
             }
@@ -284,7 +290,7 @@ class DepositController {
                     a.interestEntries().stream().map(i -> new DepositInterestResponse(i.id(), i.date(), i.amount(),
                             i.version())).toList(),
                     a.settlementPossible(), settlement, a.openItems().stream().map(DepositOpenItemResponse::of).toList(),
-                    a.tenantIbans());
+                    a.tenantIbans().stream().map(i -> Iban.shown(i, withIbans)).toList());
         }
 
         @Override
@@ -296,8 +302,8 @@ class DepositController {
     @GetMapping(LEASE_DEPOSIT + "/account")
     @Operation(operationId = "getDepositAccount",
             summary = "Received amount, interest, balance, status and settlement of the deposit of a lease")
-    DepositAccountResponse account(@PathVariable long leaseId) {
-        return DepositAccountResponse.of(service.account(leaseId));
+    DepositAccountResponse account(@PathVariable long leaseId, UserAuthentication authentication) {
+        return DepositAccountResponse.of(service.account(leaseId), authentication.user().seesIbans());
     }
 
     record DepositInterestRequest(@NotNull LocalDate date,
@@ -363,7 +369,7 @@ class DepositController {
                 .toList();
         return DepositAccountResponse.of(service.saveDraft(leaseId, new SettlementInput(deductions,
                 request.retention(), request.retentionReason(),
-                org.opentenancy.shared.banking.Iban.normalize(request.payoutIban()),
+                Iban.normalize(request.payoutIban()),
                 request.guaranteeReturnedDate(), request.guaranteeClaimAmount(), request.version())));
     }
 
