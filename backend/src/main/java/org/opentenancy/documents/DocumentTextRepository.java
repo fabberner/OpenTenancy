@@ -62,19 +62,23 @@ class DocumentTextRepository {
 
     /**
      * Rows for documents that have none, e.g. documents of an import (requirement 151) or of an older installation;
-     * returns how many were created.
+     * returns how many were created. Planned anew each time: the job runs it for one organization after the other, and
+     * the plan PostgreSQL keeps for a small organization compares every document with every text in a large one.
      */
     int createMissing() {
         var readable = DOCUMENT.CATEGORY.ne(DocumentCategory.PICTURE.name())
                 .and(DOCUMENT.MIME_TYPE.in("application/pdf", "image/jpeg", "image/png", "image/webp"));
-        return dsl.insertInto(DOCUMENT_TEXT, DOCUMENT_TEXT.DOCUMENT_ID, DOCUMENT_TEXT.STATUS)
-                .select(dsl.select(DOCUMENT.ID, DSL.when(readable, DocumentTextStatus.PENDING.name())
-                                .otherwise(DocumentTextStatus.SKIPPED.name()))
-                        .from(DOCUMENT)
-                        .whereNotExists(DSL.selectOne().from(DOCUMENT_TEXT)
-                                .where(DOCUMENT_TEXT.DOCUMENT_ID.eq(DOCUMENT.ID))))
-                .onConflict(DOCUMENT_TEXT.DOCUMENT_ID).doNothing()
-                .execute();
+        return dsl.transactionResult(tx -> {
+            tx.dsl().execute("SET LOCAL plan_cache_mode = force_custom_plan");
+            return tx.dsl().insertInto(DOCUMENT_TEXT, DOCUMENT_TEXT.DOCUMENT_ID, DOCUMENT_TEXT.STATUS)
+                    .select(DSL.select(DOCUMENT.ID, DSL.when(readable, DocumentTextStatus.PENDING.name())
+                                    .otherwise(DocumentTextStatus.SKIPPED.name()))
+                            .from(DOCUMENT)
+                            .whereNotExists(DSL.selectOne().from(DOCUMENT_TEXT)
+                                    .where(DOCUMENT_TEXT.DOCUMENT_ID.eq(DOCUMENT.ID))))
+                    .onConflict(DOCUMENT_TEXT.DOCUMENT_ID).doNothing()
+                    .execute();
+        });
     }
 
     /** The oldest documents in the status, at most {@code limit}. */

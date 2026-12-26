@@ -17,6 +17,7 @@ import org.opentenancy.TestDatabase;
 import org.opentenancy.TestDatabase.TestUser;
 import org.opentenancy.TestJwtConfiguration.TestTokens;
 import org.opentenancy.shared.pdf.PdfRenderer;
+import org.opentenancy.shared.tenant.TenantContext;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -58,6 +59,8 @@ class DocumentTextIntegrationTest {
 
     @Autowired
     private DocumentTextJob job;
+    @Autowired
+    private DocumentTextRepository texts;
 
     private DSLContext owner;
     private long tenant;
@@ -196,6 +199,37 @@ class DocumentTextIntegrationTest {
     @Test
     void searchesTheTextOfManyDocumentsQuickly() {
         // Requirement 167: 20,000 documents with text; the target is 300 ms, asserted with headroom.
+        manyDocuments();
+        search(manager, "Heizungsablesung Treppenhaus");
+        long started = System.nanoTime();
+        String result = search(manager, "Heizungsablesung Treppenhaus");
+        long millis = (System.nanoTime() - started) / 1_000_000;
+        System.out.println("Full-text search over 20,000 documents: " + millis + " ms");
+        assertThat(JsonPath.<List<Integer>>read(result, "$[?(@.kind == 'DOCUMENT')].total")).containsExactly(20000);
+        assertThat(JsonPath.<List<String>>read(result, "$[?(@.kind == 'DOCUMENT')].hits[0].passage").getFirst())
+                .contains(DocumentFullText.MARK_START + "Heizungsablesung" + DocumentFullText.MARK_END);
+        assertThat(millis).isLessThan(1000);
+    }
+
+    @Test
+    void missingRowsOfManyDocumentsAreFoundQuicklyAfterSmallOrganizations() {
+        manyDocuments();
+        long small = database.createOrganization("Small " + UUID.randomUUID());
+        // The job asks for one organization after the other; PostgreSQL then keeps one plan for the statement.
+        for (int i = 0; i < 15; i++) {
+            TenantContext.callWithTenant(small, texts::createMissing);
+        }
+        long started = System.nanoTime();
+        int created = TenantContext.callWithTenant(tenant, texts::createMissing);
+        long millis = (System.nanoTime() - started) / 1_000_000;
+
+        assertThat(created).isZero();
+        // About 50 ms; with the plan of the small organization more than 10 s.
+        assertThat(millis).isLessThan(3000);
+    }
+
+    /** 20,000 documents with text in the organization of the test. */
+    private void manyDocuments() {
         owner.execute("INSERT INTO document (tenant_id, property_id, file_name, mime_type, size_bytes, sha256, "
                 + "storage_key, category) SELECT ?, ?, 'Brief ' || g || '.pdf', 'application/pdf', 1, "
                 + "repeat('0', 64), gen_random_uuid()::text, 'LETTER' FROM generate_series(1, 20000) g",
@@ -206,15 +240,6 @@ class DocumentTextIntegrationTest {
                 + " || 'Hausverwaltung. ' || repeat('Weitere Hinweise zur Hausordnung und Mülltrennung. ', 40), "
                 + "now(), now() FROM document WHERE tenant_id = ? AND file_name LIKE 'Brief %'", tenant);
         owner.execute("ANALYZE document; ANALYZE document_text");
-        search(manager, "Heizungsablesung Treppenhaus");
-        long started = System.nanoTime();
-        String result = search(manager, "Heizungsablesung Treppenhaus");
-        long millis = (System.nanoTime() - started) / 1_000_000;
-        System.out.println("Full-text search over 20,000 documents: " + millis + " ms");
-        assertThat(JsonPath.<List<Integer>>read(result, "$[?(@.kind == 'DOCUMENT')].total")).containsExactly(20000);
-        assertThat(JsonPath.<List<String>>read(result, "$[?(@.kind == 'DOCUMENT')].hits[0].passage").getFirst())
-                .contains(DocumentFullText.MARK_START + "Heizungsablesung" + DocumentFullText.MARK_END);
-        assertThat(millis).isLessThan(1000);
     }
 
     private long upload(String uri, String name, byte[] content, String category) {
