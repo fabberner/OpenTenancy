@@ -53,6 +53,12 @@ describe('Money (requirement 122)', () => {
     expect(element.querySelector('mat-icon')).toBeNull();
   });
 
+  it('shows a settled balance without a minus sign', async () => {
+    const element = await render(-0, 'signed');
+    expect(element.classList).toContain('neutral');
+    expect(element.querySelector('.amount')!.textContent).toBe('€0.00');
+  });
+
   it('is used by every table of money with a direction', () => {
     for (const file of [
       'pages/accounting/lease-account-section.html',
