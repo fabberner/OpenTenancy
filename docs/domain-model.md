@@ -709,12 +709,12 @@ Questions of the conversation of 2026-11-28 (V, A, F, N, R, D), all recommendati
 358. **Website:** first a concept in two variants, then the rebuild in the chosen one.
 359. **Tours:** short page tours for the main pages, started from the page's help button and the help page; nothing pops up on its own. *Changed by decision 370: the page's help button opens the help directly; page tours start from the help page only.*
 360. **Income and expenses** are marked in all money tables; free bookings without lease or bill are a later item.
-361. **CI:** browser E2E, iOS and SonarQube nightly and on `main`; iOS in PRs only for `mobile/ios` changes; caches; one frontend job.
+361. **CI:** browser E2E, iOS and SonarQube nightly and on `main`; iOS in PRs only for `mobile/ios` changes; caches; one frontend job. *Changed on 2027-01-01: weekly (Monday morning) instead of nightly.*
 362. **Phase 21 approved (2026-12-01)** with requirements 121–130 as recommended. Favicon: a transparent margin and a smaller key until the browser is known.
 363. **Cost limit:** the order form checks the server's limit with a clear message; a letter line whose placeholders are all empty is left out (all letter templates).
 364. **Undo** in the history: administrators only, like the history itself.
 365. **Colour schemes:** blue (default), green, teal, violet, burgundy, graphite (burgundy replaced red-brown after the preview, 2026-12-01).
 366. **Website:** variant A "benefits first" (headline, one large screenshot, four benefit blocks, for landlords / for management companies, trust, download); no stop point.
 367. **Colour schemes:** built without waiting for a review of the preview; changes come as fixes.
-368. **Nightly CI:** a red nightly run opens or updates the issue "Nightly CI failed", closed by the next green run.
+368. **Nightly CI:** a red nightly run opens or updates the issue "Nightly CI failed", closed by the next green run. *Changed on 2027-01-01: the run is weekly, the issue is called "Weekly CI failed".*
 369. **Log format:** readable text by default; JSON (ECS) with `LOG_FORMAT=json`.
