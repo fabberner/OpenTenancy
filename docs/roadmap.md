@@ -374,6 +374,7 @@ Result as document and ADR, no code.
 - [ ] VAT for commercial leases with VAT option (decision 20, postponed in Phase 5)
 - [ ] Legal rules for Austria and Switzerland (needs a domain source)
 - [ ] Faster open items for large portfolios: list, totals and export run several queries per lease (13–16 s for 2,000 leases); load the leases in sets, amounts unchanged and checked by tests (agreed 2026-12-26, after the publication)
+- [ ] Desktop app on Linux without a keyring: the SMTP password and the key of the backups are stored unencrypted in `settings.json` (`safeStorage` not available); warn the user or refuse to store them (agreed 2027-01-01)
 
 ## Procedure per phase
 Applies from Phase 2 on. Phase 1 is finished feature by feature (see below).
