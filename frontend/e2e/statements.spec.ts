@@ -6,8 +6,10 @@ import { USERS, login } from './support/login';
 test.describe('utility statements', () => {
   const byTestId = (page: Page, id: string) => page.getByTestId(id);
 
-  test('accountant calculates the statements of 2025 for Lindenhof', async ({ page }) => {
-    const lastYear = new Date().getFullYear() - 1;
+  test('accountant calculates the statements of the previous year for Lindenhof', async ({
+    page,
+  }) => {
+    const year = new Date().getFullYear() - 1;
     await login(page, USERS.accountantA, '/accounting');
     // Requirement 193: utility statements are in the area "Statements".
     await byTestId(page, 'accounting-group-statements').click();
@@ -15,10 +17,7 @@ test.describe('utility statements', () => {
     await byTestId(page, 'run-add').click();
     await byTestId(page, 'run-property').click();
     await page.getByRole('option', { name: 'Wohnanlage Lindenhof' }).click();
-    await expect(byTestId(page, 'run-from')).toHaveValue(`01/01/${lastYear}`);
-    // The demo bills and readings are of 2025.
-    await byTestId(page, 'run-from').fill('01/01/2025');
-    await byTestId(page, 'run-to').fill('31/12/2025');
+    await expect(byTestId(page, 'run-from')).toHaveValue(`01/01/${year}`);
     await byTestId(page, 'run-save').click();
     await expect(byTestId(page, 'run-title')).toContainText('Wohnanlage Lindenhof');
 
