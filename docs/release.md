@@ -45,7 +45,8 @@ Builds without a tag report `0.0.0-dev+<commit>`.
    `/licenses/LICENSE`.
 5. **Desktop app** (requirements 099 and 100, in parallel to the images): each package is built on a runner of its
    own system and processor (macOS arm64 and x64, Windows x64, Linux x64 and arm64), because it bundles a native
-   Java runtime and PostgreSQL for the local app; unsigned during the alpha.
+   Java runtime and PostgreSQL for the local app; unsigned during the alpha. The job is the workflow
+   `desktop-packages.yml`, which also runs for pull requests that change `desktop/`.
 6. **Publish:** the candidates get the version tags (no rebuild) and a GitHub release with the "What's new" section
    is created (pre-release while in alpha), with the desktop packages and their `SHA256SUMS` attached.
 

@@ -1,0 +1,162 @@
+# The packages of the desktop app (requirements 099 and 100), each built on its own system and processor. Called by the
+# release, and run for pull requests that change the desktop app, so a package that cannot be built shows before the tag.
+name: Desktop packages
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version of the release; the run must hold the artifact backend-jar
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-packages.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JAVA_VERSION: "25"
+
+jobs:
+  # A release brings the jar. It needs Docker (jOOQ), which the runners for macOS and Windows do not have.
+  jar:
+    name: Desktop package · backend jar
+    if: ${{ !inputs.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+      - name: Build backend jar
+        working-directory: backend
+        run: ./gradlew bootJar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-jar
+          path: backend/build/libs/app.jar
+          retention-days: 1
+
+  package:
+    name: Desktop package · ${{ matrix.name }}
+    needs: [jar]
+    if: ${{ !cancelled() && contains(fromJSON('["success", "skipped"]'), needs.jar.result) }}
+    strategy:
+      # One refused download must not stop the other packages.
+      fail-fast: false
+      matrix:
+        # Each package is built on its own system and processor: the bundled Java runtime and PostgreSQL of the
+        # local app (requirement 100) are native.
+        include:
+          - name: macOS arm64
+            os: macos-15
+            target: --mac dmg zip --arm64
+          - name: macOS x64
+            os: macos-15-intel
+            target: --mac dmg zip --x64
+          - name: Windows x64
+            os: windows-2025
+            target: --win nsis --x64
+          - name: Linux x64
+            os: ubuntu-24.04
+            target: --linux AppImage deb --x64
+          - name: Linux arm64
+            os: ubuntu-24.04-arm
+            target: --linux AppImage deb --arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-jar
+          path: backend/build/libs
+      - name: Build the frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Prepare the local app (PostgreSQL, Java runtime, backend, frontend)
+        working-directory: desktop
+        run: |
+          npm ci
+          npm test
+          npm run prepare:local
+      # Requirement 099 (ADR-040): unsigned in the alpha (decision 272). The app version must be semver, so the
+      # calendar version loses leading zeros there (2027.01.0 -> 2027.1.0); the file names keep the release version.
+      # Requirement 101: macOS builds are signed and notarized once the Apple secrets exist; signed builds of the
+      # public repository look for updates (repository variable DESKTOP_UPDATES).
+      - name: Build the packages
+        working-directory: desktop
+        env:
+          VERSION: ${{ inputs.version || '0.0.0-dev' }}
+          TARGET: ${{ matrix.target }}
+          CSC_LINK: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DESKTOP_UPDATES: ${{ vars.DESKTOP_UPDATES }}
+        run: |
+          semver=$(echo "$VERSION" | sed -E 's/^([0-9]+)\.0*([0-9]+)\.([0-9]+)/\1.\2.\3/')
+          options=()
+          if [ "$RUNNER_OS" = macOS ] && [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
+            options+=(--config.mac.notarize=true)
+          else
+            # Unsigned: electron-builder must not look for a certificate in the keychain.
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            unset CSC_LINK CSC_KEY_PASSWORD
+          fi
+          if [ "$DESKTOP_UPDATES" = true ]; then
+            options+=(--config.extraMetadata.otUpdates=true)
+          fi
+          npm run build
+          # shellcheck disable=SC2086 # TARGET holds several arguments.
+          npx electron-builder $TARGET --publish never "${options[@]}" \
+            --config.extraMetadata.version="$semver" \
+            --config.artifactName="opentenancy-$VERSION-\${os}-\${arch}.\${ext}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.os }}
+          # The update files (latest*.yml, not builder-debug.yml) and block maps are read by the update check of signed
+          # builds (electron-updater).
+          path: |
+            desktop/release/*.dmg
+            desktop/release/*.zip
+            desktop/release/*.exe
+            desktop/release/*.AppImage
+            desktop/release/*.deb
+            desktop/release/latest*.yml
+            desktop/release/*.blockmap
+          if-no-files-found: error
+          retention-days: 3
