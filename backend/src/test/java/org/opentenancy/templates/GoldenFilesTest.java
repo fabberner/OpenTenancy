@@ -40,6 +40,9 @@ class GoldenFilesTest {
         assertThat(GoldenText.normalize("Datum 15.12.2026  \r\nHausverwaltung 1a2b\n\n\n",
                 Map.of("today", "15.12.2026", "organization", "Hausverwaltung 1a2b")))
                 .isEqualTo("Datum {today}\n{organization}\n");
+        // On 1 January "today" is also the start of the period: only the placeholder is filled.
+        assertThat(GoldenText.fill("01.01.2027 – 31.03.2027\nBerlin, {today}\n", Map.of("today", "01.01.2027")))
+                .isEqualTo("01.01.2027 – 31.03.2027\nBerlin, 01.01.2027\n");
         assertThat(GoldenText.diff("a\nb\nc\n", "a\nx\nc\nd\n")).contains("2 - b", "2 + x", "4 + d")
                 .doesNotContain("1 - a");
         // A value of another width wraps differently; the words count.

@@ -46,16 +46,18 @@ public final class GoldenText {
     /** Compares the extracted text of a PDF with the golden file of the type and language. */
     public static void assertMatches(DocumentType type, String language, String pdfText,
             Map<String, String> volatileValues) {
-        String actual = normalize(pdfText, volatileValues);
         Path file = file(type, language);
         if (Boolean.getBoolean("updateGolden")) {
-            write(file, actual);
+            write(file, normalize(pdfText, volatileValues));
             return;
         }
         if (!Files.exists(file)) {
             fail("No golden file " + file + "; run the test with -DupdateGolden=true and review the file.");
         }
-        String expected = read(file);
+        // The values are filled into the golden text, not the other way round: today can be equal to another date of the
+        // document, e.g. the start of a period on 1 January.
+        String expected = fill(read(file), volatileValues);
+        String actual = normalize(pdfText, Map.of());
         // Line breaks depend on the width of the values that change (a random organization name wraps differently),
         // so only the words and their order count; the file keeps its lines to be readable.
         if (!words(expected).equals(words(actual))) {
@@ -105,6 +107,15 @@ public final class GoldenText {
             lines.removeLast();
         }
         return String.join("\n", lines) + "\n";
+    }
+
+    /** The golden text with the values of this run in place of the placeholders. */
+    static String fill(String golden, Map<String, String> volatileValues) {
+        String result = golden;
+        for (Map.Entry<String, String> value : volatileValues.entrySet()) {
+            result = result.replace("{" + value.getKey() + "}", value.getValue());
+        }
+        return normalize(result, Map.of());
     }
 
     static String words(String text) {

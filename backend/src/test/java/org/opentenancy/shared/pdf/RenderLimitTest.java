@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import org.opentenancy.shared.api.ConflictException;
@@ -16,10 +18,13 @@ import org.junit.jupiter.api.Test;
 class RenderLimitTest {
 
     private RenderLimit limit;
+    /** Own threads: the common pool has only one on a machine with two processors. */
+    private final ExecutorService callers = Executors.newCachedThreadPool();
 
     @AfterEach
     void tearDown() {
         limit.destroy();
+        callers.shutdownNow();
     }
 
     @Test
@@ -58,10 +63,10 @@ class RenderLimitTest {
             busy[i] = CompletableFuture.supplyAsync(() -> limit.call(() -> {
                 started.countDown();
                 return await(release);
-            }));
+            }), callers);
         }
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
-        CompletableFuture<String> third = CompletableFuture.supplyAsync(() -> limit.call(() -> "third"));
+        CompletableFuture<String> third = CompletableFuture.supplyAsync(() -> limit.call(() -> "third"), callers);
         // Both threads are busy: the third task waits in the queue.
         Thread.sleep(100);
         assertThat(third).isNotDone();
@@ -86,7 +91,7 @@ class RenderLimitTest {
                 } catch (ConflictException expected) {
                     // over the limit
                 }
-            });
+            }, callers);
         }
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 

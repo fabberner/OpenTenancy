@@ -6,6 +6,7 @@ import static org.opentenancy.jooq.Tables.LETTER_LAYOUT;
 import static org.opentenancy.jooq.Tables.OUTGOING_EMAIL;
 import static org.opentenancy.jooq.Tables.TASK;
 import static org.opentenancy.jooq.Tables.UTILITY_STATEMENT;
+import static org.opentenancy.jooq.Tables.UTILITY_STATEMENT_RUN;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -282,28 +283,28 @@ class StatementSendingIntegrationTest {
 
     @Test
     void deadlineOverviewAndRoles() {
+        LocalDate periodTo = deadlineInTenDays();
         TestUser reader = database.createUser(tenant, "READONLY");
         assertThat(post(reader, "/api/v1/statements/" + statement(leaseA) + "/sending",
                 "{\"sentDate\": \"2026-02-01\", \"version\": 0}")).hasStatus(HttpStatus.FORBIDDEN);
 
         assertThat(get(reader, "/api/v1/statement-deadlines")).bodyJson().satisfies(json -> {
-            json.assertThat().extractingPath("$[0].periodTo").isEqualTo("2025-12-31");
-            json.assertThat().extractingPath("$[0].deadline").isEqualTo("2026-12-31");
+            json.assertThat().extractingPath("$[0].periodTo").isEqualTo(periodTo.toString());
+            json.assertThat().extractingPath("$[0].deadline").isEqualTo(periodTo.plusMonths(12).toString());
             json.assertThat().extractingPath("$[0].statements").isEqualTo(3);
             json.assertThat().extractingPath("$[0].sent").isEqualTo(0);
         });
         for (long lease : List.of(leaseA, leaseB, leaseC)) {
             assertThat(send(statement(lease), "2026-02-01")).hasStatusOk();
         }
-        if (BusinessDays.today().isBefore(LocalDate.of(2026, 12, 31).plusYears(1))) {
-            assertThat(get(reader, "/api/v1/statement-deadlines")).bodyJson().extractingPath("$[0].state")
-                    .isEqualTo("DONE");
-        }
+        assertThat(get(reader, "/api/v1/statement-deadlines")).bodyJson().extractingPath("$[0].state")
+                .isEqualTo("DONE");
     }
 
     /** Requirement 209, decision 592: a statement whose email failed is sent, but its deadline is open again. */
     @Test
     void anUndeliveredStatementOpensItsDeadlineUntilItWentByPost() {
+        deadlineInTenDays();
         for (long lease : List.of(leaseB, leaseC)) {
             assertThat(send(statement(lease), "2026-02-01")).hasStatusOk();
         }
@@ -354,6 +355,19 @@ class StatementSendingIntegrationTest {
                 .hasStatus(HttpStatus.CONFLICT);
         assertThat(post(database.createUser(tenant, "CLERK"), "/api/v1/statements/" + statement + "/posting",
                 "{\"postedDate\": \"%s\", \"version\": 1}".formatted(today))).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    /**
+     * Moves the period of the run so that its deadline is near: the overview shows the period due next, which is no
+     * longer 2025 once the following one has ended. Returns the end of the period.
+     */
+    private LocalDate deadlineInTenDays() {
+        LocalDate periodTo = BusinessDays.today().plusDays(10).minusMonths(12);
+        database.asOwner().update(UTILITY_STATEMENT_RUN)
+                .set(UTILITY_STATEMENT_RUN.PERIOD_FROM, periodTo.minusYears(1).plusDays(1))
+                .set(UTILITY_STATEMENT_RUN.PERIOD_TO, periodTo)
+                .where(UTILITY_STATEMENT_RUN.ID.eq(run)).execute();
+        return periodTo;
     }
 
     private void createTasks() {
