@@ -71,6 +71,11 @@ if (!javaHome) {
   throw new Error('JAVA_HOME must point to a Java 25 JDK');
 }
 const tool = (name) => join(javaHome, 'bin', process.platform === 'win32' ? `${name}.exe` : name);
+// The tar of Windows itself, not one of Git in the PATH (src/local/tar.ts).
+const tar =
+  process.platform === 'win32'
+    ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+    : 'tar';
 // A runtime of another Java version would only fail when the backend starts (UnsupportedClassVersionError).
 const release = /^JAVA_VERSION="(\d+)/m.exec(readFileSync(join(javaHome, 'release'), 'utf8'))?.[1];
 if (release !== '25') {
@@ -88,14 +93,10 @@ const name = `embedded-postgres-binaries-${artifact}-${POSTGRES_VERSION}.jar`;
 const url = `https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-${artifact}/${POSTGRES_VERSION}/${name}`;
 const jar = join(cache, name);
 if (!existsSync(jar)) {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Download failed: ${url} (${response.status})`);
-  }
-  writeFileSync(jar, Buffer.from(await response.arrayBuffer()));
+  writeFileSync(jar, await download(url));
 }
 // SHA-512 from Maven Central (requirement 107: SHA-1 is too weak to prove a download).
-const expected = (await (await fetch(`${url}.sha512`)).text()).trim().slice(0, 128);
+const expected = (await download(`${url}.sha512`)).toString().trim().slice(0, 128);
 const actual = createHash('sha512').update(readFileSync(jar)).digest('hex');
 if (expected !== actual) {
   rmSync(jar);
@@ -108,9 +109,9 @@ execFileSync(tool('jar'), ['xf', jar], { cwd: unpacked });
 const txz = readdirSync(unpacked).find((file) => file.endsWith('.txz'));
 const binaries = join(unpacked, 'postgres');
 mkdirSync(binaries);
-execFileSync('tar', ['-xJf', join(unpacked, txz), '-C', binaries]);
+execFileSync(tar, ['-xJf', join(unpacked, txz), '-C', binaries]);
 dedupe(join(binaries, 'lib'));
-execFileSync('tar', ['-czf', join(out, 'postgres.tgz'), '-C', binaries, '.']);
+execFileSync(tar, ['-czf', join(out, 'postgres.tgz'), '-C', binaries, '.']);
 writeFileSync(join(out, 'postgres.version'), `${POSTGRES_VERSION}\n`);
 
 // Java runtime.
@@ -135,6 +136,22 @@ cpSync(join(root, '..', 'frontend', 'dist', 'opentenancy', 'browser'), join(out,
   recursive: true,
 });
 console.log(`Prepared ${out} for ${target}`);
+
+/** Maven Central refuses requests now and then (429) or answers with an error: up to five attempts with a pause. */
+async function download(address) {
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(address).catch((error) => ({ ok: false, status: error.message }));
+    if (response.ok) {
+      return Buffer.from(await response.arrayBuffer());
+    }
+    const final = response.status >= 400 && response.status < 500 && response.status !== 429;
+    if (final || attempt === 5) {
+      throw new Error(`Download failed: ${address} (${response.status})`);
+    }
+    console.log(`Download attempt ${attempt} failed (${response.status}), trying again`);
+    await new Promise((resolve) => setTimeout(resolve, attempt * 15_000));
+  }
+}
 
 /**
  * The packages hold the versions of a library as full copies (libicudata.77.1.dylib, .77.dylib, .dylib); the copies

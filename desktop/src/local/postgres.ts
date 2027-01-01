@@ -11,6 +11,8 @@ import {
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
+import { tarCommand } from './tar';
+
 const run = promisify(execFile);
 const exe = (name: string) => (process.platform === 'win32' ? `${name}.exe` : name);
 
@@ -140,7 +142,7 @@ export async function unpackPostgres(resources: string, runtimes: string): Promi
   rmSync(partial, { recursive: true, force: true });
   mkdirSync(partial, { recursive: true });
   // tar is part of macOS, Linux and Windows 10+ and reads gzip.
-  await run('tar', ['-xzf', join(resources, 'postgres.tgz'), '-C', partial]);
+  await run(tarCommand(), ['-xzf', join(resources, 'postgres.tgz'), '-C', partial]);
   renameSync(partial, home);
   return home;
 }

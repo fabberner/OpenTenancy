@@ -84,16 +84,20 @@ describe('backups (decision 294)', () => {
     expect(readdirSync(parent)).toEqual(['restored']);
   });
 
-  it('leave nothing unfinished behind when they fail', async () => {
-    const data = dataFolder();
-    chmodSync(join(data, 'documents', '1', 'contract'), 0o000);
-    const folder = temp();
+  // Windows has no file mode that forbids reading.
+  it.skipIf(process.platform === 'win32')(
+    'leave nothing unfinished behind when they fail',
+    async () => {
+      const data = dataFolder();
+      chmodSync(join(data, 'documents', '1', 'contract'), 0o000);
+      const folder = temp();
 
-    await expect(writeBackup(data, folder, secrets, backupKey('backup password'))).rejects.toThrow(
-      /Backup failed/,
-    );
-    expect(readdirSync(folder)).toEqual([]);
-  });
+      await expect(
+        writeBackup(data, folder, secrets, backupKey('backup password')),
+      ).rejects.toThrow(/Backup failed/);
+      expect(readdirSync(folder)).toEqual([]);
+    },
+  );
 
   it('keep the newest 30 and are named by their time', () => {
     const folder = temp();
