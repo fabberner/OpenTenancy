@@ -7,10 +7,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  # Everything every night, also what pull requests leave out: the area filter (requirement 106) and the jobs that
-  # run only at night and on main – other browsers, iOS, SonarQube (requirement 129).
+  # Everything on Monday morning. A push to main runs the same jobs, so this run finds what changes without a merge:
+  # tests that depend on the date, new runner images, downloads that are gone. Pull requests leave out other areas
+  # (requirement 106), other browsers, iOS and SonarQube (requirement 129).
   schedule:
-    - cron: "23 2 * * *"
+    - cron: "23 2 * * 1"
 
 # A newer push to the same branch or pull request cancels the running build.
 concurrency:
@@ -331,7 +332,7 @@ jobs:
       - run: npm run android:debug
 
   # macOS minutes count ten times (requirement 129): pull requests build iOS only when mobile/ios/ changed; the
-  # nightly run and main build it always.
+  # weekly run and main build it always.
   mobile-ios:
     name: Mobile · iOS
     needs: [changes]
@@ -684,7 +685,7 @@ jobs:
 
   # Requirement 090: the core flows (@core) in Firefox and WebKit, the portal (@mobile) on two phones. One project
   # after another: the suites change shared demo data.
-  # Firefox, WebKit and the phone profiles at night and on main only (requirement 129); pull requests run Chromium.
+  # Firefox, WebKit and the phone profiles weekly and on main only (requirement 129); pull requests run Chromium.
   e2e-browsers:
     name: E2E · browsers
     needs: [changes, docker-images]
@@ -910,7 +911,7 @@ jobs:
   sonar:
     name: Quality · SonarQube
     needs: [changes, backend-unit, backend-integration]
-    # At night and on main only (requirement 129).
+    # Weekly and on main only (requirement 129).
     if: >-
       ${{ !cancelled() && vars.SONAR_ENABLED == 'true' && needs.changes.outputs.code == 'true'
       && github.event_name != 'pull_request' }}
@@ -1000,10 +1001,10 @@ jobs:
           done
           echo "All jobs passed or were not needed."
 
-  # A red nightly run opens the issue "Nightly CI failed" or adds a comment to the open one; the next green nightly
+  # A red weekly run opens the issue "Weekly CI failed" or adds a comment to the open one; the next green weekly
   # run closes it (requirement 129, decision 368). No emails for every red run.
-  nightly-report:
-    name: CI · nightly report
+  weekly-report:
+    name: CI · weekly report
     needs: [result]
     if: ${{ always() && github.event_name == 'schedule' }}
     runs-on: ubuntu-24.04
@@ -1018,15 +1019,15 @@ jobs:
           RESULT: ${{ needs.result.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="Nightly CI failed"
+          title="Weekly CI failed"
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
             --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
           if [ "$RESULT" = success ]; then
             if [ -n "$number" ]; then
-              gh issue close "$number" --comment "The nightly run is green again: $RUN_URL"
+              gh issue close "$number" --comment "The weekly run is green again: $RUN_URL"
             fi
           elif [ -n "$number" ]; then
             gh issue comment "$number" --body "Still red: $RUN_URL"
           else
-            gh issue create --title "$title" --body "The nightly CI run failed: $RUN_URL"
+            gh issue create --title "$title" --body "The weekly CI run failed: $RUN_URL"
           fi

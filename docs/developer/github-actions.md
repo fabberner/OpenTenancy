@@ -11,7 +11,7 @@ flowchart LR
     PR([pull request])
     PUSH([push to main])
     TAG([tag v*])
-    NIGHT([nightly 02:23 UTC])
+    MONDAY([Monday 02:23 UTC])
     WEEKLY([Monday 05:17 UTC])
     MANUAL([manual run])
     COMMENT([PR comment])
@@ -28,7 +28,7 @@ flowchart LR
     PR -- "infra/**, db changelog" --> BAK
     PUSH --> CI & SEC
     PUSH -- "infra/**, db changelog" --> BAK
-    NIGHT --> CI
+    MONDAY --> CI
     WEEKLY --> SEC
     MANUAL --> CI & SEC
     COMMENT -- "recheck / CLA signature" --> CLA
@@ -37,7 +37,7 @@ flowchart LR
 
 | Workflow | Purpose | Notes |
 | --- | --- | --- |
-| `ci.yml` | Build, tests, checks, images, E2E | Pull requests run only the jobs of the changed areas (requirement 106); push to `main`, the nightly run and a manual run run everything |
+| `ci.yml` | Build, tests, checks, images, E2E | Pull requests run only the jobs of the changed areas (requirement 106); push to `main`, the weekly run and a manual run run everything |
 | `security.yml` | gitleaks over the history, Trivy on the dependencies | `dependencies` only when a dependency file changed |
 | `backup.yml` | Self-hosting backup, restore and update | Only for changes in `infra/` or the database changelog |
 | `docs.yml` | Help and "What's new" updated with the UI; a new "What's new" entry links a pull request of `fabberner/OpenTenancyWebsite` | Skipped with the labels `no-docs` / `no-website`; the website check also for forks (the website repository is private) |
@@ -51,7 +51,7 @@ Compose; they run through the same workflows.
 ## CI jobs (`ci.yml`)
 
 `changes` decides the areas (`.github/scripts/changed-areas.sh`); every job runs only when its area changed. Dashed
-boxes run only at night, on `main` or on a manual run, not on pull requests (requirement 129).
+boxes run only weekly, on `main` or on a manual run, not on pull requests (requirement 129).
 
 ```mermaid
 flowchart LR
@@ -89,7 +89,7 @@ flowchart LR
     report[Test report]
     sonar[Quality · SonarQube]
     result{{CI · result}}
-    nightly[CI · nightly report<br/>issue on failure]
+    weekly[CI · weekly report<br/>issue on failure]
 
     changes --> compile & frontend & desktop & mobile & android & ios & shell & licenses
     compile --> unit & integration & checks & desktopLocal
@@ -101,10 +101,10 @@ flowchart LR
     unit & integration --> sonar
     unit & integration & checks & frontend & desktop & desktopLocal & shell & licenses --> result
     e2e & browsers & scenarios & accessLog & report & sonar --> result
-    result --> nightly
+    result --> weekly
 
     classDef offPr stroke-dasharray: 5 5
-    class ios,browsers,scenarios,sonar,nightly offPr
+    class ios,browsers,scenarios,sonar,weekly offPr
 ```
 
 - `CI · result` is the one check to require on `main`: it fails when a job it needs failed; skipped jobs count as passed.
@@ -112,7 +112,7 @@ flowchart LR
 - `Mobile · iOS` runs only when `mobile/ios/` changed or everything runs; `Mobile · Android` is skipped with the
   repository variable `CI_LOCAL_NO_ANDROID_SDK=true`.
 - `Quality · SonarQube` also needs the repository variable `SONAR_ENABLED=true`.
-- `CI · nightly report` opens an issue when the nightly run fails, comments while it stays red and closes it when it is
+- `CI · weekly report` opens an issue when the weekly run fails, comments while it stays red and closes it when it is
   green again.
 - A newer push to the same branch cancels the running build (`concurrency`).
 

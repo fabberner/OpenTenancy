@@ -123,7 +123,7 @@ The Keycloak dev realm (`infra/keycloak/realm-opentenancy.json`) contains these 
 A user can have several staff roles; the permissions add up (matrix in `RolePermissions`). Sensitive personal data (e.g. date of birth, ID card) is visible to administrators, property managers and clerks only. Details: in-app help, chapter "Users and roles".
 
 ## Continuous integration
-`.github/workflows/ci.yml` runs on every push to `main`, on pull requests and every night, in jobs per step and test kind (ADR-026):
+`.github/workflows/ci.yml` runs on every push to `main`, on pull requests and every Monday morning, in jobs per step and test kind (ADR-026):
 
 ```
 Backend · compile ──┬─ Backend · unit tests
@@ -132,16 +132,16 @@ Backend · compile ──┬─ Backend · unit tests
 Frontend · lint, unit tests and build
 Licenses · check
 Docker · images ──→ E2E · shard 1/3 │ 2/3 │ 3/3 ──→ E2E · access log check
-                └─→ E2E · browsers (Firefox, WebKit, phones; night and main only)
+                └─→ E2E · browsers (Firefox, WebKit, phones; weekly and main only)
 Test report (after all test jobs, also when they fail)
-CI · result (the one required check) ──→ CI · nightly report (night only)
+CI · result (the one required check) ──→ CI · weekly report (weekly run only)
 ```
 
 Pull requests run only the jobs of the areas they change (`.github/scripts/changed-areas.sh`, requirement 106). To
 save minutes (requirement 129) they run E2E in Chromium only; Firefox, WebKit and the phone profiles, SonarQube and –
-unless `mobile/ios/` changed – the iOS build (macOS, ten times the minutes) run at night and after each merge to
-`main`. Docker layers (`type=gha`) and the Playwright browsers are cached. A red nightly run opens or updates the
-issue "Nightly CI failed"; the next green night closes it.
+unless `mobile/ios/` changed – the iOS build (macOS, ten times the minutes) run weekly and after each merge to
+`main`. Docker layers (`type=gha`) and the Playwright browsers are cached. A red weekly run opens or updates the
+issue "Weekly CI failed"; the next green weekly run closes it.
 
 The check **Test report** shows the totals per test kind and every failed test with its message (also as a comment on
 pull requests); HTML reports and Playwright traces of failed jobs are uploaded as artifacts. Locally the same tests run
