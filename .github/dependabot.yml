@@ -1,6 +1,8 @@
 # Dependabot version updates: weekly on Monday morning, minor and patch updates of an ecosystem in one pull request,
 # major updates as single pull requests so they are taken on deliberately. Security updates come right away,
 # independent of this schedule (enabled in the repository settings).
+# Versions younger than seven days wait (cooldown): a manipulated package is usually noticed within days. Security
+# updates do not wait, so look at the age of their versions before merging.
 version: 2
 
 updates:
@@ -12,6 +14,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       gradle-minor-and-patch:
@@ -30,6 +34,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       npm-minor-and-patch:
@@ -47,6 +53,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     groups:
       help-pdf-minor-and-patch:
@@ -60,6 +68,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       desktop-minor-and-patch:
@@ -78,6 +88,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       mobile-minor-and-patch:
@@ -95,6 +107,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
     groups:
       actions-minor-and-patch:
         update-types: [minor, patch]
@@ -112,6 +126,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
     groups:
       docker-minor-and-patch:
         update-types: [minor, patch]
@@ -127,6 +143,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
     groups:
       compose-minor-and-patch:
         update-types: [minor, patch]
