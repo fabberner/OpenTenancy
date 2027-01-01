@@ -4,10 +4,10 @@
 # Liquibase 4.33 is the last version under Apache 2.0; 5.x is under the FSL (decision 285, requirement 097).
 liquibase = "4.33.0"
 spring-boot = "4.2.1"
-springdoc = "3.3.0"
-aws-sdk = "2.61.6"
+springdoc = "3.3.1"
+aws-sdk = "2.61.7"
 shedlock = "7.13.0"
-openhtmltopdf = "1.4.0"
+openhtmltopdf = "1.4.1"
 openpdf-fonts = "4.0.1"
 greenmail = "2.1.18"
 archunit = "1.5.1"
