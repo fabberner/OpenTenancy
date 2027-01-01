@@ -6,6 +6,7 @@ import {
   createTestCommunity,
   unitAccounts,
 } from './support/community-data';
+import { monthsDueThisYear } from './support/due-dates';
 import { USERS, login } from './support/login';
 import { archiveScenarioProperty } from './support/scenario-data';
 import { openTab } from './support/tabs';
@@ -149,14 +150,14 @@ test.describe('meetings', () => {
       await expect(page.getByTestId('budget-status')).toContainText('Active');
       await expect(page.getByTestId('monthly-W1')).toHaveText('€33.40');
 
-      // House money from December of the budget year to the current month: 33.40 a month for W1.
+      // House money from December of the budget year to the last month that is due: 33.40 a month for W1.
       const first = (await unitAccounts(page, community.id)).find((a) => a.unitName === 'W1')!;
       await page.goto(`/unit-accounts/${first.id}`);
       const houseMoney = page
         .getByTestId('unit-account-entries')
         .getByRole('row')
         .filter({ hasText: 'House money' });
-      await expect(houseMoney).toHaveCount(new Date().getMonth() + 2);
+      await expect(houseMoney).toHaveCount(1 + monthsDueThisYear());
       await expect(houseMoney.first()).toContainText('€33.40');
     } finally {
       if (community) {

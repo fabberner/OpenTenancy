@@ -72,7 +72,10 @@ export function formatMoney(value: number | null | undefined, language: string):
   if (value === null || value === undefined) {
     return '';
   }
-  return new Intl.NumberFormat(language, { style: 'currency', currency: 'EUR' }).format(value);
+  // Also −0, e.g. a balance of 0 shown with the opposite sign, is "0,00 €".
+  return new Intl.NumberFormat(language, { style: 'currency', currency: 'EUR' }).format(
+    value === 0 ? 0 : value,
+  );
 }
 
 /** The day of an instant in Europe/Berlin as ISO date (YYYY-MM-DD), e.g. the day a document came in. */

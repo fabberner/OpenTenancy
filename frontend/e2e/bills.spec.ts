@@ -114,9 +114,9 @@ test.describe('bills', () => {
     await login(page, USERS.readerA, '/accounting/bills');
 
     await byTestId(page, 'bill-filter-year').click();
-    await byTestId(page, 'bill-filter-year-2025').click();
+    await byTestId(page, `bill-filter-year-${new Date().getFullYear() - 1}`).click();
     await expect(byTestId(page, 'bills')).toContainText('Sach- und Haftpflichtversicherung');
-    // 2025 has more than one page of demo bills; the search finds the property tax bill.
+    // Last year has more than one page of demo bills; the search finds the property tax bill.
     await byTestId(page, 'bill-search').fill('Bezirkskasse');
     await expect(byTestId(page, 'bills')).toContainText('Bezirkskasse Musterstadt');
     await expect(byTestId(page, 'bill-add')).toHaveCount(0);

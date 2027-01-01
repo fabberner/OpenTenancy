@@ -12,7 +12,13 @@ old_image=ot-upgrade-test/postgres:18
 new_image=ot-upgrade-test/postgres:19
 project=ot-upgrade-test
 volume=${project}_db
-share=$(mktemp -d)
+# ot-backup refuses a share on the disk of the database. On Linux both would be on the disk of Docker, so the share lies in
+# memory there; on macOS the folder comes from another file system anyway.
+if [ "$(uname)" = Linux ] && [ -d /dev/shm ]; then
+    share=$(mktemp -d -p /dev/shm)
+else
+    share=$(mktemp -d)
+fi
 
 say() {
     printf '\n==> %s\n' "$*"
@@ -71,7 +77,7 @@ sql() {
 say "PostgreSQL 18 with data and a backup"
 start_db "$old_image"
 sql "create table upgrade_check (id int primary key, name text); insert into upgrade_check values (1, 'Lindenhof');"
-docker exec "$project-db" ot-backup init > /dev/null 2>&1 || fail "the first backup on 18 failed"
+output=$(docker exec "$project-db" ot-backup init 2>&1) || fail "the first backup on 18 failed: $output"
 [ "$(sql "show server_version_num" | cut -c1-2)" = 18 ] || fail "the old image is not PostgreSQL 18"
 docker stop "$project-db" > /dev/null
 
@@ -86,12 +92,12 @@ docker exec "$project-db" test -s /var/lib/postgresql/18/docker/UPGRADED || fail
 docker logs "$project-db" 2>&1 | grep -q "Upgraded to PostgreSQL 19" || fail "the log does not name the upgrade"
 
 say "The backup repository follows the new version"
-docker exec "$project-db" ot-backup init > /dev/null 2>&1 || fail "the backup after the upgrade failed"
+output=$(docker exec "$project-db" ot-backup init 2>&1) || fail "the backup after the upgrade failed: $output"
 info=$(docker exec "$project-db" gosu postgres pgbackrest --stanza=ot --output=json info)
 [ "$(printf '%s' "$info" | jq -r '[.[0].db[].version] | last')" = 19 ] || fail "the stanza was not upgraded"
 [ "$(printf '%s' "$info" | jq -r '.[0] | ([.db[].id] | max) == ([.backup[].database.id] | last)')" = true ] \
     || fail "no full backup of the new version"
-docker exec "$project-db" ot-backup check > /dev/null 2>&1 || fail "pgbackrest check fails after the upgrade"
+output=$(docker exec "$project-db" ot-backup check 2>&1) || fail "pgbackrest check fails after the upgrade: $output"
 
 say "A restart does not upgrade again"
 docker restart "$project-db" > /dev/null

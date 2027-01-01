@@ -14,6 +14,7 @@ import {
   createLeaseInUi,
   createPersonInUi,
   recordCashPaymentInUi,
+  rentDueOnTheFirst,
 } from '../support/scenario-steps';
 import { openTab } from '../support/tabs';
 
@@ -67,6 +68,7 @@ test.describe('S5 rights along the process', { tag: '@scenario' }, () => {
         advance: '150',
         total: '900.00',
       });
+      await rentDueOnTheFirst(page, leaseUrl);
       await expect(byTestId(page, 'lease-edit')).toBeVisible();
       await openTab(page, 'lease-tab-account');
       await expect(byTestId(page, 'account-balance-value')).toContainText('900.00');

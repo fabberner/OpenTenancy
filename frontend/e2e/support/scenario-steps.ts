@@ -1,5 +1,6 @@
 import { Page, expect } from '@playwright/test';
 
+import { callApiJson } from './api';
 import { openTab } from './tabs';
 import { chooseLoadedOption } from './select';
 
@@ -57,6 +58,23 @@ export async function createLeaseInUi(
   await page.getByTestId('lease-save').click();
   await expect(page.getByTestId('lease-reference')).toHaveText(/^M-\d{6}$/);
   return page.url();
+}
+
+/**
+ * The rent is due on the first of the month instead of the third working day, so the account shows the charge of the
+ * current month whatever day the scenario runs on. Reloads the lease.
+ */
+export async function rentDueOnTheFirst(page: Page, leaseUrl: string): Promise<void> {
+  const path = `/api/v1/leases/${leaseUrl.split('/').pop()}`;
+  const lease = await callApiJson<{ units: { id: number }[] }>(page, 'GET', path);
+  await callApiJson(page, 'PUT', path, {
+    ...lease,
+    unitIds: lease.units.map((unit) => unit.id),
+    steps: undefined,
+    rentDueRule: 'DAY_OF_MONTH',
+    rentDueDay: 1,
+  });
+  await page.goto(leaseUrl);
 }
 
 /** Records a cash payment on the lease account (accountant). */

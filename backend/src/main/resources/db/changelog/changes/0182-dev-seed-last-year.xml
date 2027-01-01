@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="0182-dev-seed-last-year" author="opentenancy" context="dev">
+        <comment>
+            The demo bills and heating readings written for 2025 (changesets 0027, 0048, 0052) belong to last year,
+            whatever year the demo data is created in, as the history of 0086 does: the two years before have final
+            statements, last year is open. The bills that 0098 derived from them follow. Invoice numbers stay, they only identify the bills. Water meters stay as well:
+            water is allocated by persons, and a reading on 31 December 2026 would be in the way of the move-out
+            reading of the demo lease ending on that day. Local development only.
+        </comment>
+        <sql splitStatements="false"><![CDATA[
+UPDATE bill b SET
+    invoice_date = least((b.invoice_date + s.shift)::date, current_date),
+    service_period_from = (b.service_period_from + s.shift)::date,
+    service_period_to = (b.service_period_to + s.shift)::date,
+    description = CASE b.invoice_number
+        WHEN 'V-2024-778' THEN 'Gebäudeversicherung ' || (s.year - 1) || '/' || right(s.year::text, 2)
+        WHEN 'V-2025-912' THEN 'Gebäudeversicherung ' || s.year || '/' || right((s.year + 1)::text, 2)
+        ELSE replace(b.description, ' 2025', ' ' || s.year) END
+FROM (SELECT y.year, make_interval(years => y.year - 2025) AS shift
+      FROM (SELECT extract(year FROM current_date)::int - 1 AS year) AS y) AS s,
+     organization o
+WHERE o.id = b.tenant_id AND o.name = 'Demo Property Management A' AND s.year > 2025
+  AND b.invoice_number IN ('GS-2025-4711', 'W-25-10023', 'A-2025-0815', 'V-2024-778', 'V-2025-912', 'HS-2025-12',
+                           'GS-2025-4712', 'A-2025-0816', 'G-2025-55120', 'HK-2025-207', 'WMD-2025-0815',
+                           'S-2025-55121');
+UPDATE meter_reading r SET reading_date = (r.reading_date + s.shift)::date
+FROM (SELECT make_interval(years => extract(year FROM current_date)::int - 1 - 2025) AS shift) AS s, meter m,
+     organization o
+WHERE m.id = r.meter_id AND (m.official_id LIKE 'HKV-%' OR m.official_id = 'WMZ-WW-LINDENHOF')
+  AND o.id = m.tenant_id AND o.name = 'Demo Property Management A'
+  AND r.reading_date IN (DATE '2025-01-01', DATE '2025-12-31') AND s.shift > interval '0';
+-- The bills that 0098 derived from them: water 32 % more expensive than the year before, one insurance bill twice.
+UPDATE bill b SET gross_amount = x.amount, apportionable_amount = x.amount
+FROM (SELECT n.id, round(sum(o.apportionable_amount) FILTER (WHERE o.service_period_from < n.service_period_from) * 1.32
+                         - coalesce(sum(o.apportionable_amount)
+                             FILTER (WHERE o.service_period_from = n.service_period_from AND o.id <> n.id), 0), 2)
+                    AS amount
+      FROM bill n
+      JOIN bill o ON o.property_id = n.property_id AND o.cost_type_id = n.cost_type_id
+                     AND o.service_period_from IN (n.service_period_from,
+                                                   (n.service_period_from - interval '1 year')::date)
+      WHERE n.invoice_number = 'W-NACH-' || (extract(year FROM current_date)::int - 1)
+      GROUP BY n.id) AS x
+WHERE b.id = x.id AND x.amount > 0;
+INSERT INTO bill (tenant_id, property_id, vendor_contact_id, cost_type_id, invoice_number, invoice_date,
+                  service_period_from, service_period_to, gross_amount, apportionable_amount, description)
+SELECT b.tenant_id, b.property_id, b.vendor_contact_id, b.cost_type_id, NULL, b.invoice_date + 5,
+       b.service_period_from, b.service_period_to, b.gross_amount, b.apportionable_amount,
+       'Versicherung (doppelt erfasst)'
+FROM bill b JOIN organization o ON o.id = b.tenant_id AND o.name = 'Demo Property Management A'
+WHERE b.invoice_number = 'V-2025-912'
+  AND NOT EXISTS (SELECT 1 FROM bill d WHERE d.property_id = b.property_id
+                  AND d.description = 'Versicherung (doppelt erfasst)');
+        ]]></sql>
+        <rollback/>
+    </changeSet>
+</databaseChangeLog>

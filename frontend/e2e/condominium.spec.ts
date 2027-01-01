@@ -4,6 +4,7 @@ import { openActor } from './support/actors';
 import { callApiJson } from './support/api';
 import { importCamt } from './support/camt';
 import { TestCommunity, createTestCommunity, unitAccounts } from './support/community-data';
+import { monthsDueThisYear } from './support/due-dates';
 import { USERS, login } from './support/login';
 import { archiveScenarioProperty } from './support/scenario-data';
 import { today } from './support/scenario-steps';
@@ -39,7 +40,9 @@ test.describe('condominium', () => {
     await openCommunityTab(page, 'Unit accounts');
     await page.getByRole('link', { name: 'W-000001' }).click();
     await expect(page.getByTestId('unit-account-title')).toContainText('W-000001');
-    await expect(page.getByTestId('unit-account-entries')).toContainText('House money');
+    if (monthsDueThisYear() > 0) {
+      await expect(page.getByTestId('unit-account-entries')).toContainText('House money');
+    }
     await expect(page.getByTestId('unit-account-entries')).toContainText('€295.00');
     await page.goBack();
 
@@ -137,7 +140,7 @@ test.describe('own community', () => {
   // Whole flows from the budget to the statement on a community of their own.
   test.describe.configure({ mode: 'serial', timeout: 180_000 });
   const year = new Date().getFullYear();
-  const month = new Date().getMonth() + 1;
+  const months = monthsDueThisYear();
   let community: TestCommunity | undefined;
 
   test.afterAll(async ({ browser }) => {
@@ -189,7 +192,7 @@ test.describe('own community', () => {
     expect((await activated).status()).toBe(200);
     await expect(page.getByTestId('budget-status')).toContainText('Active');
 
-    // The unit accounts carry the house money of every month from January to the current one.
+    // The unit accounts carry the house money of every month from January that is due.
     const accounts = await unitAccounts(page, created.id);
     const first = accounts.find((a) => a.unitName === 'W1')!;
     const second = accounts.find((a) => a.unitName === 'W2')!;
@@ -199,13 +202,15 @@ test.describe('own community', () => {
     await expect(page.getByTestId('unit-account-title')).toContainText(first.reference);
     const entries = page.getByTestId('unit-account-entries');
     const houseMoney = entries.getByRole('row').filter({ hasText: 'House money' });
-    await expect(houseMoney).toHaveCount(month);
+    await expect(houseMoney).toHaveCount(months);
     for (const row of await houseMoney.all()) {
       await expect(row).toContainText('€33.40');
     }
     await page.goto(`/unit-accounts/${second.id}`);
-    await expect(houseMoney).toHaveCount(month);
-    await expect(houseMoney.first()).toContainText('€33.30');
+    await expect(houseMoney).toHaveCount(months);
+    for (const row of await houseMoney.all()) {
+      await expect(row).toContainText('€33.30');
+    }
 
     // A transfer with the account reference into the community's account is allocated automatically; the payments
     // of the community's property offer its account for the import.

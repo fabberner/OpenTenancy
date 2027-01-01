@@ -1,5 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 
+import { dueThisMonth } from './support/due-dates';
 import { USERS, login } from './support/login';
 import { openTab } from './support/tabs';
 import { rowAction } from './support/more';
@@ -22,7 +23,10 @@ test.describe('charges', () => {
     // Generated on start: base rent, utility and heating prepayment of every month since the accounting start.
     await expect(charges).toContainText('Base rent');
     await expect(charges).toContainText('€610.00');
-    await expect(byTestId(page, 'account-balance')).toContainText('Open');
+    // Before the rent of the month is due, the payments of the demo data can exceed the charges.
+    await expect(byTestId(page, 'account-balance')).toContainText(
+      dueThisMonth() ? 'Open' : /Open|Credit/,
+    );
     // Accountants cannot change the lease itself.
     await expect(byTestId(page, 'lease-edit')).toHaveCount(0);
 

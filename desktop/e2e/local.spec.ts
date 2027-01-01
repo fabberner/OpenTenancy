@@ -53,7 +53,7 @@ async function launch(
   return EXECUTABLE
     ? electron.launch({ executablePath: EXECUTABLE, env: common })
     : electron.launch({
-        args: [join(__dirname, '..')],
+        args: ['-r', join(__dirname, 'keyring.cjs'), join(__dirname, '..')],
         env: { ...common, OT_DESKTOP_LOCAL_RESOURCES: RESOURCES },
       });
 }
@@ -192,6 +192,20 @@ async function openSettings(app: ElectronApplication, label: string, title: stri
   return page;
 }
 
+/** Clicks a button after which the app closes the settings window, sometimes before Playwright has finished the click. */
+async function clickAndClose(settings: Page, testId: string): Promise<void> {
+  const closed = settings.waitForEvent('close', { timeout: 60_000 });
+  const clicked = settings
+    .getByTestId(testId)
+    .click()
+    .catch((error: unknown) => {
+      if (!settings.isClosed()) {
+        throw error;
+      }
+    });
+  await Promise.all([closed, clicked]);
+}
+
 const openBackup = (app: ElectronApplication) => openSettings(app, 'Backup …', 'Backup');
 
 async function createProperty(page: Page, name: string): Promise<void> {
@@ -228,7 +242,7 @@ test('backs up encrypted and restores the data of that time (decision 294)', asy
   await settings.getByTestId('backup-password-repeat').fill('backup-password-1');
   await settings.getByTestId('backup-save').click();
   await expect(settings.getByTestId('backup-message')).toHaveText('Saved.');
-  await settings.getByTestId('backup-now').click();
+  await clickAndClose(settings, 'backup-now');
 
   // The app stops, backs up and starts again; the login stays.
   await backInTheApp(page);
@@ -243,7 +257,7 @@ test('backs up encrypted and restores the data of that time (decision 294)', asy
     'The password does not fit this backup.',
   );
   await restore.getByTestId('restore-password').fill('backup-password-1');
-  await restore.getByTestId('restore').click();
+  await clickAndClose(restore, 'restore');
 
   await backInTheApp(page);
   await page.goto(new URL('/properties', page.url()).toString());
@@ -258,7 +272,7 @@ test('backs up encrypted and restores the data of that time (decision 294)', asy
   await mail.getByTestId('mail-username').fill('anna');
   await mail.getByTestId('mail-password').fill('smtp-secret');
   await mail.getByTestId('mail-from').fill('anna@example.com');
-  await mail.getByTestId('mail-save').click();
+  await clickAndClose(mail, 'mail-save');
   await backInTheApp(page);
   const stored = JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8'));
   expect(stored.installations[0].mail).toMatchObject({
@@ -275,7 +289,7 @@ test('backs up encrypted and restores the data of that time (decision 294)', asy
     of.evaluate(() => (globalThis as { shown?: string[] }).shown?.at(-1) ?? '');
   chmodSync(backups, 0o500);
   const failing = await openBackup(app);
-  await failing.getByTestId('backup-now').click();
+  await clickAndClose(failing, 'backup-now');
   await backInTheApp(page);
   await expect.poll(() => lastMessage(app)).toMatch(/did not work: The app may not write there/);
   await expect((await openBackup(app)).getByTestId('backup-failure')).toContainText('did not work');
@@ -338,7 +352,7 @@ test('a database that does not start offers the restore (requirement 100)', asyn
   await expect(restore.getByTestId('backup-now')).toBeHidden();
   await expect(restore.getByTestId('backup-item')).toHaveCount(1);
   await restore.getByTestId('restore-password').fill('backup-password-1');
-  await restore.getByTestId('restore').click();
+  await clickAndClose(restore, 'restore');
 
   // The app starts with the data of the backup; the damaged folder is kept.
   await logIn(start, 'first-password-1');

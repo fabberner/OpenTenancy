@@ -184,4 +184,5 @@
     <include file="changes/0179-properties-outside-germany.xml" relativeToChangelogFile="true"/>
     <include file="changes/0180-dev-seed-phase-42.xml" relativeToChangelogFile="true"/>
     <include file="changes/0181-personal-documents.xml" relativeToChangelogFile="true"/>
+    <include file="changes/0182-dev-seed-last-year.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

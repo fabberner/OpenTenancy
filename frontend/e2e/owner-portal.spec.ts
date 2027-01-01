@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { monthsDueThisYear } from './support/due-dates';
 import { USERS, login } from './support/login';
 
 /** Requirement 032: owner.a (Olivia Ahorn, W1 of "WEG Ahornweg 5", chair of the advisory board) in the portal. */
@@ -34,7 +35,10 @@ test.describe('owner portal', { tag: '@mobile' }, () => {
     );
 
     await page.getByRole('link', { name: 'Show account' }).click();
-    await expect(page.getByTestId('portal-unit-account-entries')).toContainText('House money');
+    await expect(page.getByTestId('portal-unit-account-entries')).toContainText(
+      // In the first days of January only the payment is there.
+      monthsDueThisYear() > 0 ? 'House money' : 'Payment',
+    );
   });
 
   test('a tenant without ownership sees no properties', async ({ page }) => {
