@@ -194,8 +194,11 @@ test.describe('phone layout', { tag: '@mobile' }, () => {
           : null;
       });
       if (wide) problems.push(`${path} ${button}: ${wide}`);
-      await page.keyboard.press('Escape');
-      await expect(dialog).toHaveCount(0);
+      // An open list of suggestions in the dialog takes the first Escape.
+      await expect(async () => {
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0, { timeout: 1_000 });
+      }).toPass({ timeout: 15_000 });
     }
     expect(problems).toEqual([]);
   });

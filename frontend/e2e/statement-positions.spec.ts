@@ -78,11 +78,13 @@ test.describe('statement positions', () => {
       await expect(byTestId(page, 'rule-parts-error')).toBeVisible();
       await page.keyboard.press('Escape');
 
-      // The run of last year shows both cost types under the position.
+      // The run of 2025 (the year of the demo bills) shows both cost types under the position.
       await page.goto('/accounting/statements');
       await byTestId(page, 'run-add').click();
       await byTestId(page, 'run-property').click();
       await page.getByRole('option', { name: 'Wohnanlage Lindenhof' }).click();
+      await byTestId(page, 'run-from').fill('01/01/2025');
+      await byTestId(page, 'run-to').fill('31/12/2025');
       await byTestId(page, 'run-save').click();
       await expect(byTestId(page, 'run-title')).toContainText('Wohnanlage Lindenhof');
       // Requirement 147: the costs are step 3 of the flow.

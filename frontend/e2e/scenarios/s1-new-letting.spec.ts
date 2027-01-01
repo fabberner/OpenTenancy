@@ -17,6 +17,7 @@ import {
   createLeaseInUi,
   createPersonInUi,
   recordCashPaymentInUi,
+  rentDueOnTheFirst,
 } from '../support/scenario-steps';
 import { openTab } from '../support/tabs';
 
@@ -25,8 +26,8 @@ import { openTab } from '../support/tabs';
  * and writes the access letter, the new tenant registers and sees the rent due, the accountant records the
  * payment, the tenant sees the account settled; the reader only reads, organization B sees nothing.
  *
- * Hand-calculated: cold rent 750.00 + advance payment 150.00 = 900.00 due on the start date, the 1st of the current
- * month (the first charge is due on the start, decision 23); a payment of 900.00 settles it, balance 0.00.
+ * Hand-calculated: cold rent 750.00 + advance payment 150.00 = 900.00 due on the 1st of the current
+ * month (agreed in the lease); a payment of 900.00 settles it, balance 0.00.
  */
 test.describe('S1 new letting', { tag: '@scenario' }, () => {
   test.describe.configure({ mode: 'serial' });
@@ -83,6 +84,7 @@ test.describe('S1 new letting', { tag: '@scenario' }, () => {
         advance: '150',
         total: '900.00',
       });
+      await rentDueOnTheFirst(page, leaseUrl);
       await expect(byTestId(page, 'lease-status')).toHaveText('Ending');
       await openTab(page, 'lease-tab-account');
       await expect(byTestId(page, 'account-balance-value')).toContainText('900.00');
