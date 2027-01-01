@@ -18,6 +18,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import type { LocalSecrets } from './secrets';
+import { tarCommand } from './tar';
 
 /**
  * Backups of the local app (requirement 100, decision 294): after the database stopped cleanly, the database
@@ -94,7 +95,7 @@ export async function writeBackup(
   const length = Buffer.alloc(4);
   length.writeUInt32BE(header.length);
   const parts = ['database', 'documents'].filter((name) => existsSync(join(dataDir, name)));
-  const tar = spawn('tar', ['-czf', '-', '-C', dataDir, ...parts], {
+  const tar = spawn(tarCommand(), ['-czf', '-', '-C', dataDir, ...parts], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let errors = '';
@@ -201,7 +202,7 @@ export async function readBackup(
     if (!header) {
       throw new Error('Restore failed: the backup has no secrets');
     }
-    const tar = spawn('tar', ['-xzf', archive, '-C', target], {
+    const tar = spawn(tarCommand(), ['-xzf', archive, '-C', target], {
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     let errors = '';

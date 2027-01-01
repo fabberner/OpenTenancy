@@ -43,6 +43,7 @@ flowchart LR
 | `docs.yml` | Help and "What's new" updated with the UI; a new "What's new" entry links a pull request of `fabberner/OpenTenancyWebsite` | Skipped with the labels `no-docs` / `no-website`; the website check also for forks (the website repository is private) |
 | `cloc.yml` | Lines of code of the pull request | Not for Dependabot |
 | `cla.yml` | Contributor licence agreement signed | `pull_request_target`; re-run with the comment `recheck` |
+| `desktop-packages.yml` | Packages of the desktop app on macOS, Windows and Linux | Pull requests that change `desktop/`; called by `release.yml` |
 | `release.yml` | Jar, desktop packages, Android app, images, smoke test, GitHub release | Tags `v*` |
 
 Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Gradle, npm, GitHub Actions, Docker and Docker
