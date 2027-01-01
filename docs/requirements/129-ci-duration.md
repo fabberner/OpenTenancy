@@ -43,8 +43,8 @@ None (label `no-docs`); `docs/developer` CI page updated.
 None.
 
 ## Changed on 2027-01-01
-The nightly run became a weekly one (Monday, `23 2 * * 1`): `main` runs the same jobs after every merge, and every night
-would have used up the included Actions budget. The job is called `weekly-report`, the issue "Weekly CI failed".
+The nightly run became a weekly one (Monday, `23 2 * * 1`): `main` runs the same jobs after every merge.
+The job is called `weekly-report`, the issue "Weekly CI failed".
 
 ## Implementation notes (2026-12-01)
 - **`ci.yml`:**
