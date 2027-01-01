@@ -4,7 +4,7 @@ What is new in each version – the newest first. Bug fixes are not listed here.
 
 <!-- decision 579: one section per release, written when the release is made; the first public release sums up everything before it -->
 
-## December 2026 – Initial release (2026.12.0-alpha.14) {#2026-12-23-initial-release}
+## January 2027 – Initial release (2027.01.0-alpha.1) {#2027-01-01-initial-release}
 
 This is the first public version of OpenTenancy, an alpha version for trying out. It sums up what the application does today; the chapters of the help describe the features step by step. OpenTenancy is free software under the GNU Affero General Public License 3.0 (AGPL-3.0); **Your menu** › **About** links to the source of the running version.
 

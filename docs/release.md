@@ -37,7 +37,7 @@ Builds without a tag report `0.0.0-dev+<commit>`.
 
 1. **Checks:** the tag is a calendar version, the commit is on `main`, "What's new" names the version.
 2. **Backend jar:** built once with `APP_VERSION` (it does not depend on the architecture).
-3. **Images:** backend, frontend, postgres and installer for `linux/amd64` and `linux/arm64` with SBOM and provenance,
+3. **Images:** backend, frontend, postgres, installer and ocr for `linux/amd64` and `linux/arm64` with SBOM and provenance,
    pushed to `ghcr.io/<owner>/opentenancy-<image>:<version>-rc` (`<owner>` is the owner of the repository, `fabberner`). A version that exists already is refused.
 4. **Smoke test:** `infra/self-hosting/test/install-test.sh` installs the `amd64` candidates with `setup.sh` (no
    questions, Mailpit as SMTP server) and checks ports, the Keycloak administration, a restart, the reported version
@@ -70,12 +70,12 @@ docker buildx build --builder ot-multiarch --platform linux/amd64,linux/arm64 \
 
 ## Access to the images
 
-The images are public since the publication (requirement 101); installations pull them without login. Before, they
+The images are public from the first release on (requirement 101); installations pull them without login. Before, they
 were private (decision 249) and installations logged in with a read-only token.
 
 ## Checked before the first release (requirement 091)
 
-The workflow has not run on GitHub yet (Actions blocked until December 2026). It was checked locally on 2026-11-30:
+The workflow has not run on GitHub yet (state of 2027-01-01). It was checked locally on 2026-11-30:
 
 | Check | How | Result |
 |---|---|---|
@@ -96,11 +96,11 @@ The workflow has not run on GitHub yet (Actions blocked until December 2026). It
 
 1. GitHub Actions works again, and a full CI run on `main` is green, including "E2E · browsers" and "Security · …".
 2. "What's new" has the heading with the version of the tag in both languages (now
-   `## December 2026 – Initial release (2026.12.0-alpha.14)`), merged to `main`.
+   `## January 2027 – Initial release (2027.01.0-alpha.1)`), merged to `main`.
 3. Tag and push (see "Checklist" above). Watch the run; if a step fails, see "When it fails".
 4. After the run:
-   - GHCR lists the four packages with `2026.12.0-alpha.1`, `2026.12-alpha` and the `-rc` tag;
-   - they are **public** (package settings), so installations pull them without a login;
+   - GHCR lists the five packages (backend, frontend, postgres, installer, ocr) with `2027.01.0-alpha.1`, `2027.01-alpha` and the `-rc` tag;
+   - they are **public**: set each one in its package settings once after the first release, so installations pull them without a login;
    - the GitHub release is a pre-release with the notes.
-5. **Test installation:** run `./update.sh 2026.12.0-alpha.1` in the installation folder; without a backup target add
+5. **Test installation:** run `./update.sh 2027.01.0-alpha.1` in the installation folder; without a backup target add
    `--without-backup` (after a manual `pg_dump`) or configure a target first.
