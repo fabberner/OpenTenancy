@@ -111,6 +111,33 @@ describe('site inspection offline (requirement 179, ADR-053)', () => {
     expect(await store.photo('p1')).toBeDefined();
   });
 
+  it('keeps photos as bytes, which Safari also stores in private windows, and reads older blobs', async () => {
+    const factory = new IDBFactory();
+    const photos = new OfflineStore(factory);
+    const photo = { clientId: 'p1', inspectionId: 7, itemClientId: 'a' };
+    await photos.putPhoto({ ...photo, blob: new Blob(['jpeg'], { type: 'image/jpeg' }) });
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = factory.open('ot-site-inspections', 1);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const table = () => db.transaction('photos', 'readwrite').objectStore('photos');
+    const raw = await new Promise<Record<string, unknown>>((resolve) => {
+      const request = table().get('p1');
+      request.onsuccess = () => resolve(request.result);
+    });
+    expect(raw['blob']).toBeUndefined();
+    expect(raw['type']).toBe('image/jpeg');
+    const read = (await photos.photo('p1'))!.blob;
+    expect(read.type).toBe('image/jpeg');
+    expect(await read.text()).toBe('jpeg');
+
+    await new Promise((resolve) => {
+      table().put({ ...photo, clientId: 'p0', blob: new Blob(['old']) }).onsuccess = resolve;
+    });
+    expect((await photos.photos(7)).map((p) => p.clientId)).toEqual(['p0', 'p1']);
+    expect((await photos.photo('p0'))!.blob).toBeDefined();
+  });
+
   it('keeps a change made while the previous one is being sent', async () => {
     const api = fakeApi();
     await change(store, 'a', 'OK');

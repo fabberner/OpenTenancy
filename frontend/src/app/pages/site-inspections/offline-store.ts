@@ -51,6 +51,21 @@ export interface StoredPhoto {
   readonly blob: Blob;
 }
 
+/**
+ * The photo as kept in IndexedDB: its bytes, because Safari refuses blobs there in private windows. Photos stored by
+ * an earlier version still have the blob.
+ */
+type PhotoRecord = Omit<StoredPhoto, 'blob'> &
+  ({ readonly bytes: ArrayBuffer; readonly type: string } | { readonly blob: Blob });
+
+function toStoredPhoto(record: PhotoRecord): StoredPhoto {
+  if ('blob' in record) {
+    return record;
+  }
+  const { bytes, type, ...photo } = record;
+  return { ...photo, blob: new Blob([bytes], { type }) };
+}
+
 const DB_NAME = 'ot-site-inspections';
 const INSPECTIONS = 'inspections';
 const PHOTOS = 'photos';
@@ -166,17 +181,23 @@ export class OfflineStore {
   }
 
   async putPhoto(photo: StoredPhoto): Promise<void> {
-    await this.request(PHOTOS, 'readwrite', (s) => s.put(photo));
+    const { blob, ...rest } = photo;
+    const record: PhotoRecord = { ...rest, bytes: await blob.arrayBuffer(), type: blob.type };
+    await this.request(PHOTOS, 'readwrite', (s) => s.put(record));
   }
 
   async photo(clientId: string): Promise<StoredPhoto | undefined> {
-    return this.request<StoredPhoto | undefined>(PHOTOS, 'readonly', (s) => s.get(clientId));
+    const record = await this.request<PhotoRecord | undefined>(PHOTOS, 'readonly', (s) =>
+      s.get(clientId),
+    );
+    return record && toStoredPhoto(record);
   }
 
   async photos(inspectionId: number): Promise<StoredPhoto[]> {
-    return this.request<StoredPhoto[]>(PHOTOS, 'readonly', (s) =>
+    const records = await this.request<PhotoRecord[]>(PHOTOS, 'readonly', (s) =>
       s.index('inspectionId').getAll(inspectionId),
     );
+    return records.map(toStoredPhoto);
   }
 
   async deletePhoto(clientId: string): Promise<void> {
