@@ -53,7 +53,7 @@ async function launch(
   return EXECUTABLE
     ? electron.launch({ executablePath: EXECUTABLE, env: common })
     : electron.launch({
-        args: [join(__dirname, '..')],
+        args: ['-r', join(__dirname, 'keyring.cjs'), join(__dirname, '..')],
         env: { ...common, OT_DESKTOP_LOCAL_RESOURCES: RESOURCES },
       });
 }
