@@ -39,6 +39,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-read-only: true
+      # setup.sh asks for 10 GB of free disk space; after building the images the runner has about 9 GB left. The
+      # Android SDK and .NET of the runner are not needed here.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          df -h /
       - name: Backup test (builds the images)
         run: infra/self-hosting/test/backup-test.sh
       # Reuses the images the backup test built.
