@@ -154,6 +154,8 @@ services:
     image: opentenancy/backend:local
     environment:
       DB_URL: jdbc:postgresql://db:5432/opentenancy
+      # Profile "dev" adds the demo data made in Java (pictures, processes, portal requests), as with bootRun.
+      SPRING_PROFILES_ACTIVE: dev
       # Demo organizations matching the Keycloak dev realm.
       MIGRATION_CONTEXTS: main,dev
       OIDC_ISSUER_URI: http://localhost:8180/realms/opentenancy
