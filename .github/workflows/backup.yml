@@ -50,6 +50,9 @@ jobs:
       # Reuses the images the backup test built.
       - name: Update test
         run: SKIP_BUILD=1 infra/self-hosting/test/update-test.sh
+      # Uses the database image the backup test built.
+      - name: Backup service without a target
+        run: SKIP_BUILD=1 infra/images/postgres/test/status-test.sh
       # Major upgrade of the database image (requirement 102): builds the images of PostgreSQL 18 and 19.
       - name: PostgreSQL major upgrade test
         run: infra/images/postgres/test/upgrade-test.sh

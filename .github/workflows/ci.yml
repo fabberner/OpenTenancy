@@ -441,7 +441,7 @@ jobs:
             images/installer/install.sh \
             images/postgres/initdb/01-roles.sh images/postgres/bin/ot-entrypoint images/postgres/bin/ot-backup \
             images/postgres/bin/ot-backup-env.sh images/postgres/bin/ot-backup-lib.sh images/postgres/test/lib-test.sh \
-            images/postgres/bin/ot-upgrade images/postgres/test/upgrade-test.sh
+            images/postgres/bin/ot-upgrade images/postgres/test/upgrade-test.sh images/postgres/test/status-test.sh
       - name: Machine check and secrets of lib.sh
         run: infra/self-hosting/test/lib-test.sh
       - name: Date logic of the backup jobs

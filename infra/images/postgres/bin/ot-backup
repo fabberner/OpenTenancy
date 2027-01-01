@@ -128,6 +128,11 @@ needs_full_backup() {
 }
 
 job_init() {
+    # Without a target there is nothing to prepare, but the health check of the container waits for the status file.
+    # The schedule writes it only every ten minutes, as long as setup.sh waits at most.
+    if [ "$BACKUP_TARGET" = none ]; then
+        job_status
+    fi
     require_target init
     wait_for_db || { log init failed "The database does not answer."; return 1; }
     ensure_stanza
