@@ -39,8 +39,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class CondominiumIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final int YEAR = TODAY.getYear();
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final int year = today.getYear();
 
     @Autowired
     private MockMvcTester mvc;
@@ -90,7 +91,7 @@ class CondominiumIntegrationTest {
         community = id(post(clerk, "/api/v1/properties/" + propertyId + "/community", """
                 {"name": "WEG Ahornweg 5", "totalShares": 1000, "votingPrinciple": "HEAD",
                  "managementStart": "%d-01-01"}
-                """.formatted(YEAR)));
+                """.formatted(year)));
     }
 
     @Test
@@ -98,9 +99,9 @@ class CondominiumIntegrationTest {
         owners();
         long reserve = ((Number) JsonPath.read(body(post(clerk, "/api/v1/communities/" + community + "/reserves", """
                 {"name": "Erhaltungsrücklage", "openingBalance": 20000.00, "openingDate": "%d-01-01"}
-                """.formatted(YEAR))), "$.id")).longValue();
+                """.formatted(year))), "$.id")).longValue();
         long budget = id(post(clerk, "/api/v1/communities/" + community + "/budgets",
-                "{\"year\": " + YEAR + "}"));
+                "{\"year\": " + year + "}"));
         String details = body(put(clerk, "/api/v1/budgets/" + budget + "/lines", """
                 {"version": 0, "lines": [
                   {"kind": "COST", "costTypeId": %1$d, "amount": 2400.00, "allocationKey": "CO_OWNERSHIP_SHARE"},
@@ -117,13 +118,13 @@ class CondominiumIntegrationTest {
         // Clerks prepare, accountants and managers activate (decision 105).
         String activation = """
                 {"activeFrom": "%d-01", "resolutionDate": "%d-01-01", "resolutionReference": "1/%d", "version": 1}
-                """.formatted(YEAR, YEAR, YEAR);
+                """.formatted(year, year, year);
         assertThat(post(clerk, "/api/v1/budgets/" + budget + "/activation", activation))
                 .hasStatus(HttpStatus.FORBIDDEN);
         assertThat(post(accountant, "/api/v1/budgets/" + budget + "/activation", activation)).hasStatusOk()
                 .bodyJson().extractingPath("$.budget.status").isEqualTo("ACTIVE");
 
-        int months = YearMonth.from(TODAY).getMonthValue();
+        int months = YearMonth.from(today).getMonthValue();
         assertThat(houseMoneyCharges()).isEqualTo(4 * months);
         nightly.runNow(job);
         assertThat(houseMoneyCharges()).isEqualTo(4 * months);
@@ -147,7 +148,7 @@ class CondominiumIntegrationTest {
                  "counterpartyNameColumn": "Name", "counterpartyIbanColumn": "IBAN",
                  "purposeColumn": "Zweck"}}
                 """)).hasStatusOk();
-        String csv = "Datum;Betrag;Name;IBAN;Zweck\n" + TODAY.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+        String csv = "Datum;Betrag;Name;IBAN;Zweck\n" + today.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
                 + ";295,00;Erster Eigentümer;DE02120300000000202051;Hausgeld " + w1Reference + "\n";
         assertThat(mvc.post().uri("/api/v1/bank-accounts/" + bankAccount + "/imports")
                 .header(HttpHeaders.AUTHORIZATION, bearer(accountant)).multipart()
@@ -163,7 +164,7 @@ class CondominiumIntegrationTest {
         assertThat(post(accountant, "/api/v1/communities/" + community + "/special-levies", """
                 {"purpose": "Dachsanierung", "amount": 10000.00, "allocationKey": "CO_OWNERSHIP_SHARE",
                  "reserveId": %d, "dueDate": "%s", "resolutionDate": "%s"}
-                """.formatted(reserve, TODAY, TODAY))).hasStatus(HttpStatus.CREATED);
+                """.formatted(reserve, today, today))).hasStatus(HttpStatus.CREATED);
         assertThat(database.asOwner().select(CHARGE.AMOUNT).from(CHARGE)
                 .where(CHARGE.TENANT_ID.eq(tenant), CHARGE.TYPE.eq("SPECIAL_LEVY")).orderBy(CHARGE.UNIT_ACCOUNT_ID)
                 .fetch(CHARGE.AMOUNT)).extracting(Number::doubleValue).containsExactly(3000.0, 2500.0, 2500.0, 2000.0);
@@ -184,19 +185,19 @@ class CondominiumIntegrationTest {
         // Owner change of W4: the old account ends, a new one gets the charges from then on.
         assertThat(post(clerk, "/api/v1/communities/" + community + "/owner-changes", """
                 {"unitId": %d, "transferDate": "%s"}
-                """.formatted(units[3], TODAY.plusDays(1)))).hasStatusOk().bodyJson()
-                .extractingPath("$[?(@.unitName == 'W4')].validTo").asArray().contains(TODAY.toString());
+                """.formatted(units[3], today.plusDays(1)))).hasStatusOk().bodyJson()
+                .extractingPath("$[?(@.unitName == 'W4')].validTo").asArray().contains(today.toString());
     }
 
     @Test
     void activationNeedsCompleteSharesAndOwners() {
-        long budget = id(post(clerk, "/api/v1/communities/" + community + "/budgets", "{\"year\": " + YEAR + "}"));
+        long budget = id(post(clerk, "/api/v1/communities/" + community + "/budgets", "{\"year\": " + year + "}"));
         put(clerk, "/api/v1/budgets/" + budget + "/lines", """
                 {"version": 0, "lines": [{"kind": "FEE", "amount": 1200.00, "allocationKey": "UNITS"}]}
                 """);
         String activation = """
                 {"activeFrom": "%d-01", "resolutionDate": "%d-01-01", "version": 1}
-                """.formatted(YEAR, YEAR);
+                """.formatted(year, year);
         assertThat(post(manager, "/api/v1/budgets/" + budget + "/activation", activation))
                 .hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code").isEqualTo("UNIT_WITHOUT_OWNER");
 
@@ -234,13 +235,13 @@ class CondominiumIntegrationTest {
         ownership(dora, units[2], false);
         ownership(contact("Vierte", "Eigentümerin-Vier", null, null), units[3], false);
         // Last year's budget: its house money is overdue whatever the day.
-        long budget = id(post(clerk, "/api/v1/communities/" + community + "/budgets", "{\"year\": " + (YEAR - 1) + "}"));
+        long budget = id(post(clerk, "/api/v1/communities/" + community + "/budgets", "{\"year\": " + (year - 1) + "}"));
         assertThat(put(clerk, "/api/v1/budgets/" + budget + "/lines", """
                 {"version": 0, "lines": [{"kind": "FEE", "amount": 1200.00, "allocationKey": "UNITS"}]}
                 """)).hasStatusOk();
         assertThat(post(manager, "/api/v1/budgets/" + budget + "/activation", """
                 {"activeFrom": "%d-01", "resolutionDate": "%d-01-01", "version": 1}
-                """.formatted(YEAR - 1, YEAR - 1))).hasStatusOk();
+                """.formatted(year - 1, year - 1))).hasStatusOk();
         assertThat(post(accountant, "/api/v1/dunning-notices/proposals", "")).hasStatusOk();
         String drafts = body(get(accountant, "/api/v1/dunning-notices?status=DRAFT&size=100"));
 

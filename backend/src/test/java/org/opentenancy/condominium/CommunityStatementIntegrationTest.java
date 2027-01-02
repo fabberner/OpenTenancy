@@ -52,9 +52,10 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class CommunityStatementIntegrationTest {
 
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
     /** A complete past year, so all twelve months of house money are charged. */
-    private static final int YEAR = LocalDate.now(ZoneId.of("Europe/Berlin")).getYear() - 1;
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final int year = today.getYear() - 1;
 
     @Autowired
     private MockMvcTester mvc;
@@ -107,11 +108,11 @@ class CommunityStatementIntegrationTest {
         community = id(post(clerk, "/api/v1/properties/" + propertyId + "/community", """
                 {"name": "WEG Ahornweg 5", "totalShares": 1000, "votingPrinciple": "HEAD",
                  "managementStart": "%d-01-01"}
-                """.formatted(YEAR)));
+                """.formatted(year)));
         reserve = ((Number) JsonPath.read(body(post(clerk, "/api/v1/communities/" + community + "/reserves", """
                 {"name": "Erhaltungsrücklage", "openingBalance": 20000.00, "openingDate": "%d-01-01"}
-                """.formatted(YEAR))), "$.id")).longValue();
-        long budget = id(post(clerk, "/api/v1/communities/" + community + "/budgets", "{\"year\": " + YEAR + "}"));
+                """.formatted(year))), "$.id")).longValue();
+        long budget = id(post(clerk, "/api/v1/communities/" + community + "/budgets", "{\"year\": " + year + "}"));
         assertThat(put(clerk, "/api/v1/budgets/" + budget + "/lines", """
                 {"version": 0, "lines": [
                   {"kind": "COST", "costTypeId": %1$d, "amount": 2400.00, "allocationKey": "CO_OWNERSHIP_SHARE"},
@@ -123,20 +124,20 @@ class CommunityStatementIntegrationTest {
                 costType("BETRKV_11_LIGHTING"), reserve))).hasStatusOk();
         assertThat(post(accountant, "/api/v1/budgets/" + budget + "/activation", """
                 {"activeFrom": "%d-01", "resolutionDate": "%d-12-01", "version": 1}
-                """.formatted(YEAR, YEAR - 1))).hasStatusOk();
+                """.formatted(year, year - 1))).hasStatusOk();
 
         bankAccount = id(post(accountant, "/api/v1/bank-accounts", """
                 {"name": "Hausgeldkonto", "iban": "DE89 3704 0044 0532 0130 00"}
                 """));
         assertThat(post(clerk, "/api/v1/communities/" + community + "/bank-accounts", """
                 {"bankAccountId": %d, "openingBalance": 20000.00, "openingDate": "%d-01-01"}
-                """.formatted(bankAccount, YEAR))).hasStatusOk();
+                """.formatted(bankAccount, year))).hasStatusOk();
 
         DSLContext owner = database.asOwner();
-        paidBill("BETRKV_13_INSURANCE", "2400.00", "2400.00", null, LocalDate.of(YEAR, 2, 14), false);
-        paidBill("BETRKV_14_CARETAKER", "4000.00", "4000.00", "4000.00", LocalDate.of(YEAR, 3, 31), false);
-        paidBill("BETRKV_11_LIGHTING", "1400.00", "1400.00", null, LocalDate.of(YEAR, 4, 30), false);
-        paidBill("BETRKV_17_OTHER", "5000.00", "0.00", null, LocalDate.of(YEAR, 5, 20), true);
+        paidBill("BETRKV_13_INSURANCE", "2400.00", "2400.00", null, LocalDate.of(year, 2, 14), false);
+        paidBill("BETRKV_14_CARETAKER", "4000.00", "4000.00", "4000.00", LocalDate.of(year, 3, 31), false);
+        paidBill("BETRKV_11_LIGHTING", "1400.00", "1400.00", null, LocalDate.of(year, 4, 30), false);
+        paidBill("BETRKV_17_OTHER", "5000.00", "0.00", null, LocalDate.of(year, 5, 20), true);
         // House money: W1–W3 paid all twelve months, W4 eleven (December's 205.00 stays open).
         owner.select(CHARGE.ID, CHARGE.AMOUNT, CHARGE.UNIT_ACCOUNT_ID, CHARGE.PERIOD_FROM, UNIT_ACCOUNT.UNIT_ID)
                 .from(CHARGE).join(UNIT_ACCOUNT).on(UNIT_ACCOUNT.ID.eq(CHARGE.UNIT_ACCOUNT_ID))
@@ -160,10 +161,10 @@ class CommunityStatementIntegrationTest {
     @Test
     void referenceExampleFromBillsAndPaymentsToSettlementCharges() throws IOException {
         TestUser reader = database.createUser(tenant, "READONLY");
-        assertThat(post(reader, "/api/v1/communities/" + community + "/statements", "{\"year\": " + YEAR + "}"))
+        assertThat(post(reader, "/api/v1/communities/" + community + "/statements", "{\"year\": " + year + "}"))
                 .hasStatus(HttpStatus.FORBIDDEN);
         MvcTestResult created = post(clerk, "/api/v1/communities/" + community + "/statements",
-                "{\"year\": " + YEAR + "}");
+                "{\"year\": " + year + "}");
         assertThat(created).hasStatus(HttpStatus.CREATED);
         String json = body(created);
         long id = ((Number) JsonPath.read(json, "$.statement.id")).longValue();
@@ -192,7 +193,7 @@ class CommunityStatementIntegrationTest {
         // A payment of the community account without bill is a bank difference: an error that blocks finalizing.
         DSLContext owner = database.asOwner();
         long stray = owner.insertInto(PAYMENT).set(PAYMENT.TENANT_ID, tenant).set(PAYMENT.BANK_ACCOUNT_ID, bankAccount)
-                .set(PAYMENT.BOOKING_DATE, LocalDate.of(YEAR, 6, 1)).set(PAYMENT.AMOUNT, new BigDecimal("100.00"))
+                .set(PAYMENT.BOOKING_DATE, LocalDate.of(year, 6, 1)).set(PAYMENT.AMOUNT, new BigDecimal("100.00"))
                 .set(PAYMENT.DIRECTION, "OUT").set(PAYMENT.SOURCE, "MANUAL").set(PAYMENT.STATUS, "OPEN")
                 .returning(PAYMENT.ID).fetchSingle(PAYMENT.ID);
         String recalculated = body(post(clerk, "/api/v1/community-statements/" + id + "/calculation",
@@ -201,7 +202,7 @@ class CommunityStatementIntegrationTest {
                 .containsExactly(100.0);
         String finalization = """
                 {"resolutionDate": "%s", "resolutionReference": "TOP 3", "version": 2}
-                """.formatted(TODAY);
+                """.formatted(today);
         assertThat(post(clerk, "/api/v1/community-statements/" + id + "/finalization", finalization))
                 .hasStatus(HttpStatus.FORBIDDEN);
         assertThat(post(accountant, "/api/v1/community-statements/" + id + "/finalization", finalization))
@@ -220,9 +221,9 @@ class CommunityStatementIntegrationTest {
         // Finalizing charges the settlements to the unit accounts, due 30 days after the resolution.
         String finalJson = body(post(accountant, "/api/v1/community-statements/" + id + "/finalization", """
                 {"resolutionDate": "%s", "resolutionReference": "TOP 3", "version": 3}
-                """.formatted(TODAY)));
+                """.formatted(today)));
         assertThat(JsonPath.<String>read(finalJson, "$.statement.status")).isEqualTo("FINAL");
-        assertThat(JsonPath.<String>read(finalJson, "$.settlementDueDate")).isEqualTo(TODAY.plusDays(30).toString());
+        assertThat(JsonPath.<String>read(finalJson, "$.settlementDueDate")).isEqualTo(today.plusDays(30).toString());
         assertThat(JsonPath.<List<Object>>read(finalJson, "$.units[*].documentId")).doesNotContainNull();
         assertThat(JsonPath.<Object>read(finalJson, "$.documentId")).isNotNull();
         Map<Long, BigDecimal> settlements = owner.select(UNIT_ACCOUNT.UNIT_ID, CHARGE.AMOUNT).from(CHARGE)
@@ -257,9 +258,9 @@ class CommunityStatementIntegrationTest {
                 .hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
                 .isEqualTo("COMMUNITY_STATEMENT_NOT_DRAFT");
         String correction = body(post(clerk, "/api/v1/communities/" + community + "/statements",
-                "{\"year\": " + YEAR + "}"));
+                "{\"year\": " + year + "}"));
         assertThat(JsonPath.<Boolean>read(correction, "$.statement.correction")).isTrue();
-        assertThat(post(clerk, "/api/v1/communities/" + community + "/statements", "{\"year\": " + YEAR + "}"))
+        assertThat(post(clerk, "/api/v1/communities/" + community + "/statements", "{\"year\": " + year + "}"))
                 .hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
                 .isEqualTo("COMMUNITY_STATEMENT_EXISTS");
 
@@ -279,7 +280,7 @@ class CommunityStatementIntegrationTest {
     @Test
     void ownerChangeChargesTheOwnerAtTheResolution() {
         DSLContext owner = database.asOwner();
-        LocalDate transfer = LocalDate.of(YEAR, 7, 1);
+        LocalDate transfer = LocalDate.of(year, 7, 1);
         long oldAccount = owner.select(UNIT_ACCOUNT.ID).from(UNIT_ACCOUNT).where(UNIT_ACCOUNT.UNIT_ID.eq(units[1]))
                 .fetchSingle(UNIT_ACCOUNT.ID);
         owner.update(UNIT_ACCOUNT).set(UNIT_ACCOUNT.VALID_TO, transfer.minusDays(1))
@@ -311,7 +312,7 @@ class CommunityStatementIntegrationTest {
         owner.deleteFrom(PAYMENT_ALLOCATION).where(PAYMENT_ALLOCATION.PAYMENT_ID.eq(december)).execute();
         owner.deleteFrom(PAYMENT).where(PAYMENT.ID.eq(december)).execute();
 
-        String json = body(post(clerk, "/api/v1/communities/" + community + "/statements", "{\"year\": " + YEAR + "}"));
+        String json = body(post(clerk, "/api/v1/communities/" + community + "/statements", "{\"year\": " + year + "}"));
         long id = ((Number) JsonPath.read(json, "$.statement.id")).longValue();
 
         assertThat(JsonPath.<Double>read(json, "$.units[1].allocatedTotal")).isEqualTo(3150.0);
@@ -329,7 +330,7 @@ class CommunityStatementIntegrationTest {
 
         assertThat(post(accountant, "/api/v1/community-statements/" + id + "/finalization", """
                 {"resolutionDate": "%s", "resolutionReference": "TOP 3", "version": 1}
-                """.formatted(TODAY))).hasStatusOk();
+                """.formatted(today))).hasStatusOk();
         Map<Long, BigDecimal> settlements = owner.select(CHARGE.UNIT_ACCOUNT_ID, CHARGE.AMOUNT).from(CHARGE)
                 .where(CHARGE.TENANT_ID.eq(tenant), CHARGE.TYPE.eq("SETTLEMENT"),
                         CHARGE.UNIT_ACCOUNT_ID.in(oldAccount, newAccount))
@@ -345,15 +346,15 @@ class CommunityStatementIntegrationTest {
                 """));
         DSLContext owner = database.asOwner();
         long payment = owner.insertInto(PAYMENT).set(PAYMENT.TENANT_ID, tenant).set(PAYMENT.BANK_ACCOUNT_ID, other)
-                .set(PAYMENT.BOOKING_DATE, LocalDate.of(YEAR, 7, 1)).set(PAYMENT.AMOUNT, new BigDecimal("300.00"))
+                .set(PAYMENT.BOOKING_DATE, LocalDate.of(year, 7, 1)).set(PAYMENT.AMOUNT, new BigDecimal("300.00"))
                 .set(PAYMENT.DIRECTION, "OUT").set(PAYMENT.SOURCE, "MANUAL").set(PAYMENT.STATUS, "ALLOCATED")
                 .returning(PAYMENT.ID).fetchSingle(PAYMENT.ID);
-        insertBill("BETRKV_10_GARDEN", "300.00", "300.00", null, LocalDate.of(YEAR, 6, 20), payment,
-                LocalDate.of(YEAR, 7, 1), null);
-        insertBill("BETRKV_09_BUILDING_CLEANING", "450.00", "450.00", "450.00", LocalDate.of(YEAR, 12, 15), null,
+        insertBill("BETRKV_10_GARDEN", "300.00", "300.00", null, LocalDate.of(year, 6, 20), payment,
+                LocalDate.of(year, 7, 1), null);
+        insertBill("BETRKV_09_BUILDING_CLEANING", "450.00", "450.00", "450.00", LocalDate.of(year, 12, 15), null,
                 null, null);
 
-        String json = body(post(clerk, "/api/v1/communities/" + community + "/statements", "{\"year\": " + YEAR + "}"));
+        String json = body(post(clerk, "/api/v1/communities/" + community + "/statements", "{\"year\": " + year + "}"));
 
         assertThat(JsonPath.<List<String>>read(json, "$.checks[*].code"))
                 .contains("BILL_OTHER_ACCOUNT", "UNPAID_BILLS");
@@ -373,19 +374,19 @@ class CommunityStatementIntegrationTest {
             long meter = id(post(manager, "/api/v1/properties/" + propertyId + "/meters", """
                     {"unitId": %d, "officialId": "HKV-%s", "type": "HEAT_COST_ALLOCATOR", "measurementUnit": "UNITS"}
                     """.formatted(units[i], UUID.randomUUID())));
-            reading(meter, LocalDate.of(YEAR, 1, 1), 0);
-            reading(meter, LocalDate.of(YEAR, 12, 31), consumption[i]);
+            reading(meter, LocalDate.of(year, 1, 1), 0);
+            reading(meter, LocalDate.of(year, 12, 31), consumption[i]);
         }
         assertThat(post(accountant, "/api/v1/properties/" + propertyId + "/heating-setups", """
                 {"validFrom": "%d-01-01", "system": "HEATING", "fuel": "GAS",
                  "heatingMeterType": "HEAT_COST_ALLOCATOR", "heatingPercent": 70}
-                """.formatted(YEAR))).hasStatus(HttpStatus.CREATED);
+                """.formatted(year))).hasStatus(HttpStatus.CREATED);
         assertThat(post(manager, "/api/v1/properties/" + propertyId + "/allocation-rules", """
                 {"costTypeId": %d, "allocationKey": "HEATING_COSTS", "unitScope": "ALL", "validFrom": "%d-01-01"}
-                """.formatted(costType("BETRKV_04_HEATING"), YEAR))).hasStatus(HttpStatus.CREATED);
-        paidBill("BETRKV_04_HEATING", "1000.00", "1000.00", null, LocalDate.of(YEAR, 9, 30), false);
+                """.formatted(costType("BETRKV_04_HEATING"), year))).hasStatus(HttpStatus.CREATED);
+        paidBill("BETRKV_04_HEATING", "1000.00", "1000.00", null, LocalDate.of(year, 9, 30), false);
 
-        String json = body(post(clerk, "/api/v1/communities/" + community + "/statements", "{\"year\": " + YEAR + "}"));
+        String json = body(post(clerk, "/api/v1/communities/" + community + "/statements", "{\"year\": " + year + "}"));
 
         assertThat(JsonPath.<List<Double>>read(json, "$.lines[?(@.id == 'heating')].amount")).containsExactly(1000.0);
         assertThat(JsonPath.<List<Double>>read(json, "$.units[*].lines[?(@.lineId == 'heating')].amount"))
@@ -401,7 +402,7 @@ class CommunityStatementIntegrationTest {
         return GoldenText.values(Map.of("organization", organization),
                 GoldenText.dates("today", LocalDate.now(ZoneId.of("Europe/Berlin"))),
                 GoldenText.dates("resolved", LocalDate.now(ZoneId.of("Europe/Berlin")).plusDays(30)),
-                Map.of("year", String.valueOf(YEAR), "nextYear", String.valueOf(YEAR + 1)));
+                Map.of("year", String.valueOf(year), "nextYear", String.valueOf(year + 1)));
     }
 
     private static String pdfText(MvcTestResult pdf) throws IOException {

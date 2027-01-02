@@ -29,7 +29,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @IntegrationTest
 class OwnerPortalIntegrationTest {
 
-    private static final YearMonth MONTH = YearMonth.now(ZoneId.of("Europe/Berlin"));
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final YearMonth month = YearMonth.now(ZoneId.of("Europe/Berlin"));
 
     @Autowired
     private MockMvcTester mvc;
@@ -69,18 +70,18 @@ class OwnerPortalIntegrationTest {
         community = id(a.post(a.manager, "/api/v1/properties/" + a.propertyId + "/community", """
                 {"name": "WEG Lindenhof", "totalShares": 1000, "votingPrinciple": "HEAD",
                  "managementStart": "%s"}
-                """.formatted(MONTH.atDay(1))));
+                """.formatted(month.atDay(1))));
         long budget = id(a.post(a.manager, "/api/v1/communities/" + community + "/budgets",
-                "{\"year\": " + MONTH.getYear() + "}"));
+                "{\"year\": " + month.getYear() + "}"));
         assertThat(a.put(a.manager, "/api/v1/budgets/" + budget + "/lines", """
                 {"version": 0, "lines": [{"kind": "FEE", "amount": 3600.00, "allocationKey": "UNITS"}]}
                 """)).hasStatusOk();
         assertThat(a.post(a.manager, "/api/v1/budgets/" + budget + "/activation", """
                 {"activeFrom": "%s", "resolutionDate": "%s", "version": 1}
-                """.formatted(MONTH, MONTH.atDay(1)))).hasStatusOk();
+                """.formatted(month, month.atDay(1)))).hasStatusOk();
         assertThat(a.post(a.manager, "/api/v1/communities/" + community + "/advisory-board", """
                 {"contactId": %d, "chair": true, "validFrom": "%s"}
-                """.formatted(olga, MONTH.atDay(1)))).hasStatusOk();
+                """.formatted(olga, month.atDay(1)))).hasStatusOk();
         olgaLogin = a.portalLogin(olga);
         paulLogin = a.portalLogin(paul);
         jonasLogin = a.portalLogin(a.jonas);
@@ -171,8 +172,8 @@ class OwnerPortalIntegrationTest {
 
     @Test
     void onlyTheAdvisoryBoardSeesBillsAndTransactions() {
-        assertThat(a.get(olgaLogin, "/api/v1/portal/communities/" + community + "/audit?year=" + MONTH.getYear()))
-                .hasStatusOk().bodyJson().extractingPath("$.year").isEqualTo(MONTH.getYear());
+        assertThat(a.get(olgaLogin, "/api/v1/portal/communities/" + community + "/audit?year=" + month.getYear()))
+                .hasStatusOk().bodyJson().extractingPath("$.year").isEqualTo(month.getYear());
         assertThat(a.get(paulLogin, "/api/v1/portal/communities/" + community + "/audit"))
                 .hasStatus(HttpStatus.NOT_FOUND);
         assertThat(b.get(otherOwner, "/api/v1/portal/communities/" + community + "/audit"))
@@ -213,7 +214,7 @@ class OwnerPortalIntegrationTest {
         var accountant = database.createUser(a.tenant, "ACCOUNTANT");
         long statement = id(a.post(a.manager, "/api/v1/owner-statements", """
                 {"propertyId": %d, "periodFrom": "%s", "periodTo": "%s"}
-                """.formatted(a.propertyId, MONTH.atDay(1), MONTH.atEndOfMonth())));
+                """.formatted(a.propertyId, month.atDay(1), month.atEndOfMonth())));
         String shares = body(a.get(a.manager, "/api/v1/owner-statements/" + statement + "/shares"));
         assertThat(JsonPath.<List<Double>>read(shares, "$[?(@.ownerName == 'Owner, Olga')].expenses"))
                 .extracting(Number::doubleValue).containsExactly(100.0);

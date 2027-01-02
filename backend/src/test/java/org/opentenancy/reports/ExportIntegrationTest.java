@@ -33,8 +33,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class ExportIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final LocalDate START = YearMonth.from(TODAY).minusMonths(3).atDay(1);
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final LocalDate start = YearMonth.from(today).minusMonths(3).atDay(1);
 
     @Autowired
     private MockMvcTester mvc;
@@ -73,7 +74,7 @@ class ExportIntegrationTest {
                     {"propertyId": %d, "unitIds": [%d], "usage": "RESIDENTIAL", "startDate": "%s",
                      "rentType": "STANDARD", "parties": [{"contactId": %d, "role": "TENANT"}],
                      "rentComponents": [{"type": "BASE_RENT", "amount": 700.00}], "activate": true}
-                    """.formatted(propertyId, unit, START, contact)));
+                    """.formatted(propertyId, unit, start, contact)));
         }
     }
 
@@ -84,7 +85,7 @@ class ExportIntegrationTest {
 
         assertThat(result).hasStatusOk();
         assertThat(result.getResponse().getHeader(HttpHeaders.CONTENT_DISPOSITION))
-                .contains("rent-roll_" + TODAY + ".xlsx");
+                .contains("rent-roll_" + today + ".xlsx");
         try (ReadableWorkbook workbook = new ReadableWorkbook(new ByteArrayInputStream(
                 result.getResponse().getContentAsByteArray()));
                 var stream = workbook.getFirstSheet().openStream()) {
@@ -112,7 +113,7 @@ class ExportIntegrationTest {
         id(post(accountant, "/api/v1/bills", """
                 {"propertyId": %d, "costTypeId": %d, "invoiceDate": "%s", "grossAmount": 80.00,
                  "apportionableAmount": 0.00, "description": "=SUMME(A1)"}
-                """.formatted(propertyId, types.getFirst().longValue(), TODAY)));
+                """.formatted(propertyId, types.getFirst().longValue(), today)));
         assertThat(csv(get(accountant, "/api/v1/bills/export?format=CSV"))).contains("'=SUMME(A1)");
         assertThat(get(accountant, "/api/v1/payments/export?format=CSV")).hasStatusOk();
         assertThat(database.asOwner().fetchCount(REPORT_EXPORT, REPORT_EXPORT.TENANT_ID.eq(tenant))).isEqualTo(4);

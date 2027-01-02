@@ -31,8 +31,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class ChargeIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final LocalDate START = YearMonth.from(TODAY).minusMonths(3).atDay(1);
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final LocalDate start = YearMonth.from(today).minusMonths(3).atDay(1);
 
     @Autowired
     private MockMvcTester mvc;
@@ -102,7 +103,7 @@ class ChargeIntegrationTest {
     @Test
     void retroactiveChangesCreateCorrections() {
         long lease = createLease(manager, true);
-        LocalDate increase = START.plusMonths(1);
+        LocalDate increase = start.plusMonths(1);
 
         // Base rent 750.00 → 780.00 from the second month: +30.00 for each of the three months already charged.
         assertThat(post(manager, "/api/v1/leases/" + lease + "/rent-terms", """
@@ -114,7 +115,7 @@ class ChargeIntegrationTest {
         assertThat(corrections).hasSize(3).allSatisfy(a -> assertThat(a).isEqualByComparingTo("30.00"));
         assertThat(database.asOwner().select(CHARGE.DUE_DATE).from(CHARGE)
                 .where(CHARGE.LEASE_ID.eq(lease), CHARGE.ORIGIN.eq("CORRECTION")).fetch(CHARGE.DUE_DATE))
-                .containsOnly(TODAY);
+                .containsOnly(today);
 
         // Ending the lease at the end of the previous month removes the current month by negative corrections.
         int version = ((Number) JsonPath.read(body(get(manager, "/api/v1/leases/" + lease)), "$.version"))
@@ -122,11 +123,11 @@ class ChargeIntegrationTest {
         assertThat(put(manager, "/api/v1/leases/" + lease, """
                 {"unitIds": [%d], "usage": "RESIDENTIAL", "startDate": "%s", "endDate": "%s",
                  "rentType": "STANDARD", "version": %d}
-                """.formatted(unitId, START, YearMonth.from(TODAY).minusMonths(1).atEndOfMonth(), version)))
+                """.formatted(unitId, start, YearMonth.from(today).minusMonths(1).atEndOfMonth(), version)))
                 .hasStatusOk();
         BigDecimal currentMonth = database.asOwner().select(DSL.sum(CHARGE.AMOUNT)).from(CHARGE)
                 .where(CHARGE.LEASE_ID.eq(lease), CHARGE.TYPE.eq("RENT"),
-                        CHARGE.PERIOD_FROM.ge(YearMonth.from(TODAY).atDay(1)))
+                        CHARGE.PERIOD_FROM.ge(YearMonth.from(today).atDay(1)))
                 .fetchSingle().value1();
         assertThat(currentMonth).isEqualByComparingTo("0.00");
     }
@@ -143,17 +144,17 @@ class ChargeIntegrationTest {
         assertThat(put(manager, "/api/v1/leases/" + lease, """
                 {"unitIds": [%d], "usage": "RESIDENTIAL", "startDate": "%s", "rentType": "STANDARD",
                  "rentDueRule": "DAY_OF_MONTH", "rentDueDay": 31, "version": %d}
-                """.formatted(unitId, START, version))).hasStatus(HttpStatus.BAD_REQUEST);
+                """.formatted(unitId, start, version))).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(put(manager, "/api/v1/leases/" + lease, """
                 {"unitIds": [%d], "usage": "RESIDENTIAL", "startDate": "%s", "rentType": "STANDARD",
                  "rentDueRule": "LAST_DAY", "version": %d}
-                """.formatted(unitId, START, version))).hasStatusOk().bodyJson()
+                """.formatted(unitId, start, version))).hasStatusOk().bodyJson()
                 .extractingPath("$.rentDueRule").isEqualTo("LAST_DAY");
 
         List<LocalDate> after = dueDates(lease);
         assertThat(after.subList(0, after.size() - 1)).isEqualTo(before.subList(0, before.size() - 1));
         LocalDate current = before.getLast();
-        assertThat(after.getLast()).isEqualTo(current.isAfter(TODAY) ? YearMonth.from(TODAY).atEndOfMonth()
+        assertThat(after.getLast()).isEqualTo(current.isAfter(today) ? YearMonth.from(today).atEndOfMonth()
                 : current);
     }
 
@@ -181,13 +182,13 @@ class ChargeIntegrationTest {
         TestUser reader = database.createUser(tenant, "READONLY");
         String manual = """
                 {"amount": 85.50, "dueDate": "%s", "description": "Schlüsselersatz"}
-                """.formatted(TODAY);
+                """.formatted(today);
 
         long charge = id(post(accountant, charges(lease), manual));
         assertThat(get(accountant, charges(lease) + "?sort=dueDate,desc&size=100")).hasStatusOk();
         assertThat(put(accountant, charges(lease) + "/" + charge, """
                 {"amount": 90.00, "dueDate": "%s", "description": "Schlüsselersatz", "version": 0}
-                """.formatted(TODAY))).hasStatusOk().bodyJson().extractingPath("$.amount").isEqualTo(90.0);
+                """.formatted(today))).hasStatusOk().bodyJson().extractingPath("$.amount").isEqualTo(90.0);
         assertThat(post(reader, charges(lease), manual)).hasStatus(HttpStatus.FORBIDDEN);
 
         long generated = database.asOwner().select(CHARGE.ID).from(CHARGE)
@@ -207,8 +208,8 @@ class ChargeIntegrationTest {
         int version = ((Number) JsonPath.read(body(get(admin, "/api/v1/organization")), "$.version")).intValue();
         assertThat(put(admin, "/api/v1/organization", """
                 {"name": "Charges", "accountingStartDate": "%s", "version": %d}
-                """.formatted(TODAY, version))).hasStatusOk().bodyJson()
-                .extractingPath("$.accountingStartDate").isEqualTo(YearMonth.from(TODAY).atDay(1).toString());
+                """.formatted(today, version))).hasStatusOk().bodyJson()
+                .extractingPath("$.accountingStartDate").isEqualTo(YearMonth.from(today).atDay(1).toString());
 
         long lease = createLease(manager, true);
 
@@ -224,7 +225,7 @@ class ChargeIntegrationTest {
         TestUser otherManager = database.createUser(otherTenant, "MANAGER");
         setUp(otherManager);
         long otherLease = createLease(otherManager, true);
-        LocalDate currentMonth = YearMonth.from(TODAY).atDay(1);
+        LocalDate currentMonth = YearMonth.from(today).atDay(1);
         database.asOwner().deleteFrom(CHARGE).where(CHARGE.LEASE_ID.in(lease, otherLease),
                 CHARGE.PERIOD_FROM.ge(currentMonth)).execute();
 
@@ -243,7 +244,7 @@ class ChargeIntegrationTest {
                  "rentComponents": [{"type": "BASE_RENT", "amount": 750.00},
                                     {"type": "UTILITY_PREPAYMENT", "amount": 200.00}],
                  "deposit": {"type": "CASH", "amount": 2250.00}, "activate": %s}
-                """.formatted(propertyId, unitId, START, contactId, activate)));
+                """.formatted(propertyId, unitId, start, contactId, activate)));
     }
 
     /** A second activated lease of the same unit, after the first one could not overlap: a new unit. */

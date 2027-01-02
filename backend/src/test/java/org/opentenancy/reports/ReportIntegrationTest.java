@@ -30,8 +30,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class ReportIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final LocalDate START = YearMonth.from(TODAY).minusMonths(3).atDay(1);
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final LocalDate start = YearMonth.from(today).minusMonths(3).atDay(1);
 
     @Autowired
     private MockMvcTester mvc;
@@ -106,7 +107,7 @@ class ReportIntegrationTest {
 
     @Test
     void expectedRentAndArrears() {
-        // Nothing was paid: every rent charge since START is missing once it is past its due date plus 3 days.
+        // Nothing was paid: every rent charge since start is missing once it is past its due date plus 3 days.
         assertThat(get(accountant, "/api/v1/reports/rents/received?propertyId=" + propertyId)).bodyJson()
                 .satisfies(json -> {
                     json.assertThat().extractingPath("$.missingAfterDays").isEqualTo(3);
@@ -127,7 +128,7 @@ class ReportIntegrationTest {
 
     @Test
     void costReportsSplitByGroup() {
-        int year = TODAY.getYear();
+        int year = today.getYear();
         assertThat(get(clerk, "/api/v1/reports/costs/repairs?propertyId=" + propertyId)).bodyJson()
                 .satisfies(json -> {
                     json.assertThat().extractingPath("$.totals['" + year + "']").isEqualTo(1200.0);
@@ -182,7 +183,7 @@ class ReportIntegrationTest {
                  "rentType": "STANDARD", "parties": [{"contactId": %d, "role": "TENANT"}],
                  "rentComponents": [{"type": "BASE_RENT", "amount": 750.00},
                                     {"type": "UTILITY_PREPAYMENT", "amount": 200.00}], "activate": true}
-                """.formatted(propertyId, unit, START, contact)));
+                """.formatted(propertyId, unit, start, contact)));
     }
 
     private void bill(String costTypeCode, String gross, String apportionable) {
@@ -191,7 +192,7 @@ class ReportIntegrationTest {
         id(post(accountant, "/api/v1/bills", """
                 {"propertyId": %d, "costTypeId": %d, "invoiceDate": "%s", "grossAmount": %s,
                  "apportionableAmount": %s}
-                """.formatted(propertyId, ids.getFirst().longValue(), TODAY.withDayOfMonth(1), gross,
+                """.formatted(propertyId, ids.getFirst().longValue(), today.withDayOfMonth(1), gross,
                 apportionable)));
     }
 

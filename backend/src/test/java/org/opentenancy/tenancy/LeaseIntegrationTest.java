@@ -34,8 +34,9 @@ class LeaseIntegrationTest {
     private static final String PROPERTIES = "/api/v1/properties";
     private static final String CONTACTS = "/api/v1/contacts";
     private static final String LEASES = "/api/v1/leases";
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final LocalDate START = TODAY.minusYears(2).withDayOfMonth(1);
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final LocalDate leaseStart = today.minusYears(2).withDayOfMonth(1);
 
     @Autowired
     private MockMvcTester mvc;
@@ -73,7 +74,7 @@ class LeaseIntegrationTest {
 
     @Test
     void createsAnActivatedLeaseWithAllPartsAndListsIt() {
-        MvcTestResult created = post(LEASES, lease(START, null, true, "2175.00", flat, garage));
+        MvcTestResult created = post(LEASES, lease(leaseStart, null, true, "2175.00", flat, garage));
         assertThat(created).hasStatus(HttpStatus.CREATED).bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$.reference").asString().matches("M-\\d{6}");
             json.assertThat().extractingPath("$.status").isEqualTo("ACTIVE");
@@ -119,21 +120,21 @@ class LeaseIntegrationTest {
 
     @Test
     void activatedLeasesOfAUnitMustNotOverlap() {
-        id(post(LEASES, lease(START, TODAY.plusMonths(1), true, null, flat)));
+        id(post(LEASES, lease(leaseStart, today.plusMonths(1), true, null, flat)));
 
-        assertValidationError(post(LEASES, lease(TODAY.plusMonths(1), null, true, null, flat)), "unitIds",
+        assertValidationError(post(LEASES, lease(today.plusMonths(1), null, true, null, flat)), "unitIds",
                 "UnitLeased");
-        long successor = id(post(LEASES, lease(TODAY.plusMonths(1).plusDays(1), null, true, null, flat)));
+        long successor = id(post(LEASES, lease(today.plusMonths(1).plusDays(1), null, true, null, flat)));
         assertThat(get(LEASES + "/" + successor)).bodyJson().extractingPath("$.status").isEqualTo("FUTURE");
 
-        long draft = id(post(LEASES, lease(START, null, false, null, flat)));
+        long draft = id(post(LEASES, lease(leaseStart, null, false, null, flat)));
         assertThat(get(LEASES + "/" + draft)).bodyJson().extractingPath("$.status").isEqualTo("DRAFT");
         assertValidationError(post(LEASES + "/" + draft + "/activate", "{\"version\": 0}"), "unitIds", "UnitLeased");
     }
 
     @Test
     void activationNeedsATenant() {
-        String withoutTenant = lease(START, null, true, null, flat).replace("\"role\": \"TENANT\"",
+        String withoutTenant = lease(leaseStart, null, true, null, flat).replace("\"role\": \"TENANT\"",
                 "\"role\": \"GUARANTOR\"");
         assertValidationError(post(LEASES, withoutTenant), "parties", "TenantRequired");
 
@@ -150,8 +151,8 @@ class LeaseIntegrationTest {
 
     @Test
     void rentTermsFollowEachOtherWithinTheLeasePeriod() {
-        long id = id(post(LEASES, lease(START, null, true, null, flat)));
-        LocalDate increase = START.plusYears(1);
+        long id = id(post(LEASES, lease(leaseStart, null, true, null, flat)));
+        LocalDate increase = leaseStart.plusYears(1);
 
         assertThat(post(LEASES + "/" + id + "/rent-terms", term(increase, "AGREEMENT", "760.00"))).hasStatusOk()
                 .bodyJson().satisfies(json -> {
@@ -163,7 +164,7 @@ class LeaseIntegrationTest {
                 });
         assertValidationError(post(LEASES + "/" + id + "/rent-terms", term(increase, "AGREEMENT", "770.00")),
                 "validFrom", "Unique");
-        assertValidationError(post(LEASES + "/" + id + "/rent-terms", term(START, "AGREEMENT", "770.00")),
+        assertValidationError(post(LEASES + "/" + id + "/rent-terms", term(leaseStart, "AGREEMENT", "770.00")),
                 "validFrom", "WithinLeasePeriod");
         assertValidationError(post(LEASES + "/" + id + "/rent-terms", term(increase.plusDays(1), "INITIAL", "1")),
                 "reason", "InitialRentTerm");
@@ -177,9 +178,9 @@ class LeaseIntegrationTest {
 
         // The end of the lease must not cut off a term; a new start moves the initial term and occupancy.
         // Activation changed the version of the lease from 0 to 1.
-        assertValidationError(put(LEASES + "/" + id, update(START, increase.minusDays(1), 1)), "endDate",
+        assertValidationError(put(LEASES + "/" + id, update(leaseStart, increase.minusDays(1), 1)), "endDate",
                 "RentTermsAfterEnd");
-        LocalDate newStart = START.plusMonths(1);
+        LocalDate newStart = leaseStart.plusMonths(1);
         assertThat(put(LEASES + "/" + id, update(newStart, null, 1))).hasStatusOk().bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$.rentTerms[0].validFrom").isEqualTo(newStart.toString());
             json.assertThat().extractingPath("$.occupancy[0].validFrom").isEqualTo(newStart.toString());
@@ -189,7 +190,7 @@ class LeaseIntegrationTest {
 
     @Test
     void depositAboveThreeBaseRentsIsAWarningOnly() {
-        long id = id(post(LEASES, lease(START, null, true, "2175.01", flat)));
+        long id = id(post(LEASES, lease(leaseStart, null, true, "2175.01", flat)));
 
         assertThat(get(LEASES + "/" + id)).bodyJson().extractingPath("$.depositAboveLimit").isEqualTo(true);
         assertThat(put(LEASES + "/" + id + "/deposit", """
@@ -204,7 +205,7 @@ class LeaseIntegrationTest {
     @Test
     void referencedUnitsContactsAndLeasesWithDocumentsCannotBeDeleted() {
         // A draft: activated leases have charges (requirement 007) and cannot be deleted at all.
-        long id = id(post(LEASES, lease(START, null, false, null, flat)));
+        long id = id(post(LEASES, lease(leaseStart, null, false, null, flat)));
 
         assertConflict(delete(PROPERTIES + "/" + propertyId + "/units/" + flat + "?version=0"), "UNIT_HAS_LEASES");
         assertConflict(delete(CONTACTS + "/" + anna + "?version=0"), "CONTACT_IN_USE");
@@ -225,7 +226,7 @@ class LeaseIntegrationTest {
 
     @Test
     void leasesOfOtherOrganizationsAreNotFoundAndReadersCannotWrite() {
-        long id = id(post(LEASES, lease(START, null, true, null, flat)));
+        long id = id(post(LEASES, lease(leaseStart, null, true, null, flat)));
         long otherTenant = database.createOrganization("Other " + UUID.randomUUID());
         TestUser stranger = database.createUser(otherTenant, "ADMIN");
         TestUser reader = database.createUser(tenant, "READONLY");
@@ -233,26 +234,26 @@ class LeaseIntegrationTest {
         assertThat(as(stranger, LEASES + "/" + id)).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(as(stranger, LEASES + "?q=alt")).bodyJson().extractingPath("$.totalItems").isEqualTo(0);
         assertThat(mvc.post().uri(LEASES).header(HttpHeaders.AUTHORIZATION, bearer(stranger))
-                .contentType(MediaType.APPLICATION_JSON).content(lease(START, null, false, null, flat)))
+                .contentType(MediaType.APPLICATION_JSON).content(lease(leaseStart, null, false, null, flat)))
                 .hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(as(reader, LEASES + "/" + id)).hasStatusOk();
         assertThat(mvc.post().uri(LEASES + "/" + id + "/occupancy").header(HttpHeaders.AUTHORIZATION, bearer(reader))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"validFrom\": \"%s\", \"numberOfPersons\": 3}"
-                        .formatted(TODAY))).hasStatus(HttpStatus.FORBIDDEN);
+                        .formatted(today))).hasStatus(HttpStatus.FORBIDDEN);
 
         long otherProperty = createProperty("Birkenweg");
-        assertValidationError(post(LEASES, lease(START, null, false, null, flat).replace(
+        assertValidationError(post(LEASES, lease(leaseStart, null, false, null, flat).replace(
                 "\"propertyId\": " + propertyId, "\"propertyId\": " + otherProperty)), "unitIds", "UnitOfProperty");
     }
 
     @Test
     void leasesOfArchivedPropertiesAreReadOnly() {
-        long id = id(post(LEASES, lease(START, null, true, null, flat)));
+        long id = id(post(LEASES, lease(leaseStart, null, true, null, flat)));
         int version = ((Number) JsonPath.read(body(get(PROPERTIES + "/" + propertyId)), "$.version")).intValue();
         assertThat(post(PROPERTIES + "/" + propertyId + "/archive", "{\"version\": " + version + "}")).hasStatusOk();
 
         assertConflict(post(LEASES + "/" + id + "/occupancy",
-                "{\"validFrom\": \"%s\", \"numberOfPersons\": 3}".formatted(TODAY)), "PROPERTY_ARCHIVED");
+                "{\"validFrom\": \"%s\", \"numberOfPersons\": 3}".formatted(today)), "PROPERTY_ARCHIVED");
         assertThat(get(LEASES + "/" + id)).bodyJson().extractingPath("$.propertyArchived").isEqualTo(true);
     }
 
@@ -316,7 +317,7 @@ class LeaseIntegrationTest {
 
     @Test
     void editingKeepsPastStepsAndChangesAddsAndDeletesFutureOnes() {
-        LocalDate start = TODAY.minusYears(2).withDayOfMonth(1);
+        LocalDate start = today.minusYears(2).withDayOfMonth(1);
         LocalDate past = start.plusYears(1);
         LocalDate first = start.plusYears(3);
         LocalDate second = start.plusYears(4);
@@ -334,7 +335,7 @@ class LeaseIntegrationTest {
                 """.formatted(pastId, past))), "steps[0].validFrom", "StepNotInFuture");
         assertValidationError(put(LEASES + "/" + id, steppedUpdate(start, version(id), """
                 [{"validFrom": "%s", "baseRent": 835.00}]
-                """.formatted(TODAY))), "steps[0].validFrom", "StepNotInFuture");
+                """.formatted(today))), "steps[0].validFrom", "StepNotInFuture");
         // Eleven months after the previous step.
         assertValidationError(put(LEASES + "/" + id, steppedUpdate(start, version(id), """
                 [{"termId": %d, "version": 0, "validFrom": "%s", "baseRent": 900.00},

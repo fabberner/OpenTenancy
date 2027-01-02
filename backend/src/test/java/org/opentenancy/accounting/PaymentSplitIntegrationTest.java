@@ -48,8 +48,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class PaymentSplitIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final LocalDate START = YearMonth.from(TODAY).atDay(1);
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final LocalDate start = YearMonth.from(today).atDay(1);
     private static final String ACCOUNT_IBAN = "DE02120300000000202051";
     private static final String TENANT_IBAN = "DE89370400440532013000";
 
@@ -153,8 +154,8 @@ class PaymentSplitIntegrationTest {
                 .extractingPath("$.totalItems").isEqualTo(1);
 
         // Debtors see the parts: the owner statement income and DATEV book 950.00 and 60.00, not 1,010.00.
-        LocalDate from = TODAY.minusDays(1);
-        LocalDate to = TODAY.plusDays(1);
+        LocalDate from = today.minusDays(1);
+        LocalDate to = today.plusDays(1);
         assertThat(asTenant(() -> ownerStatements.payments(propertyId, from, to)).stream()
                 .map(p -> p.total().toPlainString())).containsExactly("950.00", "60.00");
         assertThat(asTenant(() -> datev.leasePayments(List.of(propertyId), from, to)).stream()
@@ -256,7 +257,7 @@ class PaymentSplitIntegrationTest {
                 {"propertyId": %d, "unitIds": [%d], "usage": "RESIDENTIAL", "startDate": "%s",
                  "rentType": "STANDARD", "parties": [{"contactId": %d, "role": "TENANT"}],
                  "rentComponents": %s, "activate": true}
-                """.formatted(property, unit, START, contact, components)));
+                """.formatted(property, unit, start, contact, components)));
     }
 
     private long openPayment() {
@@ -294,7 +295,7 @@ class PaymentSplitIntegrationTest {
      * an outgoing payment; with {@code second} also a new transfer of 950.00 with the same data.
      */
     private String statement(String comment, boolean second) {
-        String day = TODAY.toString();
+        String day = today.toString();
         String entry = """
                     <Ntry><Amt Ccy="EUR">%s</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts>BOOK</Sts>
                       <BookgDt><Dt>%s</Dt></BookgDt>

@@ -42,7 +42,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class MeetingIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
 
     @Autowired
     private MockMvcTester mvc;
@@ -97,7 +98,7 @@ class MeetingIntegrationTest {
         community = id(post(clerk, "/api/v1/properties/" + property + "/community", """
                 {"name": "WEG Ahornweg 5", "totalShares": 1000, "votingPrinciple": "HEAD",
                  "managementStart": "%d-01-01"}
-                """.formatted(TODAY.getYear())));
+                """.formatted(today.getYear())));
     }
 
     @Test
@@ -115,7 +116,7 @@ class MeetingIntegrationTest {
                   {"title": "Bericht der Verwaltung", "kind": "INFORMATION", "majority": "SIMPLE"},
                   {"title": "Hausordnung", "proposal": "Die Hausordnung wird geändert.", "kind": "RESOLUTION",
                    "majority": "SIMPLE"}]}
-                """.formatted(TODAY.plusDays(40))));
+                """.formatted(today.plusDays(40))));
         List<Number> items = JsonPath.read(agenda, "$.items[*].id");
         assertThat(items).hasSize(3);
 
@@ -196,12 +197,12 @@ class MeetingIntegrationTest {
         // Entries are annotated, never deleted; court decisions continue the numbering.
         assertThat(post(clerk, "/api/v1/resolutions/" + rules + "/annotations", """
                 {"date": "%s", "kind": "CHALLENGED", "text": "Anfechtungsklage AG Berlin"}
-                """.formatted(TODAY))).hasStatusOk().bodyJson().extractingPath("$.annotations[0].kind")
+                """.formatted(today))).hasStatusOk().bodyJson().extractingPath("$.annotations[0].kind")
                 .isEqualTo("CHALLENGED");
         assertThat(post(clerk, "/api/v1/communities/" + community + "/resolutions", """
                 {"decidedOn": "%s", "title": "Urteil", "wording": "Beschluss Nr. 2 ist ungültig.",
                  "result": "ACCEPTED"}
-                """.formatted(TODAY))).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.number")
+                """.formatted(today))).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.number")
                 .isEqualTo(3);
         assertThat(JsonPath.<List<Integer>>read(body(get(manager, "/api/v1/communities/" + community
                 + "/resolutions?search=dach")), "$[*].number")).containsExactly(1);
@@ -223,7 +224,7 @@ class MeetingIntegrationTest {
                 {"name": "WEG Ahornweg 5", "totalShares": 1000, "votingPrinciple": "SHARE", "version": 0}
                 """)).hasStatusOk();
         long budget = id(post(clerk, "/api/v1/communities/" + community + "/budgets",
-                "{\"year\": " + TODAY.getYear() + "}"));
+                "{\"year\": " + today.getYear() + "}"));
         put(clerk, "/api/v1/budgets/" + budget + "/lines", """
                 {"version": 0, "lines": [{"kind": "FEE", "amount": 1200.00, "allocationKey": "UNITS"}]}
                 """);
@@ -257,7 +258,7 @@ class MeetingIntegrationTest {
 
         assertThat(post(accountant, "/api/v1/resolutions/" + budgetResolution + "/application", """
                 {"activeFrom": "%d-01"}
-                """.formatted(TODAY.getYear()))).hasStatusOk();
+                """.formatted(today.getYear()))).hasStatusOk();
         String details = body(get(manager, "/api/v1/budgets/" + budget));
         assertThat(JsonPath.<String>read(details, "$.budget.status")).isEqualTo("ACTIVE");
         assertThat(JsonPath.<String>read(details, "$.budget.resolutionReference")).startsWith("Beschluss Nr. 2");
@@ -311,7 +312,7 @@ class MeetingIntegrationTest {
         assertThat(JsonPath.<Integer>read(closed, "$.resolution.number")).isEqualTo(1);
         assertThat(put(clerk, "/api/v1/written-resolutions/" + written + "/consents/" + ownerC, """
                 {"consent": true, "receivedOn": "%s"}
-                """.formatted(TODAY))).hasStatus(HttpStatus.CONFLICT);
+                """.formatted(today))).hasStatus(HttpStatus.CONFLICT);
 
         long majority = ((Number) JsonPath.read(body(post(clerk, "/api/v1/communities/" + community
                 + "/written-resolutions", """
@@ -328,11 +329,11 @@ class MeetingIntegrationTest {
         // The advisory board consists of owners.
         assertThat(post(clerk, "/api/v1/communities/" + community + "/advisory-board", """
                 {"contactId": %d, "chair": true, "validFrom": "%s"}
-                """.formatted(ownerA, TODAY))).hasStatusOk().bodyJson().extractingPath("$[0].chair").isEqualTo(true);
+                """.formatted(ownerA, today))).hasStatusOk().bodyJson().extractingPath("$[0].chair").isEqualTo(true);
         long stranger = contact("Fremd", null);
         assertThat(post(clerk, "/api/v1/communities/" + community + "/advisory-board", """
                 {"contactId": %d, "chair": false, "validFrom": "%s"}
-                """.formatted(stranger, TODAY))).hasStatus(HttpStatus.BAD_REQUEST);
+                """.formatted(stranger, today))).hasStatus(HttpStatus.BAD_REQUEST);
     }
 
     private int writtenVersion(long id) {
@@ -346,22 +347,22 @@ class MeetingIntegrationTest {
     private void consent(long written, long contact, boolean consent) {
         assertThat(put(clerk, "/api/v1/written-resolutions/" + written + "/consents/" + contact, """
                 {"consent": %s, "receivedOn": "%s"}
-                """.formatted(consent, TODAY))).hasStatusOk();
+                """.formatted(consent, today))).hasStatusOk();
     }
 
     /** Compares the PDF with its golden text; the dates depend on today (requirement 217, L38). */
     private void golden(DocumentType type, MvcTestResult pdf) {
         assertThat(pdf).hasStatusOk();
-        LocalDate meetingDay = TODAY.plusDays(10);
+        LocalDate meetingDay = today.plusDays(10);
         GoldenText.assertMatches(type, "de", pdf.getResponse().getContentAsByteArray(), GoldenText.values(
                 Map.of("organization", organization,
                         "weekday", meetingDay.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.GERMANY)),
-                GoldenText.dates("today", TODAY), GoldenText.dates("meeting", meetingDay),
-                GoldenText.dates("levyDue", TODAY.plusDays(40))));
+                GoldenText.dates("today", today), GoldenText.dates("meeting", meetingDay),
+                GoldenText.dates("levyDue", today.plusDays(40))));
     }
 
     private String meetingJson(int daysAhead) {
-        OffsetDateTime at = TODAY.plusDays(daysAhead).atTime(18, 0).atZone(ZoneId.of("Europe/Berlin"))
+        OffsetDateTime at = today.plusDays(daysAhead).atTime(18, 0).atZone(ZoneId.of("Europe/Berlin"))
                 .toOffsetDateTime().withOffsetSameInstant(ZoneOffset.UTC);
         return """
                 {"kind": "ORDINARY", "startsAt": "%s", "place": "Gemeindesaal, Ahornweg 7", "online": false}
