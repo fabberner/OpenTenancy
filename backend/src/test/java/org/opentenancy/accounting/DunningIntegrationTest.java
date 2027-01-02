@@ -51,8 +51,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class DunningIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final LocalDate START = YearMonth.from(TODAY).minusMonths(3).atDay(1);
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final LocalDate start = YearMonth.from(today).minusMonths(3).atDay(1);
 
     @Autowired
     private MockMvcTester mvc;
@@ -102,7 +103,7 @@ class DunningIntegrationTest {
                  "rentType": "STANDARD", "parties": [{"contactId": %d, "role": "TENANT"}],
                  "rentComponents": [{"type": "BASE_RENT", "amount": 750.00},
                                     {"type": "UTILITY_PREPAYMENT", "amount": 200.00}], "activate": true}
-                """.formatted(propertyId, unit, START, contact)));
+                """.formatted(propertyId, unit, start, contact)));
         id(post(accountant, "/api/v1/bank-accounts", "{\"name\": \"Mietkonto\", \"iban\": \"DE02120300000000202051\"}"));
         assertThat(put(accountant, "/api/v1/dunning-settings", """
                 {"minimumAmount": 10.00, "graceDays": 5, "version": -1, "levels": [
@@ -228,8 +229,8 @@ class DunningIntegrationTest {
                 {"propertyId": %d, "unitIds": [%d], "usage": "RESIDENTIAL", "startDate": "%s",
                  "rentType": "STANDARD", "parties": [{"contactId": %d, "role": "TENANT"}],
                  "rentComponents": [{"type": "BASE_RENT", "amount": 500.00}], "activate": true}
-                """.formatted(property, unit, YearMonth.from(TODAY).plusMonths(1).atDay(1), contact)));
-        LocalDate due = TODAY.minusDays(daysAgo);
+                """.formatted(property, unit, YearMonth.from(today).plusMonths(1).atDay(1), contact)));
+        LocalDate due = today.minusDays(daysAgo);
         database.asOwner().insertInto(CHARGE).set(CHARGE.TENANT_ID, org).set(CHARGE.LEASE_ID, lease)
                 .set(CHARGE.TYPE, "OTHER").set(CHARGE.ORIGIN, "MANUAL").set(CHARGE.PERIOD_FROM, due)
                 .set(CHARGE.PERIOD_TO, due).set(CHARGE.AMOUNT, new BigDecimal(amount)).set(CHARGE.DUE_DATE, due)
@@ -252,7 +253,7 @@ class DunningIntegrationTest {
                         org.opentenancy.jooq.Tables.CHARGE.AMOUNT))
                 .from(org.opentenancy.jooq.Tables.CHARGE)
                 .where(org.opentenancy.jooq.Tables.CHARGE.LEASE_ID.eq(leaseId),
-                        org.opentenancy.jooq.Tables.CHARGE.DUE_DATE.lt(TODAY.minusDays(15)))
+                        org.opentenancy.jooq.Tables.CHARGE.DUE_DATE.lt(today.minusDays(15)))
                 .fetchSingle().value1();
 
         assertThat(get(accountant, "/api/v1/open-items")).bodyJson()
@@ -276,7 +277,7 @@ class DunningIntegrationTest {
         assertThat(approved).hasStatusOk().bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$.status").isEqualTo("APPROVED");
             json.assertThat().extractingPath("$.level").isEqualTo(1);
-            json.assertThat().extractingPath("$.deadline").isEqualTo(TODAY.plusDays(14).toString());
+            json.assertThat().extractingPath("$.deadline").isEqualTo(today.plusDays(14).toString());
         });
         long document = ((Number) JsonPath.read(body(approved), "$.documentId")).longValue();
         assertThat(database.asOwner().select(DOCUMENT.LEASE_ID, DOCUMENT.CATEGORY).from(DOCUMENT)
@@ -292,7 +293,7 @@ class DunningIntegrationTest {
         nightly.runNow(job);
         assertThat(get(accountant, "/api/v1/dunning-notices?status=DRAFT&leaseId=" + leaseId)).bodyJson()
                 .extractingPath("$.totalItems").isEqualTo(0);
-        database.asOwner().update(DUNNING_NOTICE).set(DUNNING_NOTICE.DEADLINE, TODAY.minusDays(1))
+        database.asOwner().update(DUNNING_NOTICE).set(DUNNING_NOTICE.DEADLINE, today.minusDays(1))
                 .where(DUNNING_NOTICE.ID.eq(draft)).execute();
         nightly.runNow(job);
         long second = noticeId("DRAFT");
@@ -312,7 +313,7 @@ class DunningIntegrationTest {
                 .extractingPath("$.items[*].id").asArray().contains((int) second);
         assertThat(get(accountant, approvedList + "&q=Niemand")).bodyJson()
                 .extractingPath("$.totalItems").isEqualTo(0);
-        assertThat(get(accountant, approvedList + "&from=" + TODAY.plusDays(1))).bodyJson()
+        assertThat(get(accountant, approvedList + "&from=" + today.plusDays(1))).bodyJson()
                 .extractingPath("$.totalItems").isEqualTo(0);
 
         // Cancelling reverses the fee.
@@ -337,7 +338,7 @@ class DunningIntegrationTest {
         String letter = text(get(accountant, "/api/v1/documents/" + document + "/content"));
 
         String deadline = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.UK)
-                .format(TODAY.plusDays(14));
+                .format(today.plusDays(14));
         assertThat(letter).contains("Dear Sir or Madam,", "Base rent", "€750.00", "Please transfer the amount by",
                 deadline, "Kind regards").doesNotContain("Nettokaltmiete", "750,00");
         GoldenText.assertMatches(DocumentType.DUNNING_LETTER, "en", letter, golden(Locale.UK));
@@ -417,7 +418,7 @@ class DunningIntegrationTest {
         nightly.runNow(job);
         long draft = noticeId("DRAFT");
         assertThat(post(accountant, "/api/v1/leases/" + leaseId + "/payments",
-                "{\"bookingDate\": \"%s\", \"amount\": 5000.00}".formatted(TODAY))).hasStatus(HttpStatus.CREATED);
+                "{\"bookingDate\": \"%s\", \"amount\": 5000.00}".formatted(today))).hasStatus(HttpStatus.CREATED);
 
         assertThat(post(accountant, "/api/v1/dunning-notices/" + draft + "/approve", "{\"version\": 0}"))
                 .hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code").isEqualTo("NOTHING_OVERDUE");
@@ -491,14 +492,14 @@ class DunningIntegrationTest {
      */
     private void keepThreeMonthsOfCharges() {
         database.asOwner().deleteFrom(CHARGE).where(CHARGE.LEASE_ID.eq(leaseId),
-                CHARGE.DUE_DATE.ge(START.plusMonths(3))).execute();
+                CHARGE.DUE_DATE.ge(start.plusMonths(3))).execute();
         for (int month = 0; month < 3; month++) {
             LocalDate from = LocalDate.of(2025, month + 1, 1);
             database.asOwner().update(CHARGE).set(CHARGE.PERIOD_FROM, from)
                     .set(CHARGE.PERIOD_TO, from.withDayOfMonth(from.lengthOfMonth()))
                     .set(CHARGE.DUE_DATE, DSL.when(CHARGE.RENT_COMPONENT_TYPE.eq("BASE_RENT"), from.withDayOfMonth(3))
                             .otherwise(from.withDayOfMonth(4)))
-                    .where(CHARGE.LEASE_ID.eq(leaseId), CHARGE.PERIOD_FROM.eq(START.plusMonths(month))).execute();
+                    .where(CHARGE.LEASE_ID.eq(leaseId), CHARGE.PERIOD_FROM.eq(start.plusMonths(month))).execute();
         }
     }
 
@@ -509,8 +510,8 @@ class DunningIntegrationTest {
         Map<String, String> values = new LinkedHashMap<>();
         values.put("organization", organization);
         values.put("reference", JsonPath.read(body(get(accountant, "/api/v1/leases/" + leaseId)), "$.reference"));
-        values.put("today", date.format(TODAY));
-        values.put("deadline", date.format(TODAY.plusDays(14)));
+        values.put("today", date.format(today));
+        values.put("deadline", date.format(today.plusDays(14)));
         return values;
     }
 
