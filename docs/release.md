@@ -55,7 +55,9 @@ Builds without a tag report `0.0.0-dev+<commit>`.
 - **Checks, jar or desktop:** fix on `main`, delete the tag (`git push --delete origin vX` and `git tag -d vX`) and tag again.
 - **Images or smoke test:** nothing was tagged with the version yet; only `…-rc` candidates exist. Fix, delete and
   push the tag again (the candidates are overwritten).
-- **Publish:** run the job again; `imagetools create` and the release are repeatable once the cause is fixed.
+- **Publish:** run the job again; `imagetools create` and the release are repeatable. If the workflow itself has to be
+  fixed, do not move the tag once the images have the version: they are public and would be overwritten. Create the
+  GitHub release from the desktop packages of the run (kept for three days) and fix the workflow for the next release.
 
 ## Building locally
 
@@ -101,7 +103,7 @@ The workflow has not run on GitHub yet (state of 2027-01-01). It was checked loc
 3. Tag and push (see "Checklist" above). Watch the run; if a step fails, see "When it fails".
 4. After the run:
    - GHCR lists the five packages (backend, frontend, postgres, installer, ocr) with `2027.01.0-alpha.1`, `2027.01-alpha` and the `-rc` tag;
-   - they are **public**: set each one in its package settings once after the first release, so installations pull them without a login;
+   - they can be pulled without a login; packages published from the public repository are public, nothing has to be set;
    - the GitHub release is a pre-release with the notes.
 5. **Test installation:** run `./update.sh 2027.01.0-alpha.1` in the installation folder; without a backup target add
    `--without-backup` (after a manual `pg_dump`) or configure a target first.

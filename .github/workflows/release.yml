@@ -309,12 +309,13 @@ jobs:
           path: desktop-parts/android
       - name: Desktop packages and checksums
         run: |
-          mkdir desktop
-          find desktop-parts -type f ! -name latest-mac.yml -exec cp {} desktop/ \;
+          # Not "desktop": the checkout has a folder of that name.
+          mkdir release-files
+          find desktop-parts -type f ! -name latest-mac.yml -exec cp {} release-files/ \;
           # Both macOS runners write latest-mac.yml; the update check needs one file listing both processors.
           # shellcheck disable=SC2016 # $item is a yq variable.
-          yq eval-all '. as $item ireduce ({}; . *+ $item)' desktop-parts/*/latest-mac.yml > desktop/latest-mac.yml
-          cd desktop
+          yq eval-all '. as $item ireduce ({}; . *+ $item)' desktop-parts/*/latest-mac.yml > release-files/latest-mac.yml
+          cd release-files
           sha256sum -- * > SHA256SUMS
       - name: GitHub release
         env:
@@ -335,7 +336,7 @@ jobs:
             flags+=(--prerelease)
           fi
           gh release create "$TAG" --title "$VERSION" --notes-file "$notes" "${flags[@]}" \
-            desktop/*
+            release-files/*
 
   homebrew:
     name: Release · Homebrew cask
