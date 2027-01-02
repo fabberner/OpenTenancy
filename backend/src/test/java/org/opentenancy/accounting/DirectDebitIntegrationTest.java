@@ -34,8 +34,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class DirectDebitIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final YearMonth MONTH = YearMonth.from(TODAY);
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final YearMonth month = YearMonth.from(today);
     private static final String ACCOUNT_IBAN = "DE02120300000000202051";
     private static final String TENANT_IBAN = "DE89370400440532013000";
 
@@ -79,7 +80,7 @@ class DirectDebitIntegrationTest {
                  "rentComponents": [{"type": "BASE_RENT", "amount": 820.00},
                                     {"type": "UTILITY_PREPAYMENT", "amount": 180.00},
                                     {"type": "HEATING_PREPAYMENT", "amount": 95.00}], "activate": true}
-                """.formatted(propertyId, unit, MONTH.minusMonths(2).atDay(1), contact));
+                """.formatted(propertyId, unit, month.minusMonths(2).atDay(1), contact));
         leaseId = id(lease);
         reference = JsonPath.read(body(lease), "$.reference");
         accountId = id(post(accountant, "/api/v1/bank-accounts", """
@@ -100,7 +101,7 @@ class DirectDebitIntegrationTest {
         long mandate = id(post(accountant, "/api/v1/sepa-mandates", """
                 {"leaseId": %d, "debtorName": "Jonas Schulz", "iban": "DE89 3704 0044 0532 0130 00",
                  "signedOn": "%s"}
-                """.formatted(leaseId, TODAY.minusDays(10))));
+                """.formatted(leaseId, today.minusDays(10))));
         assertThat(get(accountant, "/api/v1/leases/" + leaseId + "/sepa-mandates")).bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$[0].reference").isEqualTo(reference + "-01");
             json.assertThat().extractingPath("$[0].status").isEqualTo("ACTIVE");
@@ -148,7 +149,7 @@ class DirectDebitIntegrationTest {
                   <BookgDt><Dt>%s</Dt></BookgDt><AcctSvcrRef>C-%s</AcctSvcrRef>
                   <NtryDtls><TxDtls><Refs><EndToEndId>%s</EndToEndId></Refs>
                     <RltdPties><Dbtr><Nm>Jonas Schulz</Nm></Dbtr></RltdPties></TxDtls></NtryDtls></Ntry>
-                """.formatted(TODAY, runId, endToEnd)))).hasStatusOk().bodyJson().extractingPath("$.allocated")
+                """.formatted(today, runId, endToEnd)))).hasStatusOk().bodyJson().extractingPath("$.allocated")
                 .isEqualTo(1);
         assertThat(paidThisMonth()).isEqualByComparingTo("1095.00");
 
@@ -158,7 +159,7 @@ class DirectDebitIntegrationTest {
                   <BookgDt><Dt>%s</Dt></BookgDt><AcctSvcrRef>R-%s</AcctSvcrRef>
                   <NtryDtls><TxDtls><Refs><EndToEndId>%s</EndToEndId></Refs>
                     <RtrInf><Rsn><Cd>MD06</Cd></Rsn></RtrInf></TxDtls></NtryDtls></Ntry>
-                """.formatted(TODAY, runId, endToEnd)));
+                """.formatted(today, runId, endToEnd)));
         assertThat(paidThisMonth()).isEqualByComparingTo("0.00");
         assertThat(database.asOwner().select(CHARGE.AMOUNT).from(CHARGE)
                 .where(CHARGE.LEASE_ID.eq(leaseId), CHARGE.TYPE.eq("RETURN_FEE")).fetch(CHARGE.AMOUNT))
@@ -187,7 +188,7 @@ class DirectDebitIntegrationTest {
         });
         id(post(accountant, "/api/v1/sepa-mandates", """
                 {"leaseId": %d, "debtorName": "Jonas Schulz", "iban": "%s", "signedOn": "%s"}
-                """.formatted(leaseId, TENANT_IBAN, TODAY.minusDays(30))));
+                """.formatted(leaseId, TENANT_IBAN, today.minusDays(30))));
         long runId = id(post(accountant, "/api/v1/direct-debit-runs", run()));
         String xml = body(post(accountant, "/api/v1/direct-debit-runs/" + runId + "/file", "{}"));
         Matcher block = Pattern.compile("<PmtInfId>([^<]+)</PmtInfId>").matcher(xml);
@@ -198,7 +199,7 @@ class DirectDebitIntegrationTest {
                 <Ntry><Amt Ccy="EUR">1095.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts>BOOK</Sts>
                   <BookgDt><Dt>%s</Dt></BookgDt><AcctSvcrRef>B-%s</AcctSvcrRef>
                   <NtryDtls><Btch><PmtInfId>%s</PmtInfId><NbOfTxs>1</NbOfTxs></Btch></NtryDtls></Ntry>
-                """.formatted(TODAY, runId, block.group(1))))).hasStatusOk().bodyJson()
+                """.formatted(today, runId, block.group(1))))).hasStatusOk().bodyJson()
                 .extractingPath("$.allocated").isEqualTo(1);
         assertThat(paidThisMonth()).isEqualByComparingTo("1095.00");
         assertThat(get(accountant, "/api/v1/direct-debit-runs/" + runId)).bodyJson()
@@ -209,7 +210,7 @@ class DirectDebitIntegrationTest {
         // Next month, not charged yet: planned from the rent components (820 + 180 + 95 = 1,095.00), recurrent.
         String next = body(post(accountant, "/api/v1/direct-debit-runs", """
                 {"bankAccountId": %d, "month": "%s", "collectionDate": "%s"}
-                """.formatted(accountId, MONTH.plusMonths(1), TargetCalendar.addWorkingDays(TODAY, 30))));
+                """.formatted(accountId, month.plusMonths(1), TargetCalendar.addWorkingDays(today, 30))));
         assertThat((Integer) JsonPath.read(next, "$.lineCount")).isEqualTo(1);
         assertThat((Double) JsonPath.read(next, "$.total")).isEqualTo(1095.0);
         assertThat((String) JsonPath.read(next, "$.lines[0].sequenceType")).isEqualTo("RCUR");
@@ -218,13 +219,13 @@ class DirectDebitIntegrationTest {
     private String run() {
         return """
                 {"bankAccountId": %d, "month": "%s", "collectionDate": "%s"}
-                """.formatted(accountId, MONTH, TargetCalendar.addWorkingDays(TODAY, 15));
+                """.formatted(accountId, month, TargetCalendar.addWorkingDays(today, 15));
     }
 
     private BigDecimal paidThisMonth() {
         return database.asOwner().select(DSL.coalesce(DSL.sum(PAYMENT_ALLOCATION.AMOUNT), BigDecimal.ZERO))
                 .from(PAYMENT_ALLOCATION).join(CHARGE).on(CHARGE.ID.eq(PAYMENT_ALLOCATION.CHARGE_ID))
-                .where(CHARGE.LEASE_ID.eq(leaseId), CHARGE.TYPE.eq("RENT"), CHARGE.PERIOD_FROM.eq(MONTH.atDay(1)))
+                .where(CHARGE.LEASE_ID.eq(leaseId), CHARGE.TYPE.eq("RENT"), CHARGE.PERIOD_FROM.eq(month.atDay(1)))
                 .fetchSingle().value1();
     }
 

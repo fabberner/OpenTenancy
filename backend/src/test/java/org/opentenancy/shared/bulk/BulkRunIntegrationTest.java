@@ -36,13 +36,14 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class BulkRunIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final YearMonth THIS_MONTH = YearMonth.from(TODAY);
-    private static final LocalDate START = THIS_MONTH.minusYears(2).atDay(1);
-    private static final LocalDate INDEX_MONTH = THIS_MONTH.minusMonths(2).atDay(1);
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final YearMonth thisMonth = YearMonth.from(today);
+    private final LocalDate leaseStart = thisMonth.minusYears(2).atDay(1);
+    private final LocalDate indexMonth = thisMonth.minusMonths(2).atDay(1);
     /** Index 117.4 at the start, 121.8 now: 800.00 × 121.8 ÷ 117.4 = 829.98. */
-    private static final String INDEX_BASE = """
-            , "indexBaseMonth": "%s", "indexBaseValue": 117.4""".formatted(START);
+    private final String indexBase = """
+            , "indexBaseMonth": "%s", "indexBaseValue": 117.4""".formatted(leaseStart);
 
     @Autowired
     private MockMvcTester mvc;
@@ -80,12 +81,12 @@ class BulkRunIntegrationTest {
         contact = id(send(HttpMethod.POST, manager, "/api/v1/contacts",
                 "{\"kind\": \"PERSON\", \"firstName\": \"Anna\", \"lastName\": \"Alt\"}"));
         assertThat(send(HttpMethod.PUT, manager, "/api/v1/price-index",
-                "{\"month\": \"%s\", \"value\": 121.8}".formatted(INDEX_MONTH))).hasStatusOk();
+                "{\"month\": \"%s\", \"value\": 121.8}".formatted(indexMonth))).hasStatusOk();
     }
 
     @Test
     void indexIncreasesFromPreviewToEffectiveRentTerms() {
-        long indexLease = lease("INDEX", "800.00", INDEX_BASE);
+        long indexLease = lease("INDEX", "800.00", indexBase);
         long standardLease = lease("STANDARD", "700.00", "");
 
         long run = preview(manager, "INDEX_INCREASES", "{}", List.of(indexLease, standardLease));
@@ -132,8 +133,8 @@ class BulkRunIntegrationTest {
         assertThat(pdf).hasStatusOk().hasContentType(MediaType.APPLICATION_PDF);
 
         // Receipt today: the index rent takes effect from the month after next.
-        LocalDate effective = THIS_MONTH.plusMonths(2).atDay(1);
-        long receipt = preview(manager, "RECORD_INCREASE_RECEIPT", "{\"receivedDate\": \"%s\"}".formatted(TODAY),
+        LocalDate effective = thisMonth.plusMonths(2).atDay(1);
+        long receipt = preview(manager, "RECORD_INCREASE_RECEIPT", "{\"receivedDate\": \"%s\"}".formatted(today),
                 List.of(increase));
         assertThat(items(receipt)).bodyJson().extractingPath("$.items[0].details.effectiveDate")
                 .isEqualTo(effective.toString());
@@ -147,15 +148,15 @@ class BulkRunIntegrationTest {
     @Test
     void comparativeIncreasesForAPropertyAreCapped() {
         // 600.00 since two and a half years, 70 m²: 12.00 €/m² = 840.00, capped at 600.00 + 20 % = 720.00.
-        long capped = lease("STANDARD", "600.00", "", THIS_MONTH.minusMonths(30).atDay(1));
+        long capped = lease("STANDARD", "600.00", "", thisMonth.minusMonths(30).atDay(1));
         // 850.00 is more than 12.00 €/m² × 70 m² = 840.00: no increase.
-        long noIncrease = lease("STANDARD", "850.00", "", THIS_MONTH.minusMonths(30).atDay(1));
+        long noIncrease = lease("STANDARD", "850.00", "", thisMonth.minusMonths(30).atDay(1));
         // Changed six months ago: within the waiting period.
-        long recent = lease("STANDARD", "600.00", "", THIS_MONTH.minusMonths(6).atDay(1));
+        long recent = lease("STANDARD", "600.00", "", thisMonth.minusMonths(6).atDay(1));
 
         long run = preview(manager, "COMPARATIVE_INCREASES", """
                 {"propertyId": "%d", "receivedDate": "%s", "perSquareMeter": "12.00",
-                 "justification": "Mietspiegel 2026, Feld F4"}""".formatted(propertyId, TODAY), List.of());
+                 "justification": "Mietspiegel 2026, Feld F4"}""".formatted(propertyId, today), List.of());
         assertThat(items(run)).bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$.totalItems").isEqualTo(3);
             json.assertThat().extractingPath("$.items[?(@.targetId == %d)].details.newBaseRent".formatted(capped))
@@ -177,19 +178,19 @@ class BulkRunIntegrationTest {
 
     @Test
     void aFailedItemIsReportedTheOthersAreProcessedAndItCanBeRetried() {
-        long leaseA = lease("INDEX", "800.00", INDEX_BASE);
-        long leaseB = lease("INDEX", "800.00", INDEX_BASE);
+        long leaseA = lease("INDEX", "800.00", indexBase);
+        long leaseB = lease("INDEX", "800.00", indexBase);
         long increaseA = draftIncrease(leaseA);
         long increaseB = draftIncrease(leaseB);
         // B already has a rent change on the date the increase would take effect.
-        LocalDate effective = THIS_MONTH.plusMonths(2).atDay(1);
+        LocalDate effective = thisMonth.plusMonths(2).atDay(1);
         MvcTestResult added = send(HttpMethod.POST, manager, "/api/v1/leases/" + leaseB + "/rent-terms", """
                 {"validFrom": "%s", "reason": "AGREEMENT", "components": [{"type": "BASE_RENT", "amount": 810.00},
                  {"type": "UTILITY_PREPAYMENT", "amount": 150.00}]}""".formatted(effective));
         assertThat(added).hasStatusOk();
         long term = ((Number) JsonPath.read(body(added), "$.rentTerms[-1].id")).longValue();
 
-        long run = preview(manager, "RECORD_INCREASE_RECEIPT", "{\"receivedDate\": \"%s\"}".formatted(TODAY),
+        long run = preview(manager, "RECORD_INCREASE_RECEIPT", "{\"receivedDate\": \"%s\"}".formatted(today),
                 List.of(increaseA, increaseB));
         startAndProcess(manager, run);
 
@@ -221,7 +222,7 @@ class BulkRunIntegrationTest {
 
     @Test
     void aRunThatCannotBeProcessedTellsWhoStartedIt() {
-        long run = preview(manager, "INDEX_INCREASES", "{}", List.of(lease("INDEX", "800.00", INDEX_BASE)));
+        long run = preview(manager, "INDEX_INCREASES", "{}", List.of(lease("INDEX", "800.00", indexBase)));
         assertThat(send(HttpMethod.POST, manager, "/api/v1/bulk-runs/" + run + "/start",
                 "{\"version\": %d}".formatted(version(run)))).hasStatusOk();
         TenantContext.callWithTenant(tenant, () -> {
@@ -239,7 +240,7 @@ class BulkRunIntegrationTest {
 
     @Test
     void aStoppedRunKeepsItsItemsAndCanBeContinued() {
-        long lease = lease("INDEX", "800.00", INDEX_BASE);
+        long lease = lease("INDEX", "800.00", indexBase);
         long run = preview(manager, "INDEX_INCREASES", "{}", List.of(lease));
         int version = version(run);
         assertThat(send(HttpMethod.POST, manager, "/api/v1/bulk-runs/" + run + "/start",
@@ -407,7 +408,7 @@ class BulkRunIntegrationTest {
 
     @Test
     void permissionsAndIsolation() {
-        long lease = lease("INDEX", "800.00", INDEX_BASE);
+        long lease = lease("INDEX", "800.00", indexBase);
         String request = request("INDEX_INCREASES", "{}", List.of(lease));
         TestUser clerk = database.createUser(tenant, "CLERK");
         TestUser reader = database.createUser(tenant, "READONLY");
@@ -445,7 +446,7 @@ class BulkRunIntegrationTest {
                                    index_base_value, activated_at)
                 SELECT %d, %d, 'P-' || u.id, 'RESIDENTIAL', DATE '%s', 'INDEX', DATE '%s', 117.4, now()
                 FROM unit u WHERE u.building_id = %d
-                """.formatted(tenant, propertyId, START, START, building));
+                """.formatted(tenant, propertyId, leaseStart, leaseStart, building));
         owner.execute("""
                 INSERT INTO lease_unit (tenant_id, lease_id, unit_id)
                 SELECT %d, l.id, u.id FROM unit u JOIN lease l ON l.reference = 'P-' || u.id AND l.tenant_id = %d
@@ -531,7 +532,7 @@ class BulkRunIntegrationTest {
 
     private long draftIncrease(long lease) {
         return id(send(HttpMethod.POST, manager, "/api/v1/leases/" + lease + "/rent-increases", """
-                {"kind": "INDEX", "newBaseRent": 829.98, "indexNewMonth": "%s"}""".formatted(INDEX_MONTH)));
+                {"kind": "INDEX", "newBaseRent": 829.98, "indexNewMonth": "%s"}""".formatted(indexMonth)));
     }
 
     private long unit(String name, int area) {
@@ -541,7 +542,7 @@ class BulkRunIntegrationTest {
     }
 
     private long lease(String rentType, String baseRent, String extra) {
-        return lease(rentType, baseRent, extra, START);
+        return lease(rentType, baseRent, extra, leaseStart);
     }
 
     private long lease(String rentType, String baseRent, String extra, LocalDate start) {

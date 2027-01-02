@@ -29,7 +29,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @IntegrationTest
 class SubsidizedHousingIntegrationTest {
 
-    private static final LocalDate TODAY = BusinessDays.today();
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = BusinessDays.today();
 
     @Autowired
     private MockMvcTester mvc;
@@ -49,7 +50,7 @@ class SubsidizedHousingIntegrationTest {
     void createSubsidizedUnits() {
         f = new PortalFixture(mvc, database, tokens);
         clerk = database.createUser(f.tenant, "CLERK");
-        bindingUntil = TODAY.minusDays(10);
+        bindingUntil = today.minusDays(10);
         ended = subsidizedUnit("WE 07", bindingUntil);
     }
 
@@ -85,7 +86,7 @@ class SubsidizedHousingIntegrationTest {
 
     @Test
     void aBindingThatRunsCannotBeConfirmedAndAnExtensionNeedsALaterDate() {
-        long running = subsidizedUnit("WE 08", TODAY.plusYears(2));
+        long running = subsidizedUnit("WE 08", today.plusYears(2));
         assertThat(f.post(f.manager, confirmUri(running), ended(0))).hasStatus(HttpStatus.CONFLICT);
 
         String tooEarly = """
@@ -93,10 +94,10 @@ class SubsidizedHousingIntegrationTest {
         assertThat(f.post(f.manager, confirmUri(ended), tooEarly)).hasStatus(HttpStatus.BAD_REQUEST).bodyJson()
                 .extractingPath("$.errors[0].code").isEqualTo("AfterBindingEnd");
         String extended = """
-                {"outcome": "EXTENDED", "extendedUntil": "%s", "version": 0}""".formatted(TODAY.plusYears(5));
+                {"outcome": "EXTENDED", "extendedUntil": "%s", "version": 0}""".formatted(today.plusYears(5));
         assertThat(f.post(f.manager, confirmUri(ended), extended)).hasStatusOk().bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$.subsidizedHousing").isEqualTo(true);
-            json.assertThat().extractingPath("$.subsidyBindingUntil").isEqualTo(TODAY.plusYears(5).toString());
+            json.assertThat().extractingPath("$.subsidyBindingUntil").isEqualTo(today.plusYears(5).toString());
             json.assertThat().extractingPath("$.subsidyEndPending").isEqualTo(false);
             json.assertThat().extractingPath("$.subsidyEndConfirmedAt").isNotNull();
         });
@@ -146,7 +147,7 @@ class SubsidizedHousingIntegrationTest {
 
     @Test
     void theWbsCheckWarnsAndAnExemptionRemovesTheWarnings() {
-        long subsidized = subsidizedUnit("WE 09", TODAY.plusYears(5));
+        long subsidized = subsidizedUnit("WE 09", today.plusYears(5));
         long tenant = id(f.post(f.manager, "/api/v1/contacts",
                 "{\"kind\": \"PERSON\", \"firstName\": \"Lena\", \"lastName\": \"Neumann\"}"));
         long lease = f.lease(tenant, subsidized, f.start, null);
@@ -232,7 +233,7 @@ class SubsidizedHousingIntegrationTest {
     /** Versions above 127 are compared by value; comparing the boxed Integer objects refused them (SonarQube S4973). */
     @Test
     void changesWithAVersionAbove127AreAccepted() {
-        long subsidized = subsidizedUnit("WE 10", TODAY.plusYears(5));
+        long subsidized = subsidizedUnit("WE 10", today.plusYears(5));
         long tenant = id(f.post(f.manager, "/api/v1/contacts",
                 "{\"kind\": \"PERSON\", \"firstName\": \"Paul\", \"lastName\": \"Wagner\"}"));
         long lease = f.lease(tenant, subsidized, f.start, null);

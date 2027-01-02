@@ -32,8 +32,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class PaymentIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final LocalDate START = YearMonth.from(TODAY).minusMonths(3).atDay(1);
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final LocalDate start = YearMonth.from(today).minusMonths(3).atDay(1);
     private static final String ACCOUNT_IBAN = "DE02120300000000202051";
     private static final String TENANT_IBAN = "DE89370400440532013000";
 
@@ -78,7 +79,7 @@ class PaymentIntegrationTest {
                  "rentType": "STANDARD", "parties": [{"contactId": %d, "role": "TENANT"}],
                  "rentComponents": [{"type": "BASE_RENT", "amount": 750.00},
                                     {"type": "UTILITY_PREPAYMENT", "amount": 200.00}], "activate": true}
-                """.formatted(propertyId, unit, START, contact));
+                """.formatted(propertyId, unit, start, contact));
         leaseId = id(lease);
         reference = JsonPath.read(body(lease), "$.reference");
         accountId = id(post(accountant, "/api/v1/bank-accounts", """
@@ -96,7 +97,7 @@ class PaymentIntegrationTest {
             json.assertThat().extractingPath("$.skipped").isEqualTo(0);
         });
         // The rent payment with the reference pays the first month: base rent and prepayment.
-        assertThat(paidOf("RENT", START)).isEqualByComparingTo("950.00");
+        assertThat(paidOf("RENT", start)).isEqualByComparingTo("950.00");
         assertThat(get(accountant, "/api/v1/payments?status=OPEN&direction=IN")).bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$.totalItems").isEqualTo(1);
             json.assertThat().extractingPath("$.items[0].amount").isEqualTo(123.45);
@@ -138,11 +139,11 @@ class PaymentIntegrationTest {
                 "{\"leaseId\": %d, \"version\": 0}".formatted(leaseId))).hasStatusOk().bodyJson()
                 .extractingPath("$.status").isEqualTo("ALLOCATED");
         // 123.45 goes to the base rent of the second month.
-        assertThat(paidOf("RENT", START.plusMonths(1))).isEqualByComparingTo("123.45");
+        assertThat(paidOf("RENT", start.plusMonths(1))).isEqualByComparingTo("123.45");
 
         assertThat(delete(accountant, "/api/v1/payments/" + payment + "/allocation?version=1")).hasStatusOk()
                 .bodyJson().extractingPath("$.status").isEqualTo("OPEN");
-        assertThat(paidOf("RENT", START.plusMonths(1))).isEqualByComparingTo("0.00");
+        assertThat(paidOf("RENT", start.plusMonths(1))).isEqualByComparingTo("0.00");
         assertThat(post(accountant, "/api/v1/payments/" + payment + "/ignore", "{\"version\": 2}")).hasStatusOk()
                 .bodyJson().extractingPath("$.status").isEqualTo("IGNORED");
         assertThat(post(accountant, "/api/v1/payments/" + payment + "/allocation",
@@ -154,14 +155,14 @@ class PaymentIntegrationTest {
     void manualPaymentsPayTheOldestChargesAndOverpaymentsBecomeCreditForLaterCharges() {
         // 2,000.00 pays months 1 and 2 (950.00 each) and 100.00 of the base rent of month 3.
         MvcTestResult cash = post(accountant, "/api/v1/leases/" + leaseId + "/payments",
-                "{\"bookingDate\": \"%s\", \"amount\": 2000.00, \"purpose\": \"Bar\"}".formatted(TODAY));
+                "{\"bookingDate\": \"%s\", \"amount\": 2000.00, \"purpose\": \"Bar\"}".formatted(today));
         assertThat(cash).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.status").isEqualTo("ALLOCATED");
-        assertThat(paidOf("RENT", START.plusMonths(2))).isEqualByComparingTo("100.00");
+        assertThat(paidOf("RENT", start.plusMonths(2))).isEqualByComparingTo("100.00");
 
         // 2,000.00 more: still open are 650.00 + 200.00 of month 3 and 950.00 of month 4 = 1,800.00;
         // the remaining 200.00 is credit.
         MvcTestResult over = post(accountant, "/api/v1/leases/" + leaseId + "/payments",
-                "{\"bookingDate\": \"%s\", \"amount\": 2000.00}".formatted(TODAY));
+                "{\"bookingDate\": \"%s\", \"amount\": 2000.00}".formatted(today));
         assertThat(over).bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$.status").isEqualTo("PARTIALLY_ALLOCATED");
             json.assertThat().extractingPath("$.credit").isEqualTo(200.0);
@@ -177,7 +178,7 @@ class PaymentIntegrationTest {
         assertThat(post(manager, "/api/v1/leases/" + leaseId + "/rent-terms", """
                 {"validFrom": "%s", "reason": "AGREEMENT", "components": [
                  {"type": "BASE_RENT", "amount": 780.00}, {"type": "UTILITY_PREPAYMENT", "amount": 200.00}]}
-                """.formatted(START.plusMonths(1)))).hasStatusOk();
+                """.formatted(start.plusMonths(1)))).hasStatusOk();
         long overId = id(over);
         assertThat(get(accountant, "/api/v1/leases/" + leaseId + "/payments?sort=bookingDate")).bodyJson()
                 .extractingPath("$.items[?(@.id == %d)].credit".formatted(overId)).asArray().containsExactly(110.0);
@@ -208,7 +209,7 @@ class PaymentIntegrationTest {
             json.assertThat().extractingPath("$.allocated").isEqualTo(0);
             json.assertThat().extractingPath("$.open").isEqualTo(2);
         });
-        assertThat(paidOf("RENT", START)).isEqualByComparingTo("0.00");
+        assertThat(paidOf("RENT", start)).isEqualByComparingTo("0.00");
         long rent = ((Number) JsonPath.<java.util.List<Object>>read(body(get(accountant,
                 "/api/v1/payments?status=OPEN&direction=IN")), "$.items[?(@.amount == 950.0)].id").getFirst())
                 .longValue();
@@ -218,9 +219,9 @@ class PaymentIntegrationTest {
                 "{\"leaseId\": %d, \"version\": 0}".formatted(leaseId))).hasStatus(HttpStatus.CONFLICT).bodyJson()
                 .extractingPath("$.code").isEqualTo("PAYMENT_PROPERTY_MISMATCH");
         assertThat(post(accountant, "/api/v1/leases/" + leaseId + "/payments",
-                "{\"bookingDate\": \"%s\", \"amount\": 10.00, \"bankAccountId\": %d}".formatted(TODAY, accountId)))
+                "{\"bookingDate\": \"%s\", \"amount\": 10.00, \"bankAccountId\": %d}".formatted(today, accountId)))
                 .hasStatus(HttpStatus.CONFLICT);
-        assertThat(paidOf("RENT", START)).isEqualByComparingTo("0.00");
+        assertThat(paidOf("RENT", start)).isEqualByComparingTo("0.00");
 
         // By property: the open payments of the account belong to B, nothing is assigned to A yet.
         assertThat(get(accountant, "/api/v1/payments?propertyId=" + otherProperty)).bodyJson()
@@ -234,7 +235,7 @@ class PaymentIntegrationTest {
         assertThat(post(accountant, "/api/v1/payments/" + rent + "/allocation",
                 "{\"leaseId\": %d, \"version\": 0}".formatted(leaseId))).hasStatusOk().bodyJson()
                 .extractingPath("$.status").isEqualTo("ALLOCATED");
-        assertThat(paidOf("RENT", START)).isEqualByComparingTo("950.00");
+        assertThat(paidOf("RENT", start)).isEqualByComparingTo("950.00");
         assertThat(get(accountant, "/api/v1/payments?propertyId=" + propertyId)).bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$.totalItems").isEqualTo(3);
             json.assertThat().extractingPath("$.items[?(@.id == %d)].leaseId".formatted(rent)).asArray()
@@ -242,7 +243,7 @@ class PaymentIntegrationTest {
         });
         // A manual payment on the account is recorded with it.
         assertThat(post(accountant, "/api/v1/leases/" + leaseId + "/payments",
-                "{\"bookingDate\": \"%s\", \"amount\": 10.00, \"bankAccountId\": %d}".formatted(TODAY, accountId)))
+                "{\"bookingDate\": \"%s\", \"amount\": 10.00, \"bankAccountId\": %d}".formatted(today, accountId)))
                 .hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.bankAccountId").isEqualTo((int) accountId);
     }
 
@@ -260,7 +261,7 @@ class PaymentIntegrationTest {
                  "counterpartyIbanColumn": "Kontonummer/IBAN", "purposeColumn": "Verwendungszweck"}}
                 """.formatted(ACCOUNT_IBAN))).hasStatusOk();
         String csv = "Buchungstag;Betrag;Beguenstigter/Zahlungspflichtiger;Kontonummer/IBAN;Verwendungszweck\n"
-                + TODAY.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy"))
+                + today.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy"))
                 + ";950,00;Jonas Schulz;" + TENANT_IBAN + ";Miete\n";
         assertThat(mvc.post().uri("/api/v1/bank-accounts/" + accountId + "/imports")
                 .header(HttpHeaders.AUTHORIZATION, bearer(accountant)).multipart()
@@ -274,7 +275,7 @@ class PaymentIntegrationTest {
         TestUser stranger = database.createUser(database.createOrganization("Other " + UUID.randomUUID()), "ADMIN");
         assertThat(get(reader, "/api/v1/payments")).hasStatusOk();
         assertThat(post(reader, "/api/v1/leases/" + leaseId + "/payments",
-                "{\"bookingDate\": \"%s\", \"amount\": 1}".formatted(TODAY))).hasStatus(HttpStatus.FORBIDDEN);
+                "{\"bookingDate\": \"%s\", \"amount\": 1}".formatted(today))).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(get(stranger, "/api/v1/payments")).bodyJson().extractingPath("$.totalItems").isEqualTo(0);
         assertThat(get(stranger, "/api/v1/bank-accounts")).bodyJson().extractingPath("$").asArray().isEmpty();
         assertThat(get(stranger, "/api/v1/leases/" + leaseId + "/payments")).hasStatus(HttpStatus.NOT_FOUND);
@@ -289,7 +290,7 @@ class PaymentIntegrationTest {
 
     /** A statement with the rent payment (with reference), an unknown sender and an outgoing payment. */
     private String statement(String comment) {
-        String day = TODAY.toString();
+        String day = today.toString();
         return """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">%s

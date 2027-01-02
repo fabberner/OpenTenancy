@@ -41,7 +41,8 @@ class DocumentIntegrationTest {
     private static final String DOCUMENTS = "/api/v1/documents";
     private static final byte[] PDF = "%PDF-1.7\nhello document\n%%EOF".getBytes(StandardCharsets.US_ASCII);
     private static final String PDF_SHA256 = sha256(PDF);
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
 
     @Autowired
     private MockMvcTester mvc;
@@ -208,7 +209,7 @@ class DocumentIntegrationTest {
         upload(contactDocuments(), file("Ausweis.pdf", PDF), "OTHER", null);
         long ticket = idOf(postJson("/api/v1/tickets", """
                 {"propertyId": %d, "title": "Wasserschaden Bad", "priority": "NORMAL", "reportedAt": "%s"}
-                """.formatted(propertyId, TODAY)));
+                """.formatted(propertyId, today)));
         long ofTicket = idOf(upload("/api/v1/tickets/" + ticket + "/documents", file("Angebot.pdf", PDF), "BILL",
                 null));
         long otherProperty = createProperty("Birkenweg");
@@ -232,11 +233,11 @@ class DocumentIntegrationTest {
         assertThat(get(DOCUMENTS + "?category=BILL")).bodyJson().extractingPath("$.items[*].document.id").asArray()
                 .containsExactly((int) ofTicket);
         // Upload day (requirement 043): uploaded today, in Europe/Berlin.
-        assertThat(get(DOCUMENTS + "?from=" + TODAY + "&to=" + TODAY)).bodyJson()
+        assertThat(get(DOCUMENTS + "?from=" + today + "&to=" + today)).bodyJson()
                 .extractingPath("$.totalItems").isEqualTo(5);
-        assertThat(get(DOCUMENTS + "?to=" + TODAY.minusDays(1))).bodyJson()
+        assertThat(get(DOCUMENTS + "?to=" + today.minusDays(1))).bodyJson()
                 .extractingPath("$.totalItems").isEqualTo(0);
-        assertThat(get(DOCUMENTS + "?from=" + TODAY.plusDays(1))).bodyJson()
+        assertThat(get(DOCUMENTS + "?from=" + today.plusDays(1))).bodyJson()
                 .extractingPath("$.totalItems").isEqualTo(0);
         // Contact documents can hold sensitive personal data (decision 10).
         var forAccountant = assertThat(as(accountant, DOCUMENTS)).hasStatusOk().bodyJson();
@@ -247,7 +248,7 @@ class DocumentIntegrationTest {
     @Test
     void retainedDocumentsCannotBeDeletedAndTheirRetentionNotShortened() {
         long document = idOf(upload(propertyDocuments(), file("Rechnung.pdf", PDF), "BILL", null));
-        LocalDate retention = TODAY.plusYears(10);
+        LocalDate retention = today.plusYears(10);
 
         assertThat(putJson(DOCUMENTS + "/" + document, metadata("BILL", "Heizung", retention, 0))).hasStatusOk()
                 .bodyJson().satisfies(json -> {
@@ -337,10 +338,10 @@ class DocumentIntegrationTest {
         // Requirement 047: an energy certificate with a validity.
         long energy = idOf(mvc.post().uri(propertyDocuments()).header(HttpHeaders.AUTHORIZATION, bearer(manager))
                 .multipart().file(file("Energieausweis.pdf", PDF)).param("category", "ENERGY_CERTIFICATE")
-                .param("validUntil", TODAY.plusYears(10).toString()).exchange());
+                .param("validUntil", today.plusYears(10).toString()).exchange());
         assertThat(get(DOCUMENTS + "/" + energy)).bodyJson().satisfies(json -> {
             json.assertThat().extractingPath("$.category").isEqualTo("ENERGY_CERTIFICATE");
-            json.assertThat().extractingPath("$.validUntil").isEqualTo(TODAY.plusYears(10).toString());
+            json.assertThat().extractingPath("$.validUntil").isEqualTo(today.plusYears(10).toString());
         });
 
         // A WBS belongs to a person.
@@ -354,7 +355,7 @@ class DocumentIntegrationTest {
                  "householdSize": 2, "maxRooms": 2.5, "maxAreaSqm": 60, "type": "WBS 140"%s}
                 """;
         assertThat(putJson(DOCUMENTS + "/" + wbs + "/housing-entitlement",
-                details.formatted(TODAY.minusMonths(1), TODAY.plusMonths(11), ""))).hasStatusOk().bodyJson()
+                details.formatted(today.minusMonths(1), today.plusMonths(11), ""))).hasStatusOk().bodyJson()
                 .satisfies(json -> {
                     json.assertThat().extractingPath("$.contactId").isEqualTo((int) contactId);
                     json.assertThat().extractingPath("$.householdSize").isEqualTo(2);
@@ -363,17 +364,17 @@ class DocumentIntegrationTest {
                 });
         // The validity of the WBS is the validity of the document.
         assertThat(get(DOCUMENTS + "/" + wbs)).bodyJson().extractingPath("$.validUntil")
-                .isEqualTo(TODAY.plusMonths(11).toString());
+                .isEqualTo(today.plusMonths(11).toString());
         // Changes need the version; a reversed period is rejected.
         assertThat(putJson(DOCUMENTS + "/" + wbs + "/housing-entitlement",
-                details.formatted(TODAY, TODAY.plusMonths(11), ""))).hasStatus(HttpStatus.CONFLICT);
+                details.formatted(today, today.plusMonths(11), ""))).hasStatus(HttpStatus.CONFLICT);
         assertValidationError(putJson(DOCUMENTS + "/" + wbs + "/housing-entitlement",
-                details.formatted(TODAY, TODAY.minusDays(1), ", \"version\": 0")), "validUntil", "ValidPeriod");
+                details.formatted(today, today.minusDays(1), ", \"version\": 0")), "validUntil", "ValidPeriod");
         assertThat(putJson(DOCUMENTS + "/" + wbs + "/housing-entitlement",
-                details.formatted(TODAY, TODAY.plusMonths(12), ", \"version\": 0"))).hasStatusOk();
+                details.formatted(today, today.plusMonths(12), ", \"version\": 0"))).hasStatusOk();
         // Only an energy certificate's document can't carry WBS details.
         assertValidationError(putJson(DOCUMENTS + "/" + energy + "/housing-entitlement",
-                details.formatted(TODAY, TODAY.plusMonths(12), "")), "category", "HousingEntitlementForContact");
+                details.formatted(today, today.plusMonths(12), "")), "category", "HousingEntitlementForContact");
 
         // Accountants may not read personal data (decision 139).
         assertThat(as(accountant, DOCUMENTS + "/" + wbs + "/housing-entitlement")).hasStatus(HttpStatus.FORBIDDEN);

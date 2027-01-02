@@ -26,8 +26,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class RentIncreaseIntegrationTest {
 
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
-    private static final YearMonth THIS_MONTH = YearMonth.from(TODAY);
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    private final YearMonth thisMonth = YearMonth.from(today);
 
     @Autowired
     private MockMvcTester mvc;
@@ -60,10 +61,10 @@ class RentIncreaseIntegrationTest {
     @Test
     void indexIncreaseFollowsTheIndexAndTakesEffectFromTheMonthAfterNext() {
         // Base 117.4, new index 121.8, base rent 800.00: at most 800.00 × 121.8 ÷ 117.4 = 829.98.
-        LocalDate start = THIS_MONTH.minusYears(2).atDay(1);
+        LocalDate start = thisMonth.minusYears(2).atDay(1);
         long lease = lease("INDEX", start, "800.00", """
                 , "indexBaseMonth": "%s", "indexBaseValue": 117.4""".formatted(start));
-        LocalDate indexMonth = THIS_MONTH.minusMonths(2).atDay(1);
+        LocalDate indexMonth = thisMonth.minusMonths(2).atDay(1);
         assertThat(put("/api/v1/price-index", "{\"month\": \"%s\", \"value\": 121.8}".formatted(indexMonth)))
                 .hasStatusOk();
 
@@ -79,9 +80,9 @@ class RentIncreaseIntegrationTest {
         assertThat(post(increases(lease), increase("INDEX", "820.00", indexMonth, null)))
                 .hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code").isEqualTo("RENT_INCREASE_OPEN");
 
-        LocalDate effective = THIS_MONTH.plusMonths(2).atDay(1);
+        LocalDate effective = thisMonth.plusMonths(2).atDay(1);
         assertThat(post(increases(lease) + "/" + id + "/declare",
-                "{\"receivedDate\": \"%s\", \"version\": 0}".formatted(TODAY))).hasStatusOk().bodyJson()
+                "{\"receivedDate\": \"%s\", \"version\": 0}".formatted(today))).hasStatusOk().bodyJson()
                 .satisfies(json -> {
                     json.assertThat().extractingPath("$.status").isEqualTo("EFFECTIVE");
                     json.assertThat().extractingPath("$.effectiveDate").isEqualTo(effective.toString());
@@ -97,9 +98,9 @@ class RentIncreaseIntegrationTest {
     void comparativeRentIsCappedNeedsJustificationAndConsent() {
         // 700.00 four years ago, 760.00 since two years: three years before the effective date the rent was 700.00,
         // so with 20 % at most 840.00.
-        LocalDate start = THIS_MONTH.minusYears(4).atDay(1);
+        LocalDate start = thisMonth.minusYears(4).atDay(1);
         long lease = lease("STANDARD", start, "700.00", "");
-        assertThat(post("/api/v1/leases/" + lease + "/rent-terms", term(THIS_MONTH.minusYears(2).atDay(1),
+        assertThat(post("/api/v1/leases/" + lease + "/rent-terms", term(thisMonth.minusYears(2).atDay(1),
                 "AGREEMENT", "760.00"))).hasStatusOk();
 
         assertValidationError(post(increases(lease), increase("COMPARATIVE_RENT", "850.00", null, "Mietspiegel 2026")),
@@ -108,7 +109,7 @@ class RentIncreaseIntegrationTest {
                 "justification", "NotBlank");
         long id = id(post(increases(lease), increase("COMPARATIVE_RENT", "830.00", null, "Mietspiegel 2026, Feld B3")));
 
-        LocalDate received = TODAY;
+        LocalDate received = today;
         assertThat(post(increases(lease) + "/" + id + "/declare",
                 "{\"receivedDate\": \"%s\", \"version\": 0}".formatted(received))).hasStatusOk().bodyJson()
                 .satisfies(json -> {
@@ -120,7 +121,7 @@ class RentIncreaseIntegrationTest {
                     json.assertThat().extractingPath("$.maxBaseRent").isEqualTo(840.0);
                 });
         assertThat(post(increases(lease) + "/" + id + "/consent",
-                "{\"consentDate\": \"%s\", \"version\": 1}".formatted(TODAY))).hasStatusOk().bodyJson()
+                "{\"consentDate\": \"%s\", \"version\": 1}".formatted(today))).hasStatusOk().bodyJson()
                 .extractingPath("$.status").isEqualTo("EFFECTIVE");
         assertThat(get("/api/v1/leases/" + lease)).bodyJson()
                 .extractingPath("$.rentTerms[2].reason").isEqualTo("COMPARATIVE_RENT");
@@ -135,21 +136,21 @@ class RentIncreaseIntegrationTest {
 
     @Test
     void comparativeRentNotWithinOneYearOfTheLastIncrease() {
-        LocalDate start = THIS_MONTH.minusYears(3).atDay(1);
+        LocalDate start = thisMonth.minusYears(3).atDay(1);
         long lease = lease("STANDARD", start, "700.00", "");
-        assertThat(post("/api/v1/leases/" + lease + "/rent-terms", term(THIS_MONTH.minusMonths(6).atDay(1),
+        assertThat(post("/api/v1/leases/" + lease + "/rent-terms", term(thisMonth.minusMonths(6).atDay(1),
                 "AGREEMENT", "720.00"))).hasStatusOk();
         long id = id(post(increases(lease), increase("COMPARATIVE_RENT", "740.00", null, "Mietspiegel")));
 
         assertValidationError(post(increases(lease) + "/" + id + "/declare",
-                "{\"receivedDate\": \"%s\", \"version\": 0}".formatted(TODAY)), "receivedDate", "TooEarly");
+                "{\"receivedDate\": \"%s\", \"version\": 0}".formatted(today)), "receivedDate", "TooEarly");
         assertThat(post(increases(lease) + "/" + id + "/cancel", "{\"version\": 0}")).hasStatusOk().bodyJson()
                 .extractingPath("$.status").isEqualTo("CANCELLED");
     }
 
     @Test
     void stepsAreAtLeastOneYearApartAndSteppedLeasesGetNoOtherIncreases() {
-        LocalDate start = THIS_MONTH.minusMonths(2).atDay(1);
+        LocalDate start = thisMonth.minusMonths(2).atDay(1);
         long stepped = lease("STEPPED", start, "800.00", "");
         assertValidationError(post("/api/v1/leases/" + stepped + "/rent-terms", term(start.plusMonths(11), "STEP",
                 "830.00")), "validFrom", "OneYearUnchanged");
@@ -173,7 +174,7 @@ class RentIncreaseIntegrationTest {
 
     @Test
     void readersCannotIncreaseAndOtherOrganizationsSeeNothing() {
-        long lease = lease("STANDARD", THIS_MONTH.minusYears(2).atDay(1), "700.00", "");
+        long lease = lease("STANDARD", thisMonth.minusYears(2).atDay(1), "700.00", "");
         TestUser reader = database.createUser(tenant, "READONLY");
         TestUser stranger = database.createUser(database.createOrganization("Other " + UUID.randomUUID()), "ADMIN");
 

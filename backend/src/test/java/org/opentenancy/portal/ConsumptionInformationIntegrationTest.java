@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
@@ -37,8 +38,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @IntegrationTest
 class ConsumptionInformationIntegrationTest {
 
-    /** The previous month, the information month. */
-    private static final YearMonth MONTH = YearMonth.now().minusMonths(1);
+    /** The previous month, the information month. Per test, not static, because of runs across midnight. */
+    private final YearMonth month = YearMonth.now(ZoneId.of("Europe/Berlin")).minusMonths(1);
 
     @Autowired
     private MockMvcTester mvc;
@@ -68,12 +69,12 @@ class ConsumptionInformationIntegrationTest {
                 {"kind": "PERSON", "salutation": "MR", "firstName": "Paul", "lastName": "Becker",
                  "email": "paul@example.com"}
                 """));
-        fixture.lease(paul, fixture.flat3, MONTH.minusYears(2).atDay(1), null);
+        fixture.lease(paul, fixture.flat3, month.minusYears(2).atDay(1), null);
         // Hand example of MonthlyInformationTest: 412.5 kWh, previous month 275, previous year 450, average 500.
         stub = new BvedStub()
-                .period(MONTH.toString(), "2026-12-02T03:00:00Z", residential("412.5", "500", "3.2"))
-                .period(MONTH.minusMonths(1).toString(), "2026-11-02T03:00:00Z", residential("275", "300", "3.0"))
-                .period(MONTH.minusYears(1).toString(), "2025-12-02T03:00:00Z", residential("450", "520", "3.1"));
+                .period(month.toString(), "2026-12-02T03:00:00Z", residential("412.5", "500", "3.2"))
+                .period(month.minusMonths(1).toString(), "2026-11-02T03:00:00Z", residential("275", "300", "3.0"))
+                .period(month.minusYears(1).toString(), "2025-12-02T03:00:00Z", residential("450", "520", "3.1"));
     }
 
     @AfterEach
@@ -134,17 +135,17 @@ class ConsumptionInformationIntegrationTest {
                 .extractingPath("$.months").asArray().hasSize(6);
 
         // Paul has no portal account but an email address: the information goes by email with its PDF.
-        assertThat(fixture.post(fixture.manager, "/api/v1/consumption-information/generate?month=" + MONTH, "{}"))
+        assertThat(fixture.post(fixture.manager, "/api/v1/consumption-information/generate?month=" + month, "{}"))
                 .hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo(1);
         assertThat(database.asOwner().fetchCount(OUTGOING_EMAIL, OUTGOING_EMAIL.TENANT_ID.eq(fixture.tenant),
                 OUTGOING_EMAIL.SOURCE.eq("CONSUMPTION"))).isEqualTo(1);
         // Generating again creates nothing.
-        assertThat(fixture.post(fixture.manager, "/api/v1/consumption-information/generate?month=" + MONTH, "{}"))
+        assertThat(fixture.post(fixture.manager, "/api/v1/consumption-information/generate?month=" + month, "{}"))
                 .bodyJson().extractingPath("$.email").isEqualTo(0);
 
         String login = fixture.portalLogin(paul);
         String months = body(fixture.get(login, "/api/v1/portal/consumption"));
-        assertThat((String) JsonPath.read(months, "$[0].period")).isEqualTo(MONTH.toString());
+        assertThat((String) JsonPath.read(months, "$[0].period")).isEqualTo(month.toString());
         assertThat((String) JsonPath.read(months, "$[0].unitName")).isEqualTo("WE 03");
         assertThat((Integer) JsonPath.read(months, "$[0].lines[0].changeToPreviousMonth")).isEqualTo(50);
         assertThat((Integer) JsonPath.read(months, "$[0].lines[0].changeToPreviousYear")).isEqualTo(-8);
@@ -165,7 +166,7 @@ class ConsumptionInformationIntegrationTest {
                 .hasStatusOk();
         String login = fixture.portalLogin(paul);
 
-        assertThat(fixture.post(fixture.manager, "/api/v1/consumption-information/generate?month=" + MONTH, "{}"))
+        assertThat(fixture.post(fixture.manager, "/api/v1/consumption-information/generate?month=" + month, "{}"))
                 .hasStatusOk().bodyJson().satisfies(json -> {
                     json.assertThat().extractingPath("$.portal").isEqualTo(1);
                     json.assertThat().extractingPath("$.email").isEqualTo(0);
@@ -239,7 +240,7 @@ class ConsumptionInformationIntegrationTest {
     void aFileWithAProfileStoresTheSameDataAndLettersAreCollected() {
         // Mia has neither portal access nor email: her information is a letter.
         long flat4 = fixture.unit("WE 04");
-        long leaseMia = fixture.lease(fixture.mia, flat4, MONTH.minusYears(2).atDay(1), null);
+        long leaseMia = fixture.lease(fixture.mia, flat4, month.minusYears(2).atDay(1), null);
         long service = id(fixture.post(admin, "/api/v1/metering-services",
                 "{\"name\": \"Messdienst Datei\", \"authType\": \"FILE\"}"));
         String csv = """
@@ -248,7 +249,7 @@ class ConsumptionInformationIntegrationTest {
                 4711;0004;%s;Heizung;275;kWh;300
                 4711;0004;%s;Heizung;450;kWh;520
                 4711;0004;%s;Wärme;x;kWh;
-                """.formatted(MONTH, MONTH.minusMonths(1), MONTH.minusYears(1), MONTH);
+                """.formatted(month, month.minusMonths(1), month.minusYears(1), month);
         byte[] file = csv.getBytes(StandardCharsets.UTF_8);
         assertThat(upload(fixture.manager, "/api/v1/metering-services/" + service + "/file-preview", file, ""))
                 .hasStatusOk().bodyJson().extractingPath("$.headers").asArray().hasSize(7);
@@ -283,7 +284,7 @@ class ConsumptionInformationIntegrationTest {
                             .containsExactly(false);
                 });
 
-        assertThat(fixture.post(fixture.manager, "/api/v1/consumption-information/generate?month=" + MONTH, "{}"))
+        assertThat(fixture.post(fixture.manager, "/api/v1/consumption-information/generate?month=" + month, "{}"))
                 .hasStatusOk().bodyJson().satisfies(json -> {
                     json.assertThat().extractingPath("$.email").isEqualTo(0);
                     json.assertThat().extractingPath("$.letter").isEqualTo(1);
@@ -292,7 +293,7 @@ class ConsumptionInformationIntegrationTest {
                 CONSUMPTION_INFORMATION.LEASE_ID.eq(leaseMia), CONSUMPTION_INFORMATION.CHANNEL.eq("LETTER")))
                 .isEqualTo(1);
         MvcTestResult letters = fixture.get(fixture.manager, "/api/v1/consumption-information/letters?month="
-                + MONTH);
+                + month);
         assertThat(letters).hasStatusOk();
         assertThat(new String(letters.getResponse().getContentAsByteArray(), 0, 5, StandardCharsets.US_ASCII))
                 .isEqualTo("%PDF-");

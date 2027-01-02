@@ -32,7 +32,8 @@ class OwnershipIntegrationTest {
 
     private static final String PROPERTIES = "/api/v1/properties";
     private static final String CONTACTS = "/api/v1/contacts";
-    private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
+    // Per test, not static: a run across midnight would compare with the date of yesterday.
+    private final LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
 
     @Autowired
     private MockMvcTester mvc;
@@ -96,9 +97,9 @@ class OwnershipIntegrationTest {
 
     @Test
     void formerAndFutureOwnershipsFollowTheCurrentOnesAndAreNotCounted() {
-        idOf(post(ownerships(), ownership(anna, null, 1, 1, null, TODAY.minusDays(1))));
-        idOf(post(ownerships(), ownership(ben, null, 1, 1, TODAY.plusDays(1), null)));
-        idOf(post(ownerships(), ownership(ben, null, 1, 2, TODAY, TODAY)));
+        idOf(post(ownerships(), ownership(anna, null, 1, 1, null, today.minusDays(1))));
+        idOf(post(ownerships(), ownership(ben, null, 1, 1, today.plusDays(1), null)));
+        idOf(post(ownerships(), ownership(ben, null, 1, 2, today, today)));
 
         var body = assertThat(get(ownerships())).hasStatusOk().bodyJson();
         body.extractingPath("$.ownerships[*].status").asArray().containsExactly("CURRENT", "FUTURE", "FORMER");
@@ -224,7 +225,7 @@ class OwnershipIntegrationTest {
     @Test
     void theContactListsWhatItOwns() {
         idOf(post(ownerships(), ownership(anna, unitId, 1, 1, null, null)));
-        idOf(post(ownerships(), ownership(anna, null, 1, 2, null, TODAY.minusYears(1))));
+        idOf(post(ownerships(), ownership(anna, null, 1, 2, null, today.minusYears(1))));
 
         var body = assertThat(get(CONTACTS + "/" + anna + "/ownerships")).hasStatusOk().bodyJson();
         body.extractingPath("$[*].status").asArray().containsExactly("CURRENT", "FORMER");
