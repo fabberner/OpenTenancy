@@ -20,7 +20,7 @@
     "licenses:check": "license-checker-rseidelsohn --production --excludePrivatePackages --summary --onlyAllow \"MIT;MIT-0;ISC;0BSD;BSD-2-Clause;BSD-3-Clause;Apache-2.0;BlueOak-1.0.0;CC0-1.0;Unlicense\""
   },
   "dependencies": {
-    "@capacitor/android": "8.6.2",
+    "@capacitor/android": "9.2.1",
     "@capacitor/core": "8.6.2",
     "@capacitor/ios": "8.6.2",
     "@capacitor/preferences": "8.0.1",
