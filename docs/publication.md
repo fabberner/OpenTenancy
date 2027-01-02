@@ -57,7 +57,7 @@ step that makes it public. It is done **only on the maintainer's "Veröffentlich
    - **SignPath Foundation:** apply with the public repository; until it is granted, Windows builds stay unsigned (the help explains SmartScreen).
    - **Apple Developer ID** (Q-O5): store the secrets `MAC_CERTIFICATE_P12_BASE64`, `MAC_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`; make a test release and check that `spctl -a -vv` accepts the app.
 7. **Homebrew and updates:**
-   - Homebrew already in the test phase, before signing (decision 580): create the public repository `fabberner/homebrew-tap`, a fine-grained token with write access to it as secret `HOMEBREW_TAP_TOKEN`, and the variable `HOMEBREW_TAP=true`; the next release writes `Casks/opentenancy.rb` (`brew install --cask fabberner/tap/opentenancy`, shown on the website);
+   - Homebrew already in the test phase, before signing (decision 580): create the public repository `fabberner/homebrew-tap`, a fine-grained token with write access to it as secret `HOMEBREW_TAP_TOKEN`, and the variable `HOMEBREW_TAP=true`; the next release writes `Casks/opentenancy.rb` (`brew install --cask fabberner/tap/opentenancy`). The help (chapter installation and operation) and the website name the command again only when the tap works;
    - after a signed release, set the variable `DESKTOP_UPDATES=true`.
 8. **Release** of the next version (still `-alpha.N`, Q-O7) as in `docs/release.md`; then build and upload the website again (step 5), it does not update by itself.
 
