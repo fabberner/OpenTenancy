@@ -133,7 +133,7 @@ Instead of the browser, you can work in the desktop app **OpenTenancy** for Wind
 
 1. **Install:** whoever looks after your installation gives you the package for your system – `.exe` for Windows, `.dmg` for macOS, `.deb` or `.AppImage` for Linux.
    - **Windows:** the test versions are not signed yet. If Windows shows "Windows protected your PC", click **More info** and **Run anyway**.
-   - **macOS:** drag the app into **Applications**. On the first start, macOS refuses the unsigned app: open **System Settings** › **Privacy & Security** and click **Open Anyway** next to the message about "OpenTenancy". With [Homebrew](https://brew.sh) you can also install the app in the Terminal with `brew install --cask fabberner/tap/opentenancy` and get new versions with `brew upgrade --cask opentenancy`. <!-- decision 580 -->
+   - **macOS:** drag the app into **Applications**. On the first start, macOS refuses the unsigned app: open **System Settings** › **Privacy & Security** and click **Open Anyway** next to the message about "OpenTenancy".
    - **Linux:** install the `.deb` package (Debian, Ubuntu) or make the `.AppImage` executable and start it.
 2. **Add the installation:** on the first start, enter the address of your installation under **Address**, for example `https://192.168.1.20:8443`, and if you like a **Name**, then click **Add**. The app checks the address and opens the installation.
 3. **Trust the certificate:** a NAS in the local network often uses a certificate of its own that your computer does not know. The app then shows its **fingerprint** once. Compare it with the fingerprint shown by whoever set up the installation, then click **Trust**. The app remembers the certificate for this address.
